@@ -18,6 +18,8 @@ const tS = {
     paid: 'Paid',
     converted: 'Converted',
     reserved: 'Reserved',
+    draft: 'Awaiting payment',
+    payOnMap: 'Pay 1 USDT on the map',
     expires: 'Expires',
     buyOnMap: 'Browse pre-alerts on the map',
     viewOnMap: 'View on map to convert',
@@ -31,6 +33,8 @@ const tS = {
     paid: 'Pagado',
     converted: 'Convertida',
     reserved: 'Reservada',
+    draft: 'Pendiente de pago',
+    payOnMap: 'Pagar 1 USDT en el mapa',
     expires: 'Expira',
     buyOnMap: 'Explora pre-alertas en el mapa',
     viewOnMap: 'Ver en mapa para convertir',
@@ -108,7 +112,8 @@ export default function DashboardPage() {
                     {p.status === 'pending_reward' ? t('pendingReward') :
                      p.status === 'paid' ? t('paid') :
                      p.status === 'converted' ? t('converted') :
-                     p.status === 'rejected' ? t('rejected') : t('reserved')}
+                     p.status === 'rejected' ? t('rejected') :
+                     p.status === 'draft' ? t('draft') : t('reserved')}
                   </Badge>
                 </div>
               </CardHeader>
@@ -140,12 +145,12 @@ export default function DashboardPage() {
                 {p.feedback && (
                   <div className="text-xs text-gray-500 italic">"{p.feedback}"</div>
                 )}
-                {p.status === 'reserved' && (
+                {(p.status === 'reserved' || p.status === 'draft') && (
                   <a
                     href={`/${locale}/cases/osmmap`}
                     className="inline-block mt-2 text-sm text-blue-600 underline hover:text-blue-800"
                   >
-                    {t('viewOnMap')} →
+                    {p.status === 'draft' ? t('payOnMap') : t('viewOnMap')} →
                   </a>
                 )}
               </CardContent>

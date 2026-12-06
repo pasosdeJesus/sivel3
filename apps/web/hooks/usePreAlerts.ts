@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import type { Eip1193Like } from '@/lib/walletPassClient'
 
 export interface PreAlertSummary {
   id: number
@@ -73,18 +74,52 @@ export function usePreAlerts() {
     return await res.json()
   }, [])
 
-  const convertPreAlert = useCallback(async (preAlertId: number, buyerWallet: string, citizenNotes?: string) => {
-    const res = await fetch('/api/pre-alerts/convert', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pre_alert_id: preAlertId, buyer_wallet: buyerWallet, citizen_notes: citizenNotes }),
-    })
-    if (!res.ok) {
-      const err = await res.json()
-      throw new Error(err.error || 'Conversion failed')
-    }
-    return await res.json()
-  }, [])
+  // La conversión la firma el comprador (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`):
+  // sin firma, quien conociera su billetera podría mover su prealerta.
+  const convertPreAlert = useCallback(
+    async (
+      preAlertId: number,
+      buyerWallet: string,
+      provider: Eip1193Like,
+      citizenNotes?: string,
+    ) => {
+      const cuerpo = JSON.stringify({
+        pre_alert_id: preAlertId,
+        buyer_wallet: buyerWallet,
+        citizen_notes: citizenNotes,
+      })
+      const hash = Array.from(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cuerpo))),
+      )
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('')
+      const timestamp = Math.floor(Date.now() / 1000)
+      const nonce = crypto.randomUUID().replace(/-/g, '')
+      const mensaje = `convertir:${preAlertId}:${hash}:${timestamp}:${nonce}`
+      const signature = (await provider.request({
+        method: 'personal_sign',
+        params: [mensaje, buyerWallet],
+      })) as string
+
+      const res = await fetch('/api/pre-alerts/convert', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-buyer-address': buyerWallet,
+          'x-buyer-signature': signature,
+          'x-buyer-timestamp': String(timestamp),
+          'x-buyer-nonce': nonce,
+        },
+        body: cuerpo,
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'Conversion failed')
+      }
+      return await res.json()
+    },
+    [],
+  )
 
   return { preAlerts, loading, fetchPreAlerts, fetchDetail, buyPreAlert, convertPreAlert }
 }

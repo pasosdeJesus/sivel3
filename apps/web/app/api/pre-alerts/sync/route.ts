@@ -1,4 +1,5 @@
 import { verifyMessage } from 'viem'
+import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import type { JsonValue } from '@/db/db.d.ts'
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       event_hash: string
       json_data: Record<string, unknown>
       publisher_wallet: string
+      citizen_wallet?: string
       source_urls: string[]
       source_summary?: string
     }
@@ -85,6 +87,17 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Si el agente conoce la billetera del ciudadano que propone, ella es la dueña
+    // del borrador (y la única que podrá pagarlo); si no, queda el publicador
+    // enviado (hoy la billetera del agente).
+    if (body.citizen_wallet && !/^0x[0-9a-fA-F]{40}$/.test(body.citizen_wallet)) {
+      return NextResponse.json(
+        { error: 'citizen_wallet no es una dirección válida', code: 'billetera_invalida' },
+        { status: 400 },
+      )
+    }
+    const publicador = (body.citizen_wallet || body.publisher_wallet).toLowerCase()
+
     // Check for duplicate
     const db = newKyselyPostgresql()
     const existing = await db
@@ -103,6 +116,41 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Anti-spam del borrador: nace invisible y sin pagar, así que se acota por
+    // billetera y día. Hoy `publisher_wallet` es la billetera del agente (el
+    // ciudadano aún no la envía), así que la cuota sólo aplica cuando el
+    // publicador es una billetera ciudadana: con la del agente, el tope sería
+    // 5 borradores para todo el mundo y eso lo gobiernan las cuotas del propio
+    // agente. Cuando `sync` reciba la billetera del ciudadano, este mismo
+    // contador pasa a ser el suyo.
+    const BORRADORES_POR_DIA = 5
+    const esBilleteraCiudadana = publicador !== AGENT_WALLET_ADDRESS
+    if (esBilleteraCiudadana) {
+      const delDia = await db
+        .selectFrom('pre_alert')
+        .select(sql<string>`count(*)`.as('total'))
+        .where('publisher_wallet', '=', publicador)
+        .where('status', '=', 'draft')
+        .where(sql<boolean>`created_at >= current_date`)
+        .executeTakeFirst()
+      if (Number(delDia?.total ?? 0) >= BORRADORES_POR_DIA) {
+        return NextResponse.json(
+          {
+            error: `Máximo ${BORRADORES_POR_DIA} borradores por día`,
+            code: 'cuota_borradores',
+          },
+          { status: 429, headers: { 'Retry-After': '3600' } },
+        )
+      }
+    }
+
+    // Los borradores sin pagar caducan: no se acumulan en la base.
+    await db
+      .deleteFrom('pre_alert')
+      .where('status', '=', 'draft')
+      .where(sql<boolean>`created_at < now() - interval '24 hours'`)
+      .execute()
+
     // Insert (json_data and source_urls stored as jsonb.
     // PostgresDialect + pg driver requires JSON columns as strings,
     // not raw JS objects. See sivel3agent generate-and-send.ts for the
@@ -112,8 +160,8 @@ export async function POST(req: NextRequest) {
       .values({
         event_hash: body.event_hash,
         json_data: JSON.stringify(body.json_data) as unknown as JsonValue,
-        status: 'pending',
-        publisher_wallet: body.publisher_wallet.toLowerCase(),
+        status: 'draft',
+        publisher_wallet: publicador,
         source_urls: JSON.stringify(body.source_urls) as unknown as JsonValue,
         source_summary: body.source_summary || null,
       })
@@ -131,7 +179,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         pre_alert_id: result.id,
-        status: 'pending',
+        status: 'draft',
         event_hash: body.event_hash,
       },
       { status: 201 },

@@ -23,17 +23,23 @@ export async function GET(req: NextRequest) {
     let baseQuery = db
       .selectFrom('pre_alert')
 
-    // buyer=wallet → map: show pending (market) + user's reserved
-    // wallet=addr → dashboard: show all user's pre-alerts
+    // buyer=wallet → map: show pending (market) + user's reserved + own drafts
+    // wallet=addr → dashboard: show buyer's alerts + the drafts they proposed
     if (buyer) {
       baseQuery = baseQuery.where((eb) =>
         eb.or([
           eb('status', '=', 'pending'),
           eb('buyer_wallet', 'ilike', buyer),
+          eb.and([eb('status', '=', 'draft'), eb('publisher_wallet', 'ilike', buyer)]),
         ]),
       )
     } else if (wallet) {
-      baseQuery = baseQuery.where('buyer_wallet', 'ilike', wallet)
+      baseQuery = baseQuery.where((eb) =>
+        eb.or([
+          eb('buyer_wallet', 'ilike', wallet),
+          eb.and([eb('status', '=', 'draft'), eb('publisher_wallet', 'ilike', wallet)]),
+        ]),
+      )
     } else {
       baseQuery = baseQuery.where('status', '=', 'pending')
     }

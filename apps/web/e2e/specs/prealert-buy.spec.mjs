@@ -41,20 +41,31 @@ async function main() {
   if (noBuyer.status === 400) ok('missing buyer_wallet rejected (400)')
   else fail(`expected 400 without buyer_wallet, got ${noBuyer.status} ${JSON.stringify(noBuyer.json)}`)
 
-  // Unknown pre-alert → 404.
+  // Without tx_hash there is no free reservation → 400 sin_tx.
+  const noTx = await postJson(`${base}/api/pre-alerts/1/buy`, {
+    buyer_wallet: account.address,
+  })
+  if (noTx.status === 400 && noTx.json?.code === 'sin_tx') ok('missing tx_hash rejected (400 sin_tx)')
+  else fail(`expected 400 sin_tx without tx_hash, got ${noTx.status} ${JSON.stringify(noTx.json)}`)
+
+  // Unknown pre-alert → 404 (the row is missing before any chain verification).
   const missing = await postJson(`${base}/api/pre-alerts/999999/buy`, {
     buyer_wallet: account.address,
+    tx_hash: '0x' + '0'.repeat(64),
   })
   if (missing.status === 404) ok('unknown pre-alert rejected (404)')
   else fail(`expected 404 for unknown pre-alert, got ${missing.status} ${JSON.stringify(missing.json)}`)
 
-  // Optional positive path: reserve a pending pre-alert (no tx_hash).
+  // Positive path needs a real 1 USDT transfer: run `prealert-purchase` (sends it),
+  // or set PENDING_PREALERT_ID + PURCHASE_TX_HASH to reuse one.
   const pendingId = process.env.PENDING_PREALERT_ID
     ? parseInt(process.env.PENDING_PREALERT_ID, 10)
     : null
-  if (pendingId) {
+  const txHash = process.env.PURCHASE_TX_HASH
+  if (pendingId && txHash) {
     const res = await postJson(`${base}/api/pre-alerts/${pendingId}/buy`, {
       buyer_wallet: account.address,
+      tx_hash: txHash,
     })
     if (res.status === 200 && res.json?.status === 'reserved') {
       ok('pending pre-alert reserved (positive path)')
@@ -62,7 +73,7 @@ async function main() {
       fail(`expected 200 {status:"reserved"}, got ${res.status} ${JSON.stringify(res.json)}`)
     }
   } else {
-    console.log('  [SKIP] positive path — set PENDING_PREALERT_ID to run it')
+    console.log('  [SKIP] positive path — set PENDING_PREALERT_ID and PURCHASE_TX_HASH (or run prealert-purchase)')
   }
 
   process.exit(summary(t0) > 0 ? 1 : 0)

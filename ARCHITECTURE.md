@@ -151,6 +151,28 @@ POST /api/donations/assign
 
 ---
 
+## Pre-alert Lifecycle
+
+Citizen proposal (agent-signed `POST /api/pre-alerts/sync`):
+
+```
+draft  (private to the publisher, max 5 per wallet/day, expires in 24 h)
+  │  pays 1 USDT with the preAlertId in the calldata
+  ▼
+POST /api/pre-alerts/:id/buy  → verifies the receipt (tx_hash mandatory, one payment per alert)
+  ▼
+reserved  (buyer_wallet = payer, 7-day conversion deadline)
+  │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
+  ▼
+converted  → documenter scores 2-5 (0 = rejected) → pending_reward / paid to buyer_wallet
+```
+
+A documenter's own alert (`POST /api/pre-alerts`, documenter-signed) is different: it is
+born `converted` with `origin='documenter'`, never enters the market and pays no citizen
+reward (the documenters' support is the monthly stipend).
+
+---
+
 ## Reward Payment Flow (Documenter Scoring)
 
 ```

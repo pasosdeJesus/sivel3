@@ -211,6 +211,9 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/web-analytics/event` | POST | Records a client-side analytics event |
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Signed proxy to the documentation assistant (`sivel3agent`): ingestion, status, extraction, XRLAT, candidates, deletion |
 | `/api/pre-alerts` | POST | Documenter's pre-alert draft from the assistant |
+| `/api/pre-alerts/sync` | POST | Agent-signed citizen draft (`draft`): invisible until paid, optional `citizen_wallet` becomes its owner, 5 per wallet/day (`cuota_borradores`), expired after 24 h |
+| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert after verifying its 1 USDT transfer: `tx_hash` is mandatory and one payment cannot reserve two alerts (`sin_tx`, `pago_invalido`, `tx_repetida`); a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
+| `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
 | `/api/verify` | GET | Is this wallet verified on learn.tg? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns only `verified` |
 | `/api/alerts` | GET | Published alerts (reviewed documenter cases): paginated, no personal data |
 | `/api/pre-alerts/review` | GET | Documenter-signed queue of `converted`/`published` documenter alerts |
@@ -272,6 +275,19 @@ cases anonymous, 10.000 with the wallet connected (`TOPE_FILAS_ANONIMO` /
 export, and the AI surface runs on `sivel3agent`'s local model, never a paid remote API.
 
 ### Alerts, quota and credits (R-#22)
+
+**Prealertas de ciudadano: pagar antes de publicar.** `POST /api/pre-alerts/sync`
+(firmado por el agente) crea la alerta como `draft`: no aparece en el mercado, sólo la
+ve su dueño y caduca a las 24 h. El dueño es la billetera que el agente envíe en
+`citizen_wallet`; si no la envía, es la del propio agente (hoy) y el borrador queda
+abierto al primero que pague. Con dueño ciudadano, **sólo esa billetera** puede pagarlo
+(`403 borrador_ajeno`) y la cuota de 5 borradores por día (`429 cuota_borradores`) se
+cuenta por billetera. El pago de 1 USDT (`POST /:id/buy`, con `tx_hash` verificado en
+cadena) la pasa a `reserved` y la asigna a quien pagó; desde ahí sigue el flujo normal:
+conversión firmada por el comprador y calificación 2–5 del documentador, que paga al
+`buyer_wallet`. Las alertas creadas por
+un documentador desde el asistente no pasan por este camino: nacen `converted` con
+`origin='documenter'` y no pagan recompensa de ciudadano.
 
 `GET /api/alerts` y `GET /api/alerts/:id` son públicas y sólo devuelven alertas
 `published`: el caso propuesto, la fuente y las fechas. La proyección vive en

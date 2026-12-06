@@ -30,6 +30,13 @@ export async function GET(
 
     const jsonData = preAlert.json_data as Record<string, unknown> | null
 
+    // Un borrador sin pagar es privado: sólo lo ve quien lo propuso.
+    const isPublisher =
+      Boolean(wallet) && preAlert.publisher_wallet?.toLowerCase() === wallet
+    if (preAlert.status === 'draft' && !isPublisher) {
+      return NextResponse.json({ error: 'Pre-alert not found' }, { status: 404 })
+    }
+
     // Pre-purchase view (wallet not buyer, or no wallet provided)
     const isBuyer = wallet && preAlert.buyer_wallet?.toLowerCase() === wallet
 
@@ -43,7 +50,7 @@ export async function GET(
         municipio: jsonData?.municipio,
         source_urls: preAlert.source_urls,
         source_summary: preAlert.source_summary,
-        can_purchase: preAlert.status === 'pending',
+        can_purchase: preAlert.status === 'pending' || preAlert.status === 'draft',
       })
     }
 

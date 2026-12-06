@@ -13,6 +13,7 @@
 //   SITE_URL=http://localhost:4000 bin/m test:e2e prealert-lifecycle
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
 import { siteBase } from '../helpers/site.mjs'
+import { convertirFirmado } from '../helpers/prealerta.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
@@ -73,21 +74,32 @@ async function main() {
     process.exit(summary(t0) > 0 ? 1 : 0)
   }
 
-  // 2. Reserve (buy without tx_hash → DB only).
-  const buy = await postJson(`${base}/api/pre-alerts/${id}/buy`, { buyer_wallet: buyer })
+  // 2. Without tx_hash there is no free reservation.
+  const sinPago = await postJson(`${base}/api/pre-alerts/${id}/buy`, { buyer_wallet: buyer })
+  if (sinPago.status === 400 && sinPago.json?.code === 'sin_tx') {
+    ok(`#${id} is not reserved without a payment (400 sin_tx)`)
+  } else {
+    fail(`reserve without tx: expected 400 sin_tx, got ${sinPago.status} ${JSON.stringify(sinPago.json)}`)
+  }
+
+  // 3. The positive path needs a verified 1 USDT payment (run `prealert-purchase`,
+  // or set PENDING_PREALERT_ID + PURCHASE_TX_HASH to reuse one).
+  const txHash = process.env.PURCHASE_TX_HASH
+  if (!txHash) {
+    console.log('  [SKIP] positive path — set PURCHASE_TX_HASH (or run prealert-purchase)')
+    process.exit(summary(t0) > 0 ? 1 : 0)
+  }
+
+  const buy = await postJson(`${base}/api/pre-alerts/${id}/buy`, { buyer_wallet: buyer, tx_hash: txHash })
   if (buy.status === 200 && buy.json?.status === 'reserved') ok(`#${id} reserved`)
   else fail(`reserve: expected 200 {status:"reserved"}, got ${buy.status} ${JSON.stringify(buy.json)}`)
 
-  // 3. Convert (buyer_wallet must match).
-  const conv = await postJson(`${base}/api/pre-alerts/convert`, {
-    pre_alert_id: id,
-    buyer_wallet: buyer,
-    citizen_notes: 'e2e lifecycle',
-  })
+  // 4. Convert signed by the buyer.
+  const conv = await convertirFirmado(base, id, env.account, 'e2e lifecycle')
   if (conv.status === 200 && conv.json?.status === 'converted') ok(`#${id} converted`)
   else fail(`convert: expected 200 {status:"converted"}, got ${conv.status} ${JSON.stringify(conv.json)}`)
 
-  // 4. Score 0 (rejection) as documenter (needs DOCUMENTER_WALLETS on the server).
+  // 5. Score 0 (rejection) as documenter (needs DOCUMENTER_WALLETS on the server).
   const ts = Math.floor(Date.now() / 1000)
   const signature = await env.account.signMessage({ message: `score:${id}:0:${ts}` })
   const sc = await postJson(`${base}/api/pre-alerts/${id}/score`, {

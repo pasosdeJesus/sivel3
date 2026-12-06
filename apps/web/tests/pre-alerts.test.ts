@@ -24,6 +24,7 @@ function makeBuilder(): Record<string, any> {
     insertInto: () => makeBuilder(),
     values: () => makeBuilder(),
     updateTable: () => makeBuilder(),
+    deleteFrom: () => makeBuilder(),
     set: () => makeBuilder(),
     returning: () => makeBuilder(),
     returningAll: () => makeBuilder(),
@@ -158,6 +159,7 @@ describe('Pre-Alerts API', () => {
           event_hash: overrides.event_hash ?? EVENT_HASH,
           json_data: overrides.json_data ?? { titulo: 'Test', hechos: 'Test event', fecha: '2026-01-01', departamento: 'Putumayo', municipio: 'Mocoa' },
           publisher_wallet: overrides.publisher_wallet ?? AGENT_WALLET,
+          ...(overrides.citizen_wallet ? { citizen_wallet: overrides.citizen_wallet } : {}),
           source_urls: overrides.source_urls ?? ['https://example.com/news'],
           source_summary: overrides.source_summary ?? 'Example',
         }),
@@ -211,8 +213,9 @@ describe('Pre-Alerts API', () => {
       expect(body.pre_alert_id).toBe(5)
     })
 
-    it('returns 201 on successful sync', async () => {
+    it('returns 201 with a private draft on successful sync', async () => {
       mockVerifyMessage.mockResolvedValue(true)
+      // Publicador = billetera del agente: sin cuota de borradores (la gobierna el agente).
       mockExecuteTakeFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 42 })
       const req = makeSyncReq()
       const res = await syncPOST(req)
@@ -220,7 +223,26 @@ describe('Pre-Alerts API', () => {
       const body = await res.json()
       expect(body.success).toBe(true)
       expect(body.pre_alert_id).toBe(42)
-      expect(body.status).toBe('pending')
+      expect(body.status).toBe('draft')
+    })
+
+    it('returns 400 for an invalid citizen_wallet', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      const req = makeSyncReq({ citizen_wallet: 'no-es-direccion' })
+      const res = await syncPOST(req)
+      expect(res.status).toBe(400)
+      expect((await res.json()).code).toBe('billetera_invalida')
+    })
+
+    it('returns 429 after 5 drafts in the same day for a citizen wallet', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ total: '5' })
+      const req = makeSyncReq({ publisher_wallet: '0x1111111111111111111111111111111111111111' })
+      const res = await syncPOST(req)
+      expect(res.status).toBe(429)
+      expect((await res.json()).code).toBe('cuota_borradores')
     })
   })
 
@@ -320,6 +342,25 @@ describe('Pre-Alerts API', () => {
       expect(body.json_data).toBeUndefined()
     })
 
+    it('hides a draft from everyone but its publisher', async () => {
+      mockExecuteTakeFirst.mockResolvedValue({
+        id: 7,
+        status: 'draft',
+        publisher_wallet: BUYER_WALLET,
+        buyer_wallet: null,
+        json_data: { titulo: 'Borrador', hechos: 'x' },
+      })
+      const ajeno = new Request('http://localhost/api/pre-alerts/7') as any
+      expect((await alertGET(ajeno, { params: { id: '7' } })).status).toBe(404)
+
+      const dueño = new Request(`http://localhost/api/pre-alerts/7?wallet=${BUYER_WALLET}`) as any
+      const res = await alertGET(dueño, { params: { id: '7' } })
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.can_purchase).toBe(true)
+      expect(body.json_data).toBeUndefined()
+    })
+
     it('returns post-purchase view with json_data when wallet matches', async () => {
       mockExecuteTakeFirst.mockResolvedValue({
         id: 1,
@@ -356,12 +397,23 @@ describe('Pre-Alerts API', () => {
       expect(res.status).toBe(400)
     })
 
+    it('returns 400 when tx_hash is missing (no free reservation)', async () => {
+      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
+      })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(400)
+      expect((await res.json()).code).toBe('sin_tx')
+    })
+
     it('returns 404 when pre-alert not found', async () => {
       mockExecuteTakeFirst.mockResolvedValue(undefined)
       const req = new Request('http://localhost/api/pre-alerts/999/buy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
       })
       const res = await buyPOST(req, { params: { id: '999' } })
       expect(res.status).toBe(404)
@@ -372,14 +424,16 @@ describe('Pre-Alerts API', () => {
       const req = new Request('http://localhost/api/pre-alerts/1/buy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
       })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(409)
     })
 
     it('returns 200 on successful purchase', async () => {
-      mockExecuteTakeFirst.mockResolvedValue({ id: 1, status: 'pending' })
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({ id: 1, status: 'pending' })
+        .mockResolvedValueOnce(undefined)
       mockExecute.mockResolvedValue(undefined)
       // Mock on-chain verification: Transfer event from buyer to PreAlertMarket
       const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
@@ -410,12 +464,108 @@ describe('Pre-Alerts API', () => {
       expect(body.status).toBe('reserved')
       expect(body.expires_at).toBeDefined()
     })
+
+    it('reserves a private draft once paid', async () => {
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({ id: 1, status: 'draft' })
+        .mockResolvedValueOnce(undefined)
+      mockExecute.mockResolvedValue(undefined)
+      const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
+      mockGetTransaction.mockResolvedValue({
+        input: '0xa9059cbb' + '00'.repeat(64) + '00'.repeat(64) + preAlertIdHex,
+      })
+      mockGetTransactionReceipt.mockResolvedValue({
+        logs: [{
+          address: '0x4806b6ab179050326070ccbd3c1f5b0c7a1b5e6f',
+          topics: [
+            '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
+            '0x000000000000000000000000' + BUYER_WALLET.slice(2).toLowerCase(),
+            '0x000000000000000000000000' + '892373D6930dd38Cb54A28Ea8573e6d838570426'.toLowerCase(),
+          ],
+          data: '0x00000000000000000000000000000000000000000000000000000000000f4240',
+        }],
+      })
+      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
+      })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(200)
+      expect((await res.json()).status).toBe('reserved')
+    })
+
+    it('rechaza comprar el borrador de otra billetera (borrador_ajeno)', async () => {
+      mockExecuteTakeFirst.mockResolvedValueOnce({
+        id: 1,
+        status: 'draft',
+        publisher_wallet: '0x1111111111111111111111111111111111111111',
+      })
+      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
+      })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('borrador_ajeno')
+    })
+
+    it('returns 409 when the same payment was already used', async () => {
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({ id: 1, status: 'pending' })
+        .mockResolvedValueOnce({ id: 7 })
+      const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
+      mockGetTransaction.mockResolvedValue({
+        input: '0xa9059cbb' + '00'.repeat(64) + '00'.repeat(64) + preAlertIdHex,
+      })
+      mockGetTransactionReceipt.mockResolvedValue({
+        logs: [{
+          address: '0x4806b6ab179050326070ccbd3c1f5b0c7a1b5e6f',
+          topics: [
+            '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
+            '0x000000000000000000000000' + BUYER_WALLET.slice(2).toLowerCase(),
+            '0x000000000000000000000000' + '892373D6930dd38Cb54A28Ea8573e6d838570426'.toLowerCase(),
+          ],
+          data: '0x00000000000000000000000000000000000000000000000000000000000f4240',
+        }],
+      })
+      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
+      })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(409)
+      expect((await res.json()).code).toBe('tx_repetida')
+    })
   })
 
   // ==========================================================
   // POST /api/pre-alerts/convert
   // ==========================================================
   describe('POST /api/pre-alerts/convert', () => {
+    // El comprador firma `convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`; con
+    // `verifyMessage` simulado, basta con enviar las cabeceras bien formadas.
+    function convertirReq(
+      cuerpo: Record<string, unknown>,
+      opciones: { nonce?: string; firmar?: boolean } = {},
+    ) {
+      const texto = JSON.stringify(cuerpo)
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (opciones.firmar !== false) {
+        headers['x-buyer-address'] = BUYER_WALLET
+        headers['x-buyer-signature'] = '0xvalidsig'
+        headers['x-buyer-timestamp'] = String(Math.floor(Date.now() / 1000))
+        headers['x-buyer-nonce'] = opciones.nonce ?? `nonce-${Math.random().toString(16).slice(2)}`
+      }
+      return new Request('http://localhost/api/pre-alerts/convert', {
+        method: 'POST',
+        headers,
+        body: texto,
+      })
+    }
+
     it('returns 400 when pre_alert_id or buyer_wallet missing', async () => {
       const req = new Request('http://localhost/api/pre-alerts/convert', {
         method: 'POST',
@@ -428,11 +578,7 @@ describe('Pre-Alerts API', () => {
 
     it('returns 404 when not found', async () => {
       mockExecuteTakeFirst.mockResolvedValue(undefined)
-      const req = new Request('http://localhost/api/pre-alerts/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pre_alert_id: 999, buyer_wallet: BUYER_WALLET }),
-      })
+      const req = convertirReq({ pre_alert_id: 999, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
       expect(res.status).toBe(404)
     })
@@ -442,11 +588,7 @@ describe('Pre-Alerts API', () => {
         id: 1, status: 'pending', buyer_wallet: BUYER_WALLET,
         conversion_deadline: '2026-12-31T00:00:00Z',
       })
-      const req = new Request('http://localhost/api/pre-alerts/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }),
-      })
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
       expect(res.status).toBe(409)
     })
@@ -456,11 +598,7 @@ describe('Pre-Alerts API', () => {
         id: 1, status: 'reserved', buyer_wallet: '0xOTHER',
         conversion_deadline: '2026-12-31T00:00:00Z',
       })
-      const req = new Request('http://localhost/api/pre-alerts/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }),
-      })
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
       expect(res.status).toBe(403)
     })
@@ -470,11 +608,7 @@ describe('Pre-Alerts API', () => {
         id: 1, status: 'reserved', buyer_wallet: BUYER_WALLET,
         conversion_deadline: '2020-01-01T00:00:00Z',
       })
-      const req = new Request('http://localhost/api/pre-alerts/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }),
-      })
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
       expect(res.status).toBe(410)
     })
@@ -485,16 +619,39 @@ describe('Pre-Alerts API', () => {
         conversion_deadline: '2026-12-31T00:00:00Z',
       })
       mockExecute.mockResolvedValue(undefined)
-      const req = new Request('http://localhost/api/pre-alerts/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }),
-      })
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
       expect(res.status).toBe(200)
       const body = await res.json()
       expect(body.success).toBe(true)
       expect(body.status).toBe('converted')
+    })
+
+    it('returns 401 without the buyer signature', async () => {
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }, { firmar: false })
+      const res = await convertPOST(req)
+      expect(res.status).toBe(401)
+      expect((await res.json()).code).toBe('sin_firma')
+    })
+
+    it('returns 401 with an invalid signature', async () => {
+      mockVerifyMessage.mockResolvedValueOnce(false)
+      const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
+      const res = await convertPOST(req)
+      expect(res.status).toBe(401)
+      expect((await res.json()).code).toBe('firma_invalida')
+    })
+
+    it('rechaza el reenvío de la misma firma (nonce repetido)', async () => {
+      mockExecuteTakeFirst.mockResolvedValue({
+        id: 1, status: 'reserved', buyer_wallet: BUYER_WALLET,
+        conversion_deadline: '2026-12-31T00:00:00Z',
+      })
+      mockExecute.mockResolvedValue(undefined)
+      const nonce = 'nonce-repetido-1'
+      const req = () => convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET }, { nonce })
+      expect((await convertPOST(req())).status).toBe(200)
+      expect((await convertPOST(req())).status).toBe(401)
     })
   })
 

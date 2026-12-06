@@ -102,11 +102,19 @@ export async function POST(
       )
     }
 
+    // Una prealerta no se reserva gratis: el pago de 1 USDT es lo que la asigna.
+    if (!body.tx_hash) {
+      return NextResponse.json(
+        { error: 'tx_hash is required to buy a pre-alert', code: 'sin_tx' },
+        { status: 400 },
+      )
+    }
+
     const db = newKyselyPostgresql()
 
     const preAlert = await db
       .selectFrom('pre_alert')
-      .select(['id', 'status'])
+      .select(['id', 'status', 'publisher_wallet'])
       .where('id', '=', preAlertId)
       .executeTakeFirst()
 
@@ -115,7 +123,7 @@ export async function POST(
       return NextResponse.json({ error: 'Pre-alert not found' }, { status: 404 })
     }
 
-    if (preAlert.status !== 'pending') {
+    if (preAlert.status !== 'pending' && preAlert.status !== 'draft') {
       console.warn(
         `[buy API #${preAlertId}] Not available — status: ${preAlert.status}`,
       )
@@ -125,26 +133,58 @@ export async function POST(
       )
     }
 
+    // Un borrador pertenece a quien lo propuso: sólo esa billetera puede comprarlo
+    // primero. Mientras el agente no envíe la billetera del ciudadano, el publicador
+    // es la billetera del agente y el borrador queda abierto al primero que pague.
+    const agente = (process.env.AGENT_WALLET_ADDRESS || '').toLowerCase()
+    const publicador = (preAlert.publisher_wallet || '').toLowerCase()
+    if (
+      preAlert.status === 'draft' &&
+      publicador &&
+      publicador !== agente &&
+      publicador !== body.buyer_wallet.toLowerCase()
+    ) {
+      return NextResponse.json(
+        { error: 'Ese borrador pertenece a otra billetera', code: 'borrador_ajeno' },
+        { status: 403 },
+      )
+    }
+
     // Verify on-chain USDT transfer
-    if (body.tx_hash) {
-      console.log(
-        `[buy API #${preAlertId}] Verifying on-chain tx ${body.tx_hash} — buyer: ${body.buyer_wallet}`,
+    console.log(
+      `[buy API #${preAlertId}] Verifying on-chain tx ${body.tx_hash} — buyer: ${body.buyer_wallet}`,
+    )
+    const price = 1_000_000n // 1 USDT (6 decimals)
+    const verification = await verifyPreAlertPurchase(
+      body.tx_hash,
+      body.buyer_wallet,
+      price,
+    )
+    if (!verification.valid || verification.preAlertId !== preAlertId) {
+      console.error(
+        `[buy API #${preAlertId}] On-chain verification FAILED. valid=${verification.valid}, preAlertId=${verification.preAlertId}, expectedId=${preAlertId}`,
       )
-      const price = 1_000_000n // 1 USDT (6 decimals)
-      const verification = await verifyPreAlertPurchase(
-        body.tx_hash,
-        body.buyer_wallet,
-        price,
+      return NextResponse.json(
+        {
+          error:
+            'On-chain verification failed — transfer does not match expected pre-alert purchase. The transaction may not be confirmed yet.',
+          code: 'pago_invalido',
+        },
+        { status: 400 },
       )
-      if (!verification.valid || verification.preAlertId !== preAlertId) {
-        console.error(
-          `[buy API #${preAlertId}] On-chain verification FAILED. valid=${verification.valid}, preAlertId=${verification.preAlertId}, expectedId=${preAlertId}`,
-        )
-        return NextResponse.json(
-          { error: 'On-chain verification failed — transfer does not match expected pre-alert purchase. The transaction may not be confirmed yet.' },
-          { status: 400 },
-        )
-      }
+    }
+
+    // Un mismo pago no puede reservar dos prealertas.
+    const pagoUsado = await db
+      .selectFrom('pre_alert')
+      .select('id')
+      .where('tx_hash', '=', body.tx_hash)
+      .executeTakeFirst()
+    if (pagoUsado) {
+      return NextResponse.json(
+        { error: 'Ese pago ya se usó en otra prealerta', code: 'tx_repetida' },
+        { status: 409 },
+      )
     }
 
     const conversionDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)

@@ -139,8 +139,8 @@ export default function OSMMapPage() {
   }
 
   const handleConvert = async (id: number, citizenNotes?: string) => {
-    if (!effectiveAddress) return
-    await convertPreAlert(id, effectiveAddress, citizenNotes)
+    if (!effectiveAddress || !provider) return
+    await convertPreAlert(id, effectiveAddress, provider, citizenNotes)
     const detail = await fetchDetail(id, effectiveAddress)
     setSelectedPreAlert(detail)
     fetchPreAlerts({ buyer: effectiveAddress || undefined })

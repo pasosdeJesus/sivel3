@@ -19,6 +19,7 @@ import { celo, celoSepolia } from 'viem/chains'
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
 import { siteBase } from '../helpers/site.mjs'
 import { loadPrivateKey } from '../helpers/wallet-ui.mjs'
+import { convertirFirmado } from '../helpers/prealerta.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
@@ -91,9 +92,13 @@ async function main() {
   }
   ok(`buyer USDT balance: ${Number(usdtBalance) / 1e6}`)
 
-  // 1. Pick a pending pre-alert.
-  let id = process.env.PENDING_PREALERT_ID ? parseInt(process.env.PENDING_PREALERT_ID, 10) : null
+  // 1. Pick a pre-alert: a private `draft` owned by this wallet (the citizen path:
+  // pay before publishing) wins over a legacy `pending` one.
+  let id = process.env.DRAFT_PREALERT_ID ? parseInt(process.env.DRAFT_PREALERT_ID, 10) : null
   if (id) {
+    ok(`using DRAFT_PREALERT_ID=${id} (citizen draft owned by the wallet)`)
+  } else if (process.env.PENDING_PREALERT_ID) {
+    id = parseInt(process.env.PENDING_PREALERT_ID, 10)
     ok(`using PENDING_PREALERT_ID=${id}`)
   } else {
     const list = await getJson(`${base}/api/pre-alerts?limit=1`)
@@ -130,12 +135,8 @@ async function main() {
   if (buy.status === 200 && buy.json?.status === 'reserved') ok(`#${id} reserved (backend verified ${txHash.slice(0, 12)}…)`)
   else fail(`buy: expected 200 {status:"reserved"}, got ${buy.status} ${JSON.stringify(buy.json)}`)
 
-  // 4. Convert (DB only).
-  const conv = await postJson(`${base}/api/pre-alerts/convert`, {
-    pre_alert_id: id,
-    buyer_wallet: buyer,
-    citizen_notes: 'e2e on-chain purchase',
-  })
+  // 4. Convert, signed by the buyer.
+  const conv = await convertirFirmado(base, id, account, 'e2e on-chain purchase')
   if (conv.status === 200 && conv.json?.status === 'converted') ok(`#${id} converted`)
   else fail(`convert: expected 200 {status:"converted"}, got ${conv.status} ${JSON.stringify(conv.json)}`)
 

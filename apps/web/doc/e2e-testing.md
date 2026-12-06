@@ -35,6 +35,22 @@ variables yourself.
 
 Override the target: `SITE_URL=https://sivel.xyz:9001 bin/m test:e2e`.
 
+### The local server runs only for a test
+
+`apps/web` must not keep a local server running (`bin/dev`, `next dev`) outside an
+E2E run: start it for the spec and stop it immediately. For the on-chain specs start
+it with `NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org`, because the
+Alchemy key in `apps/.env` is IP-whitelisted; Example:
+
+```
+cd apps/web
+NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org   ./node_modules/.bin/next dev --webpack -p4011 &
+SITE_URL=http://localhost:4011 CHROME_PATH=/usr/local/bin/chrome ./bin/m test:e2e public-pages
+kill %1
+```
+
+The shared development site is `https://sivel.xyz:9001`; the operator deploys it.
+
 ## Smoke specs (`e2e/smoke/`)
 
 | Spec | What it checks |
@@ -59,9 +75,9 @@ Override the target: `SITE_URL=https://sivel.xyz:9001 bin/m test:e2e`.
 | `alerts-creditos.spec.mjs` (smoke) | server | R-#22: `/api/alerts` shape, review/publish/unpublish require the documenter signature (401), the credit ledger answers and the admin routes never open, and the case detail announces the quota (`X-Cuota-Restante`) or answers `402` when the anonymous daily quota is spent. |
 | `public-pages.spec.mjs` | Chrome + server | Client pages hydrate against the live APIs: the OSM map renders its Leaflet container, EN/ES stats render, and the wallet profile leaves the loading state. |
 | `signatures.spec.mjs` | server (+ `PREALERT_ID`, `DOCUMENTER_WALLETS` for the positive path) | `/api/pre-alerts/[id]/score` accepts a valid **EIP-191** signature (fails later on the score range, 400) and rejects a tampered one (401); the positive path records a score 0 (**rejected**). |
-| `prealert-buy.spec.mjs` | server (+ `PENDING_PREALERT_ID` for the positive path) | `/api/pre-alerts/[id]/buy` rejects a missing `buyer_wallet` (400) and an unknown pre-alert (404); the positive path **reserves** a pending one. |
-| `prealert-lifecycle.spec.mjs` | server (+ `DOCUMENTER_WALLETS`; `PENDING_PREALERT_ID` optional) | The **DB-only** lifecycle `pending → reserved → converted → rejected` over the API: reserves (buy without `tx_hash`), converts, and scores 0. It picks a pending pre-alert itself. |
-| `prealert-purchase.spec.mjs` | server + **on-chain** (USDT + gas in the wallet) | Buys a pending pre-alert with a real USDT transfer to the PreAlertMarket (1 USDT + `preAlertId` appended, like `lib/buyPreAlert.ts`); the backend verifies it (`tx_hash`) and it converts it. `PREALERT_PAY=1` also scores 2 → payout (needs the region funded + the escrow's `BACKEND_ROLE`). |
+| `prealert-buy.spec.mjs` | server (+ `PENDING_PREALERT_ID` and `PURCHASE_TX_HASH` for the positive path) | `/api/pre-alerts/[id]/buy` rejects a missing `buyer_wallet` (400), a missing `tx_hash` (`400 sin_tx`, no free reservation) and an unknown pre-alert (404); the positive path reuses a real 1 USDT payment. |
+| `prealert-lifecycle.spec.mjs` | server (+ `DOCUMENTER_WALLETS`; `PENDING_PREALERT_ID` and `PURCHASE_TX_HASH` for the positive path) | Asserts that a reservation **without payment** is rejected (`400 sin_tx`) and, with a verified payment, runs `reserved → converted` (buyer-signed) `→ rejected` (score 0). |
+| `prealert-purchase.spec.mjs` | server + **on-chain** (USDT + gas in the wallet) | Buys a **citizen draft** (`DRAFT_PREALERT_ID`, private until paid) or a legacy `pending` alert with a real USDT transfer (1 USDT + `preAlertId` appended, like `lib/buyPreAlert.ts`); the backend verifies it (`tx_hash`), and the buyer-signed conversion runs. `PREALERT_PAY=1` also scores 2 → payout. The server must use an RPC this VM can reach: start it with `NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org` (the Alchemy key is IP-whitelisted). |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -149,7 +165,7 @@ id:
 
 ```sh
 cd apps/web && node scripts/e2e/seed-pre-alerts.mjs
-# → PENDING_PREALERT_ID=<id>  PREALERT_ID=<id>
+# → PENDING_PREALERT_ID=<id>  DRAFT_PREALERT_ID=<id>  PREALERT_ID=<id>
 ```
 
 It upserts two `pre_alert` rows (keyed by a fixed `event_hash`) and resets
@@ -170,6 +186,8 @@ one by itself, and `signatures`/`prealert-buy` take the id via env.
 | `WALLET_INDEX` | `0` | wallet rotation across specs |
 | `PREALERT_ID` | (unset) | a **converted** pre-alert → runs `signatures`' positive path |
 | `PENDING_PREALERT_ID` | (unset) | a **pending** pre-alert → runs `prealert-buy`' positive path (and pins `prealert-lifecycle`) |
+| `DRAFT_PREALERT_ID` | (unset) | a private **draft** owned by the test wallet → `prealert-purchase` exercises the citizen path (pay before publishing) |
+| `PURCHASE_TX_HASH` | (unset) | a real 1 USDT payment to reuse in `prealert-buy` / `prealert-lifecycle` without sending another |
 | `DOCUMENTER_WALLETS` | (server) | must list the test wallet for the `signatures`/`prealert-lifecycle` score step |
 | `E2E_RPC_URL` | `NEXT_PUBLIC_RPC_URL` | RPC for the client-side on-chain steps (`prealert-purchase`); set it when the app's RPC is IP-whitelisted (e.g. `https://forno.celo-sepolia.celo-testnet.org`) |
 | `E2E_MARKET_ADDRESS` / `E2E_USDT_ADDRESS` | app env | override the PreAlertMarket / USDT address used by `prealert-purchase` (the runner reloads `apps/.env`, so a plain command-line var is not enough for a different site) |

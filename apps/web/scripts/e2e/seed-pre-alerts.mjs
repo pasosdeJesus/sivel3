@@ -3,6 +3,8 @@
 // e2e suite can exercise its positive paths:
 //
 //   - `pending`   → PENDING_PREALERT_ID  (used by prealert-buy, prealert-lifecycle)
+//   - `draft`     → DRAFT_PREALERT_ID    (citizen path: private until paid,
+//                                         used by prealert-purchase)
 //   - `converted` → PREALERT_ID          (used by signatures' positive path)
 //
 // Re-running RESETS both rows (status/buyer/scores), which the suite consumes
@@ -28,6 +30,7 @@ const BUYER = (process.env.E2E_BUYER_WALLET || PUBLISHER).toLowerCase()
 // Deterministic 66-char event hashes → stable fixture rows we can reset.
 const HASH_PENDING = `0x${'1'.repeat(64)}`
 const HASH_CONVERTED = `0x${'2'.repeat(64)}`
+const HASH_DRAFT = `0x${'3'.repeat(64)}`
 
 const JSON_DATA = {
   titulo: 'Fixture e2e (seed)',
@@ -83,6 +86,13 @@ async function main() {
     deadline: null,
     convertedAt: null,
   })
+  const draftId = await upsert(HASH_DRAFT, {
+    status: 'draft',
+    buyer: null,
+    boughtAt: null,
+    deadline: null,
+    convertedAt: null,
+  })
   const convertedId = await upsert(HASH_CONVERTED, {
     status: 'converted',
     buyer: BUYER,
@@ -93,6 +103,7 @@ async function main() {
 
   console.log(`Seeded pre_alert fixtures in ${process.env.PGDATABASE}:`)
   console.log(`  pending    #${pendingId}  → PENDING_PREALERT_ID=${pendingId}`)
+  console.log(`  draft      #${draftId}  → DRAFT_PREALERT_ID=${draftId}`)
   console.log(`  converted  #${convertedId}  → PREALERT_ID=${convertedId}`)
   console.log(`  publisher: ${PUBLISHER}  buyer: ${BUYER}`)
 }
