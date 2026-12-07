@@ -16,7 +16,7 @@ const tS = {
     urlLabel: 'URL of the news story',
     notasLabel: 'Your notes',
     notasPlaceholder:
-      'Describe what happened: who, what, against whom, how, when and where. Do not include names, documents or addresses of victims if they are not necessary.',
+      'Describe what happened: who, what, against whom, how, when and where.',
     needWallet: 'Connect your wallet to propose a pre-alert.',
     submit: 'Propose',
     submitting: 'Analyzing… (this can take up to a minute)',
@@ -29,7 +29,7 @@ const tS = {
     error: 'Could not create the pre-alert',
     tooShort: 'The notes need at least 150 characters.',
     privacy:
-      'The text is processed by the local model of the assistant. Notes are not stored for training from this form.',
+      'The information you provide is assumed to be in the public domain and of anonymous authorship.',
   },
   es: {
     title: 'Propón una prealerta',
@@ -40,7 +40,7 @@ const tS = {
     urlLabel: 'URL de la noticia',
     notasLabel: 'Tus notas',
     notasPlaceholder:
-      'Describe qué pasó: quién, qué, contra quién, cómo, cuándo y dónde. No incluyas nombres, documentos ni direcciones de víctimas si no es necesario.',
+      'Describe qué pasó: quién, qué, contra quién, cómo, cuándo y dónde.',
     needWallet: 'Conecta tu billetera para proponer una prealerta.',
     submit: 'Proponer',
     submitting: 'Analizando… (puede tardar hasta un minuto)',
@@ -53,7 +53,7 @@ const tS = {
     error: 'No se pudo crear la prealerta',
     tooShort: 'Las notas necesitan al menos 150 caracteres.',
     privacy:
-      'El texto lo procesa el modelo local del asistente. Las notas de este formulario no se guardan para entrenamiento.',
+      'La información que suministres se supondrá de dominio público y de autoría anónima.',
   },
 }
 

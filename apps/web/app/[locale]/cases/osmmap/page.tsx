@@ -36,6 +36,8 @@ const localT = {
     viewStats: '📊 View Site Statistics',
     proposeTitle: 'Know about an event of political violence?',
     propose: 'Propose a pre-alert (URL or notes)',
+    myDrafts: 'My pre-alert drafts (private until paid)',
+    payDraft: 'Pay 1 USDT',
   },
   es: {
     thanksTitle: '🙏 ¡Gracias por tu donación!',
@@ -50,6 +52,8 @@ const localT = {
     viewStats: '📊 Ver Estadísticas del Sitio',
     proposeTitle: '¿Conoces un hecho de violencia política?',
     propose: 'Propón una prealerta (URL o notas)',
+    myDrafts: 'Mis borradores de prealerta (privados hasta pagar)',
+    payDraft: 'Pagar 1 USDT',
   },
 }
 
@@ -313,6 +317,35 @@ export default function OSMMapPage() {
             {t('propose')}
           </a>
         </div>
+
+        {isConnected && preAlerts.some((p) => p.status === 'draft') && (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <p className="text-sm font-medium text-amber-900">{t('myDrafts')}</p>
+            <ul className="mt-2 space-y-1">
+              {preAlerts
+                .filter((p) => p.status === 'draft')
+                .map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm text-amber-900"
+                  >
+                    <span>
+                      #{p.id} — {p.titulo || '—'}
+                      {p.fecha ? ` · ${p.fecha}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-blue-700 underline"
+                      onClick={() => handlePreAlertClick(p.id)}
+                      data-testid={`borrador-pagar-${p.id}`}
+                    >
+                      {t('payDraft')}
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        )}
 
         {/* Versión móvil */}
         <div className="lg:hidden">

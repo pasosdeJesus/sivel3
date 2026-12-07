@@ -308,7 +308,11 @@ noticia o las notas propias del ciudadano, firmadas con su billetera
 sitio pide el texto y el caso al agente por el canal de servicio (las notas no se
 persisten allí) y guarda un `draft` con `publisher_wallet` = ciudadano: sólo él lo
 ve, caduca a las 24 h y se paga con 1 USDT (`POST /:id/buy`). Cuota: 5 por
-billetera y día; la UI vive en `/[locale]/proponer` y el mapa enlaza allí.
+billetera y día; la UI vive en `/[locale]/proponer` y el mapa enlaza allí. En el
+mapa los borradores llevan su propio icono (📝, distinto del resto del mercado) y
+una lista «Mis borradores» con el botón de pago. La información que el ciudadano
+suministre se supone **de dominio público y de autoría anónima** (la UI lo
+advierte antes de enviar).
 
 `GET /api/alerts` y `GET /api/alerts/:id` son públicas y sólo devuelven alertas
 `published`: el caso propuesto, la fuente y las fechas. La proyección vive en

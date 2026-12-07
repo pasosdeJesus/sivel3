@@ -6,9 +6,11 @@
 //   SITE_URL=https://sivel.xyz:9001 TEST_PRIVATE_KEY="$(cat ~/.config/sivel3-e2e/documenter.key)" \
 //     bin/m test:e2e propuestas
 //
-// CONSUME 2 borradores por corrida (el límite es 5 por billetera y día) y usa el
-// agente real (descarga + modelo) a través del sitio. `PROPUESTA_URL` cambia el
-// URL de prueba; se descarga una vez y luego se reutiliza el texto guardado.
+// CONSUME hasta 2 borradores por corrida (el límite es 5 por billetera y día) y
+// usa el agente real (descarga + modelo) a través del sitio. El mismo caso ya
+// propuesto responde `409 duplicada`, así que repetir la corrida no duplica.
+// `PROPUESTA_URL` cambia el URL de prueba; se descarga una vez y luego se
+// reutiliza el texto guardado.
 import { createHash, randomUUID } from 'node:crypto'
 import { initTestEnv } from '@pasosdejesus/m/e2e'
 import { siteBase, ok, fail, summary } from '../helpers/site.mjs'
@@ -20,7 +22,7 @@ const CUENTA = env.account
 const BASE = siteBase()
 const URL_NOTICIA =
   process.env.PROPUESTA_URL ||
-  'https://es.wikipedia.org/wiki/Conflicto_armado_interno_en_Colombia'
+  'https://www.hrw.org/news/2026/12/03/syria-israeli-forces-kill-man-with-down-syndrome'
 
 const TEXTO_NOTAS =
   'Apunten: una persona defensora recibió una llamada de amenaza desde el número 300 123 4567 ' +
@@ -115,7 +117,8 @@ async function main() {
   if (corta.status === 422) ok('notas demasiado cortas → 422')
   else fail(`notas cortas: esperaba 422, recibí ${corta.status}`)
 
-  // 4. Notas propias → borrador privado.
+  // 4. Notas propias → borrador privado (idempotente: el mismo caso ya propuesto
+  // responde `409 duplicada` con su id).
   const notas = await proponer({ texto: TEXTO_NOTAS })
   let idNotas = null
   if (notas.status === 201 && notas.json?.pre_alert_id && notas.json?.status === 'draft') {
@@ -123,8 +126,11 @@ async function main() {
     ok(`notas → borrador #${idNotas}`)
     if (notas.json.payment?.amount === '1000000') ok('pago indicado: 1 USDT')
     else fail('la respuesta no indica el pago de 1 USDT')
+  } else if (notas.status === 409 && notas.json?.code === 'duplicada' && notas.json?.pre_alert_id) {
+    idNotas = notas.json.pre_alert_id
+    ok(`notas → caso ya propuesto (#${idNotas}), sin duplicar`)
   } else {
-    fail(`notas: esperaba 201 draft, recibí ${notas.status} ${notas.json?.code || ''}`)
+    fail(`notas: esperaba 201 draft o 409 duplicada, recibí ${notas.status} ${notas.json?.code || ''}`)
   }
 
   // 5. URL de noticia → borrador privado.
@@ -133,8 +139,11 @@ async function main() {
   if (url.status === 201 && url.json?.pre_alert_id && url.json?.status === 'draft') {
     idUrl = url.json.pre_alert_id
     ok(`URL → borrador #${idUrl}`)
+  } else if (url.status === 409 && url.json?.code === 'duplicada' && url.json?.pre_alert_id) {
+    idUrl = url.json.pre_alert_id
+    ok(`URL → caso ya propuesto (#${idUrl}), sin duplicar`)
   } else {
-    fail(`URL: esperaba 201 draft, recibí ${url.status} ${url.json?.code || ''}`)
+    fail(`URL: esperaba 201 draft o 409 duplicada, recibí ${url.status} ${url.json?.code || ''}`)
   }
 
   // 6. Los borradores se ven en la billetera y NO en el mercado público.

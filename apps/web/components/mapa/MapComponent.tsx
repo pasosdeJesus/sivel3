@@ -501,6 +501,14 @@ export default function MapComponent({
       iconAnchor: [14, 14],
     })
 
+    // Borradores del ciudadano (aún sin pagar): se distinguen del resto del mercado.
+    const draftIcon = L.divIcon({
+      html: '<div style="font-size:22px;filter:hue-rotate(220deg) saturate(1.6)">📝</div>',
+      className: '',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    })
+
     // Group by coordinate to offset overlapping pre-alerts
     const coordCount = new Map<string, number>()
     for (const pa of preAlerts) {
@@ -516,7 +524,9 @@ export default function MapComponent({
       const lat = coords[0] + Math.cos(angle) * dist
       const lng = coords[1] + Math.sin(angle) * dist
       let icon
-      if (pa.status === 'paid') {
+      if (pa.status === 'draft') {
+        icon = draftIcon
+      } else if (pa.status === 'paid') {
         icon = pushpinIcon
       } else if (pa.status === 'converted' || pa.status === 'pending_reward' || pa.status === 'rejected') {
         icon = bellIcon
