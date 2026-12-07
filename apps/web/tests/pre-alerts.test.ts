@@ -98,6 +98,7 @@ let alertsGET: (req: Request) => Promise<Response>
 let alertGET: (req: Request, params: { params: { id: string } }) => Promise<Response>
 let buyPOST: (req: Request, params: { params: { id: string } }) => Promise<Response>
 let convertPOST: (req: Request) => Promise<Response>
+let takePOST: (req: Request, params: { params: { id: string } }) => Promise<Response>
 let queueGET: (req: Request) => Promise<Response>
 let scorePOST: (req: Request, params: { params: { id: string } }) => Promise<Response>
 
@@ -120,6 +121,9 @@ describe('Pre-Alerts API', () => {
 
     const convertMod = await import('@/app/api/pre-alerts/convert/route')
     convertPOST = convertMod.POST as unknown as (req: Request) => Promise<Response>
+
+    const takeMod = await import('@/app/api/pre-alerts/[id]/take/route')
+    takePOST = takeMod.POST as unknown as (req: Request, params: { params: { id: string } }) => Promise<Response>
 
     const queueMod = await import('@/app/api/pre-alerts/queue/route')
     queueGET = queueMod.GET as unknown as (req: Request) => Promise<Response>
@@ -213,9 +217,9 @@ describe('Pre-Alerts API', () => {
       expect(body.pre_alert_id).toBe(5)
     })
 
-    it('returns 201 with a private draft on successful sync', async () => {
+    it('returns 201 with a pending market pre-alert when there is no citizen_wallet', async () => {
       mockVerifyMessage.mockResolvedValue(true)
-      // Publicador = billetera del agente: sin cuota de borradores (la gobierna el agente).
+      // Sin propuesta de ciudadano es una prealerta automática del agente: entra al mercado.
       mockExecuteTakeFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 42 })
       const req = makeSyncReq()
       const res = await syncPOST(req)
@@ -223,6 +227,20 @@ describe('Pre-Alerts API', () => {
       const body = await res.json()
       expect(body.success).toBe(true)
       expect(body.pre_alert_id).toBe(42)
+      expect(body.status).toBe('pending')
+    })
+
+    it('returns 201 with a private draft when a citizen proposes (citizen_wallet)', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ total: '0' })
+        .mockResolvedValueOnce({ id: 43 })
+      const req = makeSyncReq({ citizen_wallet: BUYER_WALLET })
+      const res = await syncPOST(req)
+      expect(res.status).toBe(201)
+      const body = await res.json()
+      expect(body.pre_alert_id).toBe(43)
       expect(body.status).toBe('draft')
     })
 
@@ -239,7 +257,7 @@ describe('Pre-Alerts API', () => {
       mockExecuteTakeFirst
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ total: '5' })
-      const req = makeSyncReq({ publisher_wallet: '0x1111111111111111111111111111111111111111' })
+      const req = makeSyncReq({ citizen_wallet: BUYER_WALLET })
       const res = await syncPOST(req)
       expect(res.status).toBe(429)
       expect((await res.json()).code).toBe('cuota_borradores')
@@ -801,6 +819,116 @@ describe('Pre-Alerts API', () => {
       const body = await res.json()
       expect(body.status).toBe('pending_reward')
       expect(body.score).toBe(4)
+    })
+  })
+
+  // ==========================================================
+  // POST /api/pre-alerts/[id]/take
+  // ==========================================================
+  describe('POST /api/pre-alerts/[id]/take', () => {
+    const older = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()
+
+    function makeTakeReq(overrides: Record<string, any> = {}) {
+      const ts = overrides.timestamp ?? Math.floor(Date.now() / 1000)
+      return new Request('http://localhost/api/pre-alerts/1/take', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documenter_wallet: overrides.documenter_wallet ?? DOCUMENTER_WALLET,
+          timestamp: ts,
+          signature: overrides.signature ?? '0xsig',
+        }),
+      })
+    }
+
+    it('returns 401 without signature fields', async () => {
+      const req = new Request('http://localhost/api/pre-alerts/1/take', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      const res = await takePOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(401)
+      expect((await res.json()).code).toBe('sin_firma')
+    })
+
+    it('returns 403 when the wallet is not a documenter', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      const req = makeTakeReq({ documenter_wallet: BUYER_WALLET })
+      const res = await takePOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('no_documenter')
+    })
+
+    it('returns 409 while the pre-alert is still in the market', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst.mockResolvedValueOnce({
+        id: 1,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      })
+      const res = await takePOST(makeTakeReq(), { params: { id: '1' } })
+      expect(res.status).toBe(409)
+      const body = await res.json()
+      expect(body.code).toBe('aun_en_mercado')
+      expect(body.available_at).toBeTruthy()
+    })
+
+    it('takes a pending pre-alert after 30 days as a documenter alert', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({ id: 1, status: 'pending', created_at: older })
+        .mockResolvedValueOnce({ id: 1, status: 'converted' })
+      const res = await takePOST(makeTakeReq(), { params: { id: '1' } })
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.status).toBe('converted')
+      expect(body.origin).toBe('documenter')
+      expect(body.taken_by).toBe(DOCUMENTER_WALLET.toLowerCase())
+    })
+
+    it('returns 409 when the pre-alert is no longer pending', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst.mockResolvedValueOnce({
+        id: 1,
+        status: 'reserved',
+        created_at: older,
+      })
+      const res = await takePOST(makeTakeReq(), { params: { id: '1' } })
+      expect(res.status).toBe(409)
+      expect((await res.json()).code).toBe('no_disponible')
+    })
+
+    it('returns 404 when the pre-alert does not exist', async () => {
+      mockVerifyMessage.mockResolvedValue(true)
+      mockExecuteTakeFirst.mockResolvedValueOnce(null)
+      const res = await takePOST(makeTakeReq(), { params: { id: '1' } })
+      expect(res.status).toBe(404)
+    })
+  })
+
+  // ==========================================================
+  // GET /api/pre-alerts?takeable=1
+  // ==========================================================
+  describe('GET /api/pre-alerts?takeable=1', () => {
+    it('returns 403 for a non-documenter wallet', async () => {
+      const req = new Request(`http://localhost/api/pre-alerts?takeable=1&wallet=${BUYER_WALLET}`)
+      const res = await alertsGET(req)
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('no_documenter')
+    })
+
+    it('lists pending pre-alerts whose market period expired', async () => {
+      mockExecuteTakeFirst.mockResolvedValueOnce({ total: '1' })
+      mockExecute.mockResolvedValue([
+        { id: 7, status: 'pending', titulo: 'Vieja', created_at: '2025-01-01T00:00:00Z' },
+      ])
+      const req = new Request(`http://localhost/api/pre-alerts?takeable=1&wallet=${DOCUMENTER_WALLET}`)
+      const res = await alertsGET(req)
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.total).toBe(1)
+      expect(body.pre_alerts[0].id).toBe(7)
     })
   })
 })

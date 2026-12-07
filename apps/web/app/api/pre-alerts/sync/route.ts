@@ -87,9 +87,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Si el agente conoce la billetera del ciudadano que propone, ella es la dueña
-    // del borrador (y la única que podrá pagarlo); si no, queda el publicador
-    // enviado (hoy la billetera del agente).
+    // La billetera del ciudadano que propone es la dueña del borrador (y la
+    // única que podrá pagarlo). Sin `citizen_wallet` la prealerta es automática
+    // del agente y entra directo al mercado.
     if (body.citizen_wallet && !/^0x[0-9a-fA-F]{40}$/.test(body.citizen_wallet)) {
       return NextResponse.json(
         { error: 'citizen_wallet no es una dirección válida', code: 'billetera_invalida' },
@@ -116,16 +116,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Anti-spam del borrador: nace invisible y sin pagar, así que se acota por
-    // billetera y día. Hoy `publisher_wallet` es la billetera del agente (el
-    // ciudadano aún no la envía), así que la cuota sólo aplica cuando el
-    // publicador es una billetera ciudadana: con la del agente, el tope sería
-    // 5 borradores para todo el mundo y eso lo gobiernan las cuotas del propio
-    // agente. Cuando `sync` reciba la billetera del ciudadano, este mismo
-    // contador pasa a ser el suyo.
+    // Dos caminos por el mismo canal firmado por el agente:
+    //  - sin `citizen_wallet` es una prealerta automática: nace `pending` y entra
+    //    al mercado (R-#46: visible a toda billetera; se compra con 1 USDT o la
+    //    toma un documentador cuando lleva 30 días sin comprador);
+    //  - con `citizen_wallet` es una propuesta de ciudadano: nace `draft`,
+    //    invisible hasta que su dueño pague, con cuota de 5 al día por billetera.
+    const esBorrador = Boolean(body.citizen_wallet)
+    const estado = esBorrador ? 'draft' : 'pending'
     const BORRADORES_POR_DIA = 5
-    const esBilleteraCiudadana = publicador !== AGENT_WALLET_ADDRESS
-    if (esBilleteraCiudadana) {
+    if (esBorrador) {
       const delDia = await db
         .selectFrom('pre_alert')
         .select(sql<string>`count(*)`.as('total'))
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
       .values({
         event_hash: body.event_hash,
         json_data: JSON.stringify(body.json_data) as unknown as JsonValue,
-        status: 'draft',
+        status: estado,
         publisher_wallet: publicador,
         source_urls: JSON.stringify(body.source_urls) as unknown as JsonValue,
         source_summary: body.source_summary || null,
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         pre_alert_id: result.id,
-        status: 'draft',
+        status: estado,
         event_hash: body.event_hash,
       },
       { status: 201 },

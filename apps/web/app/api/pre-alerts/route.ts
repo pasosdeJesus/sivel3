@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyMessage } from 'viem'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { isDocumenterWallet, nonceNuevo, VENTANA_FIRMA_S } from '@/lib/documenter'
+import { diasParaTomar, isDocumenterWallet, nonceNuevo, VENTANA_FIRMA_S } from '@/lib/documenter'
 
 export async function GET(req: NextRequest) {
   try {
@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
     const municipio = url.searchParams.get('municipio')
     const wallet = url.searchParams.get('wallet')
     const buyer = url.searchParams.get('buyer')
+    const takeable = url.searchParams.has('takeable')
 
     const offset = (page - 1) * limit
 
@@ -23,9 +24,23 @@ export async function GET(req: NextRequest) {
     let baseQuery = db
       .selectFrom('pre_alert')
 
+    // takeable=1&wallet=addr → panel del documentador: prealertas `pending` cuyo
+    // plazo de mercado venció y puede tomar sin pagarlas (R-#46, toma del
+    // documentador). El ciudadano tiene prioridad mientras corre el plazo.
     // buyer=wallet → map: show pending (market) + user's reserved + own drafts
     // wallet=addr → dashboard: show buyer's alerts + the drafts they proposed
-    if (buyer) {
+    if (takeable) {
+      if (!wallet || !isDocumenterWallet(wallet)) {
+        return NextResponse.json(
+          { error: 'DOCUMENTER_ROLE required', code: 'no_documenter' },
+          { status: 403 },
+        )
+      }
+      const dias = diasParaTomar()
+      baseQuery = baseQuery
+        .where('status', '=', 'pending')
+        .where(sql<boolean>`created_at <= now() - (${dias} * interval '1 day')`)
+    } else if (buyer) {
       baseQuery = baseQuery.where((eb) =>
         eb.or([
           eb('status', '=', 'pending'),
@@ -68,6 +83,7 @@ export async function GET(req: NextRequest) {
         'citizen_notes',
         'source_urls',
         'source_summary',
+        'created_at',
         sql<string>`json_data->>'titulo'`.as('titulo'),
         sql<string>`json_data->>'fecha'`.as('fecha'),
         sql<string>`json_data->>'departamento'`.as('departamento'),
@@ -99,8 +115,9 @@ export async function GET(req: NextRequest) {
  *
  * El documentador firma `prealerta:{sha256(cuerpo)}:{timestamp}:{nonce}` con su
  * billetera; el cuerpo lleva los relatos propuestos por el modelo. La prealerta
- * queda `pending` (mercado), con el documentador como publisher y deduplicada
- * por `event_hash`: el mismo caso no se publica dos veces.
+ * nace como alerta en revisión (`converted`, `origin='documenter'`), fuera del
+ * mercado, con el documentador como publisher y deduplicada por `event_hash`:
+ * el mismo caso no se publica dos veces.
  */
 export async function POST(req: NextRequest) {
   try {

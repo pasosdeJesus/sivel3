@@ -153,7 +153,26 @@ POST /api/donations/assign
 
 ## Pre-alert Lifecycle
 
-Citizen proposal (agent-signed `POST /api/pre-alerts/sync`):
+An automatic pre-alert (agent-signed `POST /api/pre-alerts/sync` **without** `citizen_wallet`)
+is born `pending` and enters the market until a citizen buys it or a documenter takes it:
+
+```
+pending  (visible to any connected wallet, R-#46)
+  ├─ citizen pays 1 USDT
+  │    POST /api/pre-alerts/:id/buy → verifies the receipt (tx_hash mandatory, one payment per alert)
+  │    ▼
+  │  reserved  (buyer_wallet = payer, 7-day conversion deadline)
+  │    │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
+  │    ▼
+  │  converted  → documenter scores 2-5 (0 = rejected) → pending_reward / paid to buyer_wallet
+  │
+  └─ no buyer after PREALERT_TAKE_AFTER_DAYS (30 days)
+       POST /api/pre-alerts/:id/take → documenter-signed tomar:{id}:{ts}
+       ▼
+     converted  (origin='documenter', publisher = the documenter, no citizen reward)
+```
+
+Citizen proposal (agent-signed `POST /api/pre-alerts/sync` **with** `citizen_wallet`):
 
 ```
 draft  (private to the publisher, max 5 per wallet/day, expires in 24 h)

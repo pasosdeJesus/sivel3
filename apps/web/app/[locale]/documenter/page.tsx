@@ -29,6 +29,12 @@ const tS = {
     reject: 'Reject',
     success: 'Score submitted successfully',
     error: 'Error submitting score',
+    takeable: 'Pre-alerts still without a buyer (30+ days in the market)',
+    noTakeables: 'No pre-alerts available to take yet.',
+    take: 'Take without paying',
+    taking: 'Taking…',
+    takeSuccess: 'Pre-alert taken',
+    takeError: 'Could not take the pre-alert',
   },
   es: {
     title: 'Panel de Documentación',
@@ -47,6 +53,12 @@ const tS = {
     reject: 'Rechazar',
     success: 'Puntuación enviada exitosamente',
     error: 'Error al enviar puntuación',
+    takeable: 'Prealertas aún sin comprador (30+ días en el mercado)',
+    noTakeables: 'Aún no hay prealertas disponibles para tomar.',
+    take: 'Tomar sin pagar',
+    taking: 'Tomando…',
+    takeSuccess: 'Prealerta tomada',
+    takeError: 'No se pudo tomar la prealerta',
   },
 }
 
@@ -58,24 +70,70 @@ export default function DocumenterPage() {
   const { toast } = useToast()
 
   const [queue, setQueue] = useState<any[]>([])
+  const [takeables, setTakeables] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scoring, setScoring] = useState<number | null>(null)
+  const [taking, setTaking] = useState<number | null>(null)
   const [scoreVal, setScoreVal] = useState<number>(3)
   const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
     if (!effectiveAddress) { setLoading(false); return }
-    fetch(`/api/pre-alerts/queue?wallet=${effectiveAddress}`)
+    const cargarCola = fetch(`/api/pre-alerts/queue?wallet=${effectiveAddress}`)
       .then(async r => {
         if (r.status === 403) { setError('noAccess'); setQueue([]); return }
         if (!r.ok) throw new Error('Failed')
         const d = await r.json()
         setQueue(d.pending || [])
       })
+    // Prealertas que llevan el plazo de mercado sin comprador y se pueden tomar.
+    const cargarTomables = fetch(`/api/pre-alerts?takeable=1&limit=50&wallet=${effectiveAddress}`)
+      .then(async r => {
+        if (!r.ok) return
+        const d = await r.json()
+        setTakeables(d.pre_alerts || [])
+      })
+      .catch(() => {})
+    Promise.all([cargarCola, cargarTomables])
       .catch(() => setError('fetchError'))
       .finally(() => setLoading(false))
   }, [effectiveAddress])
+
+  const takePreAlert = async (preAlertId: number) => {
+    setTaking(preAlertId)
+    try {
+      // EIP-191: sign "tomar:{id}:{timestamp}" with personal_sign
+      const timestamp = Math.floor(Date.now() / 1000)
+      const message = `tomar:${preAlertId}:${timestamp}`
+
+      if (!provider || !effectiveAddress) throw new Error('No wallet')
+      const signature = (await provider.request({
+        method: 'personal_sign',
+        params: [message, effectiveAddress],
+      })) as string
+
+      const res = await fetch(`/api/pre-alerts/${preAlertId}/take`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documenter_wallet: effectiveAddress,
+          timestamp,
+          signature,
+        }),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'Failed')
+      }
+      toast({ title: pt('takeSuccess'), duration: 3000 })
+      setTakeables(t => t.filter(p => p.id !== preAlertId))
+    } catch (e: any) {
+      toast({ title: pt('takeError'), description: e.message, variant: 'destructive' })
+    } finally {
+      setTaking(null)
+    }
+  }
 
   const submitScore = async (preAlertId: number, score: number) => {
     setScoring(preAlertId)
@@ -162,6 +220,34 @@ export default function DocumenterPage() {
             </a>
           </div>
         </div>
+
+        {takeables.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-gray-600">{pt('takeable')}</h2>
+            {takeables.map((item: any) => (
+              <Card key={`take-${item.id}`}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">
+                    #{item.id} — {item.titulo || 'Untitled'}
+                  </CardTitle>
+                  <p className="text-xs text-gray-500">
+                    {[item.fecha, item.departamento, item.municipio].filter(Boolean).join(' · ')}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    className="w-full"
+                    data-testid={`documenter-take-${item.id}`}
+                    disabled={taking === item.id}
+                    onClick={() => takePreAlert(item.id)}
+                  >
+                    {taking === item.id ? pt('taking') : pt('take')}
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
 
         {queue.length === 0 ? (
           <Card><CardContent className="pt-6 text-center text-gray-500">{pt('noAlerts')}</CardContent></Card>
