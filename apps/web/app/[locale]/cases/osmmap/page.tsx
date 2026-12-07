@@ -34,6 +34,8 @@ const localT = {
     donationError: 'Donation error',
     sbtTitle: '🎖️ SBT Obtained!',
     viewStats: '📊 View Site Statistics',
+    proposeTitle: 'Know about an event of political violence?',
+    propose: 'Propose a pre-alert (URL or notes)',
   },
   es: {
     thanksTitle: '🙏 ¡Gracias por tu donación!',
@@ -46,6 +48,8 @@ const localT = {
     donationError: 'Error en donación',
     sbtTitle: '🎖️ ¡SBT Obtenido!',
     viewStats: '📊 Ver Estadísticas del Sitio',
+    proposeTitle: '¿Conoces un hecho de violencia política?',
+    propose: 'Propón una prealerta (URL o notas)',
   },
 }
 
@@ -299,6 +303,17 @@ export default function OSMMapPage() {
         />
       )}
       <main className="container mx-auto px-4 py-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+          <p className="text-sm text-blue-900">{t('proposeTitle')}</p>
+          <a
+            href={`/${currentLocale}/proponer`}
+            className="bg-blue-600 text-white px-4 py-2 rounded font-medium hover:bg-blue-700 transition-colors"
+            data-testid="osmmap-proponer"
+          >
+            {t('propose')}
+          </a>
+        </div>
+
         {/* Versión móvil */}
         <div className="lg:hidden">
           <OSMMapMobile {...commonProps} />

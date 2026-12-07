@@ -172,7 +172,8 @@ pending  (visible to any connected wallet, R-#46)
      converted  (origin='documenter', publisher = the documenter, no citizen reward)
 ```
 
-Citizen proposal (agent-signed `POST /api/pre-alerts/sync` **with** `citizen_wallet`):
+Citizen proposal (`POST /api/propuestas`, citizen-signed; also agent-signed
+`POST /api/pre-alerts/sync` with `citizen_wallet`):
 
 ```
 draft  (private to the publisher, max 5 per wallet/day, expires in 24 h)
@@ -185,6 +186,11 @@ reserved  (buyer_wallet = payer, 7-day conversion deadline)
   ▼
 converted  → documenter scores 2-5 (0 = rejected) → pending_reward / paid to buyer_wallet
 ```
+
+The site-side path asks the agent for the text and the case over the service channel
+(`/api/revision/ingesta` + `/api/revision/extraer`) and stores the draft itself with
+`publisher_wallet` = the citizen; notes are sent with `origen: "notas"` and are not
+persisted in the agent. `/[locale]/proponer` is the UI and the map links to it.
 
 A documenter's own alert (`POST /api/pre-alerts`, documenter-signed) is different: it is
 born `converted` with `origin='documenter'`, never enters the market and pays no citizen

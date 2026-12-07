@@ -214,6 +214,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 5 per wallet/day (`cuota_borradores`) and expired after 24 h |
 | `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert after verifying its 1 USDT transfer: `tx_hash` is mandatory and one payment cannot reserve two alerts (`sin_tx`, `pago_invalido`, `tx_repetida`); a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
+| `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes → the agent extracts the case → private `draft` owned by that wallet (`sin_caso`, `duplicada`, `cuota_borradores`, `texto_corto`) |
 | `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
 | `/api/verify` | GET | Is this wallet verified on learn.tg? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns only `verified` |
 | `/api/alerts` | GET | Published alerts (reviewed documenter cases): paginated, no personal data |
@@ -291,8 +292,8 @@ normal: conversión firmada por el comprador y calificación 2–5 del documenta
 que paga al `buyer_wallet`.
 
 **Toma del documentador.** `POST /api/pre-alerts/:id/take` permite a un
-documentador tomar sin pagar una prealerta que ya cumplió el plazo de mercado: el
-ciudadano tiene prioridad mientras el plazo corre y, al vencer, la prealerta no se
+documentador tomar sin pagar una prealerta que ya cumplió el plazo de mercado:
+el ciudadano tiene prioridad mientras el plazo corre y, al vencer, la prealerta no se
 pierde. La toma exige firma EIP-191 (`tomar:{id}:{timestamp}`), mueve la prealerta
 a `converted` con `origin='documenter'` y el documentador como `publisher_wallet`
 (él no la califica: la revisa otro), y es atómica (dos documentadores no pueden
@@ -300,6 +301,14 @@ tomarla a la vez). Listado para el panel: `GET /api/pre-alerts?takeable=1&wallet
 (sólo documentadores; `403 no_documenter`). Las alertas creadas por un
 documentador desde el asistente no pasan por este camino: nacen `converted` con
 `origin='documenter'` y no pagan recompensa de ciudadano.
+
+**Propuesta de ciudadano (borrador).** `POST /api/propuestas` recibe un URL de
+noticia o las notas propias del ciudadano, firmadas con su billetera
+(`propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}`, cabeceras `X-Citizen-*`). El
+sitio pide el texto y el caso al agente por el canal de servicio (las notas no se
+persisten allí) y guarda un `draft` con `publisher_wallet` = ciudadano: sólo él lo
+ve, caduca a las 24 h y se paga con 1 USDT (`POST /:id/buy`). Cuota: 5 por
+billetera y día; la UI vive en `/[locale]/proponer` y el mapa enlaza allí.
 
 `GET /api/alerts` y `GET /api/alerts/:id` son públicas y sólo devuelven alertas
 `published`: el caso propuesto, la fuente y las fechas. La proyección vive en
