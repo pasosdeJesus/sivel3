@@ -78,6 +78,8 @@ The shared development site is `https://sivel.xyz:9001`; the operator deploys it
 | `prealert-buy.spec.mjs` | server (+ `PENDING_PREALERT_ID` and `PURCHASE_TX_HASH` for the positive path) | `/api/pre-alerts/[id]/buy` rejects a missing `buyer_wallet` (400), a missing `tx_hash` (`400 sin_tx`, no free reservation) and an unknown pre-alert (404); the positive path reuses a real 1 USDT payment. |
 | `prealert-lifecycle.spec.mjs` | server (+ `DOCUMENTER_WALLETS`; `PENDING_PREALERT_ID` and `PURCHASE_TX_HASH` for the positive path) | Asserts that a reservation **without payment** is rejected (`400 sin_tx`) and, with a verified payment, runs `reserved → converted` (buyer-signed) `→ rejected` (score 0). |
 | `prealert-purchase.spec.mjs` | server + **on-chain** (USDT + gas in the wallet) | Buys a **citizen draft** (`DRAFT_PREALERT_ID`, private until paid) or a legacy `pending` alert with a real USDT transfer (1 USDT + `preAlertId` appended, like `lib/buyPreAlert.ts`); the backend verifies it (`tx_hash`), and the buyer-signed conversion runs. `PREALERT_PAY=1` also scores 2 → payout. The server must use an RPC this VM can reach: start it with `NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org` (the Alchemy key is IP-whitelisted). |
+| `asistente.spec.mjs` | server + `DOCUMENTER_WALLETS` (the spec wallet must be listed) + the agent's local model | R-#20 through the signed proxy: unsigned health `401`; signed health; **own notes** → anonymized candidate (`201`) and `422 sin_consentimiento` without consent; XRLAT; **news URL** → ingestion (`202`/`200`, `Retry-After` polling) until `listo` with clean text; the local model extracts the case from the notes. `E2E_ASISTENTE_MODELO=0` skips the model; the ingestion is deleted at the end (the cached source stays). The URL is downloaded once and then reused from `source.raw_content`. |
+| `prealert-take.spec.mjs` | server + `DOCUMENTER_WALLETS` (the spec wallet must be listed) | `POST /api/pre-alerts/[id]/take`: unsigned `401`, a non-documenter wallet `403 no_documenter`, the takeable listing `403` without the role, a too-recent `pending` `409 aun_en_mercado` (when one exists) and the real take of a `pending` whose market period expired → `200 converted` with `origin=documenter`, gone from the market and **not** in its own author's review queue. **Consumes one pre-alert per run**: pick it with `TAKEABLE_PREALERT_ID`. |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -113,6 +115,16 @@ SITE_URL=http://localhost:4000 make test-e2e
 
 `SITE_URL` is honoured by `@pasosdejesus/m`'s `initTestEnv` (P2, `m@0.23.0`), so
 the specs navigate to the HTTP local server — no per-spec patching.
+
+The documenter specs (`asistente`, `prealert-take`) sign with the wallet that the
+server lists in `DOCUMENTER_WALLETS`; on a machine without `apps/.env` pass it
+explicitly (keep the key outside the repo, chmod 600):
+
+```sh
+SITE_URL=https://sivel.xyz:9001 TEST_PRIVATE_KEY="$(cat ~/.config/sivel3-e2e/documenter.key)" \
+  bin/m test:e2e asistente
+```
+
 
 ### Warmup (cold compile)
 
@@ -192,6 +204,11 @@ one by itself, and `signatures`/`prealert-buy` take the id via env.
 | `E2E_RPC_URL` | `NEXT_PUBLIC_RPC_URL` | RPC for the client-side on-chain steps (`prealert-purchase`); set it when the app's RPC is IP-whitelisted (e.g. `https://forno.celo-sepolia.celo-testnet.org`) |
 | `E2E_MARKET_ADDRESS` / `E2E_USDT_ADDRESS` | app env | override the PreAlertMarket / USDT address used by `prealert-purchase` (the runner reloads `apps/.env`, so a plain command-line var is not enough for a different site) |
 | `PREALERT_PAY` | (unset) | `1` → `prealert-purchase` also runs the payout (score 2) |
+| `TAKEABLE_PREALERT_ID` | first takeable | pre-alert the `prealert-take` spec claims (it consumes one per run; the spec picks the oldest eligible if unset) |
+| `PREALERT_TAKE_AFTER_DAYS` | `30` | market period after which a documenter may take a `pending` pre-alert; the spec reads it to find a too-recent one |
+| `E2E_ASISTENTE_URL` | Wikipedia (armed conflict) | public article ingested by `asistente`; downloaded once and then reused from `source.raw_content` |
+| `E2E_ASISTENTE_MODELO` | `1` | `0` skips the model extraction in `asistente` |
+| `TEST_PRIVATE_KEY` | `apps/.env` / Hardhat key | wallet the specs sign with; for the documenter specs it must be the wallet listed in the server's `DOCUMENTER_WALLETS` |
 
 The remote dev site has its own environment, so its contracts may not match this
 checkout's `apps/.env`. If `prealert-purchase` reports `On-chain verification
