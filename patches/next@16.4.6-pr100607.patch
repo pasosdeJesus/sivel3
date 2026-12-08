@@ -1,0 +1,106 @@
+diff --git a/dist/build/swc/index.js b/dist/build/swc/index.js
+index fec4ef16a2166d7ff86005538a487e557ccb9db1..80fa2c8a3230721f5f5e14a191684a5517329301 100644
+--- a/dist/build/swc/index.js
++++ b/dist/build/swc/index.js
+@@ -994,6 +994,39 @@ async function loadWasm(importPath = '') {
+     }
+     // Note wasm binary does not support async intefaces yet, all async
+     // interface coereces to sync interfaces.
++    function getCodeFrameOptions(options = {}) {
++        let color;
++        switch(options.color){
++            case true:
++            case 0:
++            case 'Error':
++                color = 'Error';
++                break;
++            case 1:
++            case 'Warning':
++                color = 'Warning';
++                break;
++            case 2:
++            case 'Info':
++                color = 'Info';
++                break;
++            case false:
++            case 'None':
++            case undefined:
++            default:
++                color = 'None';
++                break;
++        }
++        return {
++            ...options,
++            linesAbove: options.linesAbove ?? 2,
++            linesBelow: options.linesBelow ?? 3,
++            maxWidth: options.maxWidth ?? 240,
++            color,
++            highlightCode: options.highlightCode ?? color !== 'None',
++            language: options.language === 'css' ? 'css' : 'javaScript'
++        };
++    }
+     let wasmBindings = {
+         css: {
+             lightning: {
+@@ -1069,7 +1102,7 @@ async function loadWasm(importPath = '') {
+             return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
+         },
+         codeFrameColumns (source, location, options) {
+-            return rawBindings.codeFrameColumns(Buffer.from(source), location, options);
++            return (rawBindings.codeFrameColumns(Buffer.from(source), removeUndefined(location), removeUndefined(getCodeFrameOptions(options))) ?? undefined);
+         },
+         lockfileTryAcquire (_filePath, _content) {
+             throw new Error('`lockfileTryAcquire` is not supported by the wasm bindings.');
+diff --git a/dist/esm/build/swc/index.js b/dist/esm/build/swc/index.js
+index 27415ac6c3d753e2dc46f1ff3bc64d4c4014fa65..fec681416bfd36f4253e7d723776095014f72c44 100644
+--- a/dist/esm/build/swc/index.js
++++ b/dist/esm/build/swc/index.js
+@@ -879,6 +879,39 @@ async function loadWasm(importPath = '') {
+     }
+     // Note wasm binary does not support async intefaces yet, all async
+     // interface coereces to sync interfaces.
++    function getCodeFrameOptions(options = {}) {
++        let color;
++        switch(options.color){
++            case true:
++            case 0:
++            case 'Error':
++                color = 'Error';
++                break;
++            case 1:
++            case 'Warning':
++                color = 'Warning';
++                break;
++            case 2:
++            case 'Info':
++                color = 'Info';
++                break;
++            case false:
++            case 'None':
++            case undefined:
++            default:
++                color = 'None';
++                break;
++        }
++        return {
++            ...options,
++            linesAbove: options.linesAbove ?? 2,
++            linesBelow: options.linesBelow ?? 3,
++            maxWidth: options.maxWidth ?? 240,
++            color,
++            highlightCode: options.highlightCode ?? color !== 'None',
++            language: options.language === 'css' ? 'css' : 'javaScript'
++        };
++    }
+     let wasmBindings = {
+         css: {
+             lightning: {
+@@ -954,7 +987,7 @@ async function loadWasm(importPath = '') {
+             return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
+         },
+         codeFrameColumns (source, location, options) {
+-            return rawBindings.codeFrameColumns(Buffer.from(source), location, options);
++            return (rawBindings.codeFrameColumns(Buffer.from(source), removeUndefined(location), removeUndefined(getCodeFrameOptions(options))) ?? undefined);
+         },
+         lockfileTryAcquire (_filePath, _content) {
+             throw new Error('`lockfileTryAcquire` is not supported by the wasm bindings.');

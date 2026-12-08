@@ -10,11 +10,11 @@ packages:
 # Versión única por dependencia: las apps escriben `"catalog:"`.
 catalog:
   # ecosistema
-  '@pasosdejesus/m': ^0.43.0
-  '@pasosdejesus/mpdj': ^0.3.11
-  '@pasosdejesus/contract-test': ^0.3.12
+  '@pasosdejesus/m': ^0.44.0
+  '@pasosdejesus/mpdj': ^0.3.14
+  '@pasosdejesus/contract-test': ^0.3.15
   '@pasosdejesus/edr': ^0.2.1
-  '@pasosdejesus/usdt': ^0.1.7
+  '@pasosdejesus/usdt': ^0.1.10
   # compartidas por apps/web y apps/contracts
   typescript: ^5.9.3
   viem: ^2.55.16
@@ -61,3 +61,6 @@ overrides:
   'axios@>=1.15.0 <1.18.0': '>=1.18.0'
   'axios@>=1.15.2 <1.18.0': '>=1.18.0'
   'axios@>=1.15.1 <1.18.0': '>=1.18.0'
+
+patchedDependencies:
+  next@16.4.6: patches/next@16.4.6-pr100607.patch

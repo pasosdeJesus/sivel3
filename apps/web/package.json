@@ -78,6 +78,7 @@
     "@ethereumjs/evm": "^10.1.2",
     "@ethereumjs/mpt": "^10.1.2",
     "@ethereumjs/statemanager": "^10.1.2",
+    "@next/swc-wasm-nodejs": "16.4.6",
     "@tailwindcss/oxide-wasm32-wasi": "^4.3.3",
     "@tailwindcss/postcss": "latest",
     "@testing-library/jest-dom": "^6.9.1",

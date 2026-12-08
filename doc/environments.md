@@ -115,6 +115,25 @@ When the vendored engines change (`packages/generated/*`), regenerate them with
 `make eng-sync M_FROM=/path/to/m` and rebuild with `make eng-build`. They are
 derived copies, like `node_modules`: never edit them by hand.
 
+### Next 16 on OpenBSD/adJ (R-#71)
+
+Next publishes no native `openbsd/x64` binding, so the app runs with `--webpack` and
+the WASM SWC fallback. That binding rejects the code-frame options Next itself
+passes ([vercel/next.js#99348](https://github.com/vercel/next.js/issues/99348)), so
+the workspace patches `next`
+(`patches/next@16.4.6-pr100607.patch`, equivalent to PR #100607) and pins
+`@next/swc-wasm-nodejs@16.4.6`.
+
+- `make swc-wasm` copies the pinned binding into `node_modules/next/wasm` (where
+  Next looks for it); `pnpm install` wipes that directory, so `bin/dev`,
+  `make all` and `make prod` call it after installing.
+- `make next-patch-check` fails if the patch is not applied.
+- `./bin/m next:check-codeframe-99348` must print **8/8** (it renders the real
+  shapes with the installed binding).
+- After upgrading Next: `./bin/m next:fix-codeframe-99348 && make swc-wasm &&
+  ./bin/m next:check-codeframe-99348`, and bump the pinned binding to the same
+  version (a mixed pair tests a binding Next never loads).
+
 ### Updating `@pasosdejesus/m`
 
 `apps/web/package.json` pins the version twice: the direct dependency and the

@@ -1,8 +1,37 @@
 
+# ── Next 16 on OpenBSD: WASM SWC binding (R-#71) ──────────────────────
+# Next ships no native openbsd/x64 binding and its WASM fallback rejects the
+# code-frame options Next itself passes (vercel/next.js#99348);
+# `patches/next@16.4.6-pr100607.patch` normalizes the wrapper. `pnpm install`
+# wipes `node_modules/next/wasm/@next/swc-wasm-nodejs`, so `swc-wasm` copies the
+# pinned binding back (a no-op where native bindings exist) and
+# `next-patch-check` fails loudly if the patch came off (after a Next bump, run
+# `./bin/m next:fix-codeframe-99348`).
+swc-wasm:
+	@if [ "$$(uname -s)" != OpenBSD ]; then \
+	  echo "swc-wasm: native bindings on $$(uname -s); nothing to do"; \
+	elif [ -d node_modules/@next/swc-wasm-nodejs ]; then \
+	  rm -rf node_modules/next/wasm/@next/swc-wasm-nodejs; \
+	  mkdir -p node_modules/next/wasm/@next/swc-wasm-nodejs; \
+	  cp -R node_modules/@next/swc-wasm-nodejs/. node_modules/next/wasm/@next/swc-wasm-nodejs/; \
+	  echo "swc-wasm: binding copied into next/wasm/@next/"; \
+	else \
+	  echo "swc-wasm: @next/swc-wasm-nodejs is not installed; pin it in package.json"; \
+	  exit 1; \
+	fi
+
+next-patch-check:
+	@grep -q getCodeFrameOptions node_modules/next/dist/build/swc/index.js || { \
+	  echo "next-patch-check: the code-frame patch is NOT applied"; \
+	  echo "  run: ./bin/m next:fix-codeframe-99348 && pnpm install"; \
+	  exit 1; }; \
+	echo "next-patch-check: patch applied"
+
 all:
 	./bin/m env:check
 	pnpm i
 	$(MAKE) eng-build
+	$(MAKE) swc-wasm next-patch-check
 	sh -c 'ulimit -d 7340032 && pnpm build'
 
 type:
@@ -27,6 +56,7 @@ dev:
 ULIMIT_D ?= 12582912
 
 prod:
+	$(MAKE) swc-wasm next-patch-check
 	sh -c 'cur=$$(ulimit -d 2>/dev/null || echo 0); \
 	  if [ "$$cur" != unlimited ] && [ "$$cur" -lt $(ULIMIT_D) ]; then \
 	    ulimit -d $(ULIMIT_D) 2>/dev/null || true; \
