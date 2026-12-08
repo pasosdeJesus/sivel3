@@ -14,9 +14,11 @@ Directory of logic modules shared between components and API routes.
 | `debug.ts` | Debug utilities: `safeStringify` for circular objects, `debugLog`. |
 | `alertsPublicas.ts` | Public projection of a published alert (R-#22): summary and detail without `citizen_notes`, wallets or score. |
 | `prealertaFirma.ts` | Documenter EIP-191 signatures for the review queue, publish and unpublish (`revisar|publicar|despublicar`). |
+| `documenter.ts` | Documenter role (`DOCUMENTER_WALLETS`), signature window and the single-use nonce store — the window and the nonce come from `@pasosdejesus/m/auth/action` ([R-#82](https://gitlab.com/pasosDeJesus/m/-/work_items/82)). |
 | `documenterClient.ts` | Browser side of those signatures (personal_sign + nonce). |
-| `walletPass.ts` | Signed cookie (HMAC, 12 h) that raises the case-detail quota per wallet; not a session. |
+| `walletPass.ts` | Signed cookie (12 h) that raises the case-detail quota per wallet; not a session. The envelope and the HMAC live in `@pasosdejesus/m/auth/cookie` ([R-#82](https://gitlab.com/pasosDeJesus/m/-/work_items/82)). |
 | `walletPassClient.ts` | Requests that pass with one `personal_sign`. |
+| `sivel3agent.ts` | Service channel to the documentation assistant: the seven-line message, its signing and the `X-Sivel3-*` headers come from `@pasosdejesus/m/auth/channel` ([R-#82](https://gitlab.com/pasosDeJesus/m/-/work_items/82)). |
 | `quota.ts` | Detail quota of R-#17 (1/day anonymous, 16/24 per month) with an atomic `ON CONFLICT` counter. |
 | `creditos.ts` | Credit ledger of R-#17: idempotent credit/debit by `reference`, no negative balance. |
 | `ventanaPublica.ts` | Public corpus window (R-#22) from `PUBLIC_CASES_FROM`/`PUBLIC_CASES_TO`: validates the dates, decides `fueraDeVentana` and formats the text for the UI. |

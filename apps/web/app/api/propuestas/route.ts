@@ -1,10 +1,9 @@
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyMessage } from 'viem'
+import { MemoryNonceStore, verifyAction } from '@pasosdejesus/m/auth/action'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS } from '@/lib/contractAddresses'
-import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   AgenteNoConfigurado,
@@ -74,6 +73,9 @@ function errorAgente(status: number, cuerpo: string): NextResponse {
   return errorJson(502, 'agente_error', 'El asistente devolvió un error inesperado')
 }
 
+/** Nonces de las propuestas (una acción firmada no se puede reenviar). */
+const nonces = new MemoryNonceStore()
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const limitado = checkRateLimit(req, { scope: 'propuestas', limit: 30, windowMs: 60_000 })
   if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
@@ -91,24 +93,24 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!/^0x[0-9a-f]{40}$/.test(wallet) || !firma || !timestamp || nonce.length < 8) {
     return errorJson(401, 'sin_firma', 'Falta la firma de la billetera que propone')
   }
-  if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > VENTANA_FIRMA_S) {
-    return errorJson(401, 'firma_vencida', 'La firma venció; vuelve a intentar')
+  const verificacion = await verifyAction({
+    prefix: 'propuesta',
+    body: cuerpo,
+    address: wallet,
+    signature: firma,
+    timestamp,
+    nonce,
+    nonces,
+  })
+  if (!verificacion.ok) {
+    const motivos = {
+      signature_expired: ['firma_vencida', 'La firma venció; vuelve a intentar'],
+      nonce_reused: ['nonce_repetido', 'La acción ya se envió'],
+      signature_invalid: ['firma_invalida', 'La firma no corresponde a la billetera'],
+    } as const
+    const [code, mensaje] = motivos[verificacion.reason]
+    return errorJson(401, code, mensaje)
   }
-  const mensaje = `propuesta:${sha256Hex(cuerpo)}:${timestamp}:${nonce}`
-  let valida = false
-  try {
-    valida = await verifyMessage({
-      address: wallet as `0x${string}`,
-      message: mensaje,
-      signature: firma as `0x${string}`,
-    })
-  } catch {
-    valida = false
-  }
-  if (!valida) return errorJson(401, 'firma_invalida', 'La firma no corresponde a la billetera')
-  // El nonce se reserva sólo si la firma es válida: una firma falsa no debe
-  // quemar el nonce de una petición legítima.
-  if (!nonceNuevo(nonce)) return errorJson(401, 'nonce_repetido', 'La acción ya se envió')
 
   const datos = leerJson(cuerpo)
   if (!datos) return errorJson(400, 'json_invalido', 'El cuerpo no es JSON')

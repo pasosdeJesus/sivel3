@@ -2,6 +2,7 @@
 //
 // Por ahora la lista vive en `DOCUMENTER_WALLETS`; el paso al SBT
 // `DOCUMENTER_ROLE` es el TODO(#9) y no bloquea la mesa asistida.
+import { ACTION_WINDOW_SECONDS, MemoryNonceStore } from '@pasosdejesus/m/auth/action'
 
 export function isDocumenterWallet(wallet: string | null | undefined): boolean {
   if (!wallet) return false
@@ -13,7 +14,7 @@ export function isDocumenterWallet(wallet: string | null | undefined): boolean {
 }
 
 /** Ventana anti-repetición de las firmas del navegador (5 min). */
-export const VENTANA_FIRMA_S = 300
+export const VENTANA_FIRMA_S = ACTION_WINDOW_SECONDS
 
 /**
  * Días que una prealerta espera en el mercado antes de que un documentador pueda
@@ -28,15 +29,10 @@ export function diasParaTomar(): number {
 // Nonces vistos dentro de la ventana de firma: una acción firmada no se puede
 // reenviar. Vive en memoria del proceso; con varias instancias sigue evitando la
 // repetición accidental del navegador, no un atacante distribuido.
-const noncesVistos = new Map<string, number>()
+const noncesVistos = new MemoryNonceStore()
 
 export function nonceNuevo(nonce: string, ahora = Date.now()): boolean {
-  for (const [clave, expiraEn] of noncesVistos) {
-    if (expiraEn <= ahora) noncesVistos.delete(clave)
-  }
-  if (noncesVistos.has(nonce)) return false
-  noncesVistos.set(nonce, ahora + VENTANA_FIRMA_S * 1000)
-  return true
+  return noncesVistos.use(nonce, ahora + VENTANA_FIRMA_S * 1000, ahora)
 }
 
 export function olvidarNonces(): void {

@@ -5,18 +5,17 @@
 // canónico con la llave dedicada del canal. La llave on-chain (`PRIVATE_KEY`) no
 // se usa: si se filtra este canal no se puede mover valor.
 
-import { createHash, randomUUID } from 'node:crypto'
+import { randomNonce, sha256Hex } from '@pasosdejesus/m/auth/action'
+import { channelHeaders, channelMessage } from '@pasosdejesus/m/auth/channel'
 import { privateKeyToAccount } from 'viem/accounts'
+
+export { sha256Hex }
 
 export const DOMINIO_AGENTE = 'sivel3agent:1'
 
 /** Tope por omisión de una llamada al agente. Medido: una noticia de ~3.000
  * caracteres tardó 56 s con el motor real, así que 120 s deja margen. */
 export const TIMEOUT_MS = Number(process.env.SIVEL3AGENT_TIMEOUT_MS || 120_000)
-
-export function sha256Hex(texto: string): string {
-  return createHash('sha256').update(texto).digest('hex')
-}
 
 /**
  * Mensaje canónico del canal (`sivel3agent:1`), una línea por campo: dominio,
@@ -31,15 +30,15 @@ export function mensajeServicio(s: {
   nonce: string
   usuario?: string
 }): string {
-  return [
-    DOMINIO_AGENTE,
-    s.metodo.toUpperCase(),
-    s.ruta,
-    sha256Hex(s.cuerpo),
-    s.timestamp,
-    s.nonce,
-    s.usuario || '-',
-  ].join('\n')
+  return channelMessage({
+    domain: DOMINIO_AGENTE,
+    method: s.metodo,
+    path: s.ruta,
+    body: s.cuerpo,
+    timestamp: s.timestamp,
+    nonce: s.nonce,
+    user: s.usuario,
+  })
 }
 
 export class AgenteNoConfigurado extends Error {
@@ -79,7 +78,7 @@ export async function llamarAgente(opciones: {
 
   const cuerpo = opciones.cuerpo ?? ''
   const timestamp = new Date().toISOString()
-  const nonce = randomUUID()
+  const nonce = randomNonce()
   const mensaje = mensajeServicio({
     metodo: opciones.metodo,
     ruta: opciones.ruta,
@@ -97,11 +96,14 @@ export async function llamarAgente(opciones: {
     headers: {
       Accept: 'application/json, application/xml;q=0.9, */*;q=0.1',
       ...(opciones.metodo === 'POST' ? { 'Content-Type': 'application/json' } : {}),
-      'X-Sivel3-Address': cuenta.address,
-      'X-Sivel3-Signature': firma,
-      'X-Sivel3-Timestamp': timestamp,
-      'X-Sivel3-Nonce': nonce,
-      'X-Sivel3-User': opciones.usuario,
+      ...channelHeaders({
+        channel: 'Sivel3',
+        address: cuenta.address,
+        signature: firma,
+        timestamp,
+        nonce,
+        user: opciones.usuario,
+      }),
     },
     body: opciones.metodo === 'POST' ? cuerpo : undefined,
     signal: AbortSignal.timeout(opciones.timeoutMs ?? TIMEOUT_MS),

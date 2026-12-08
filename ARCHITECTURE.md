@@ -229,6 +229,7 @@ POST /api/pre-alerts/:id/score
 | AI Agent | Node.js + LLM (internal) | Pre-alert generation from news |
 | KYC | learn.tg (Self protocol) | Citizen verification |
 | Wallet | In-app (`@pasosdejesus/m/wallet`) + external EIP-6963 | Self-custodied in-app first; external wallet optional (no vendor kit) |
+| Signatures & session primitives | `@pasosdejesus/m/auth/*` | EIP-191 action signatures (window + single-use nonce), the service-channel message and the HMAC signed cookie are shared with learn.tg and sivel3agent ([R-#82](https://gitlab.com/pasosDeJesus/m/-/work_items/82)); each app keeps its database, allowlists and roles |
 
 ---
 

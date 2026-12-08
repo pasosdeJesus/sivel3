@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyMessage } from 'viem'
+import { MemoryNonceStore, sha256Hex, verifyAction } from '@pasosdejesus/m/auth/action'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { diasParaTomar, isDocumenterWallet, nonceNuevo, VENTANA_FIRMA_S } from '@/lib/documenter'
+import { diasParaTomar, isDocumenterWallet } from '@/lib/documenter'
+
+/** Nonces de las acciones firmadas por el documentador. */
+const nonces = new MemoryNonceStore()
 
 export async function GET(req: NextRequest) {
   try {
@@ -130,9 +132,6 @@ export async function POST(req: NextRequest) {
     if (!wallet || !firma || !timestamp || nonce.length < 8) {
       return NextResponse.json({ error: 'Falta la firma del documentador', code: 'sin_firma' }, { status: 401 })
     }
-    if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > VENTANA_FIRMA_S) {
-      return NextResponse.json({ error: 'Firma vencida', code: 'firma_vencida' }, { status: 401 })
-    }
     if (!isDocumenterWallet(wallet)) {
       return NextResponse.json(
         { error: 'DOCUMENTER_ROLE required', code: 'no_documenter' },
@@ -140,27 +139,23 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (!nonceNuevo(nonce)) {
-      return NextResponse.json({ error: 'La acción ya se envió', code: 'nonce_repetido' }, { status: 401 })
-    }
-
-    const hashCuerpo = createHash('sha256').update(cuerpo).digest('hex')
-    const mensaje = `prealerta:${hashCuerpo}:${timestamp}:${nonce}`
-    let valida = false
-    try {
-      valida = await verifyMessage({
-        address: wallet as `0x${string}`,
-        message: mensaje,
-        signature: firma as `0x${string}`,
-      })
-    } catch {
-      valida = false
-    }
-    if (!valida) {
-      return NextResponse.json(
-        { error: 'Firma inválida', code: 'firma_invalida' },
-        { status: 401 },
-      )
+    const verificacion = await verifyAction({
+      prefix: 'prealerta',
+      body: cuerpo,
+      address: wallet,
+      signature: firma,
+      timestamp,
+      nonce,
+      nonces,
+    })
+    if (!verificacion.ok) {
+      const motivos = {
+        signature_expired: ['firma_vencida', 'Firma vencida'],
+        nonce_reused: ['nonce_repetido', 'La acción ya se envió'],
+        signature_invalid: ['firma_invalida', 'Firma inválida'],
+      } as const
+      const [code, mensaje] = motivos[verificacion.reason]
+      return NextResponse.json({ error: mensaje, code }, { status: 401 })
     }
 
     let datos: any
@@ -199,7 +194,7 @@ export async function POST(req: NextRequest) {
     const sourceSummary =
       typeof datos?.source_summary === 'string' ? datos.source_summary : (relato.source_summary as string | undefined) ?? null
 
-    const eventHash = `0x${createHash('sha256').update(JSON.stringify({ titulo, relatos })).digest('hex')}`
+    const eventHash = `0x${sha256Hex(JSON.stringify({ titulo, relatos }))}`
 
     const db = newKyselyPostgresql()
     const inserted = await db
