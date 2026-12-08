@@ -2,7 +2,8 @@
 # ── Next 16 on OpenBSD: WASM SWC binding (R-#71) ──────────────────────
 # Next ships no native openbsd/x64 binding and its WASM fallback rejects the
 # code-frame options Next itself passes (vercel/next.js#99348);
-# `patches/next@16.4.6-pr100607.patch` normalizes the wrapper. `pnpm install`
+# `patches/next@<ver>-pr100607.patch` normalizes the wrapper (`m` regenerates it
+# after a Next bump). `pnpm install`
 # wipes `node_modules/next/wasm/@next/swc-wasm-nodejs`, so `swc-wasm` copies the
 # pinned binding back (a no-op where native bindings exist) and
 # `next-patch-check` fails loudly if the patch came off (after a Next bump, run
@@ -32,7 +33,7 @@ all:
 	pnpm i
 	$(MAKE) eng-build
 	$(MAKE) swc-wasm next-patch-check
-	sh -c 'ulimit -d 7340032 && pnpm build'
+	sh -c 'ulimit -d 7340032; ulimit -n 16384 2>/dev/null || ulimit -n 8192 2>/dev/null || true; pnpm build'
 
 type:
 	pnpm typecheck
@@ -53,6 +54,9 @@ dev:
 # (the dev server has 16 GiB and already allowed 12.5 GiB) and NEVER lower it: the
 # old fixed 7 GiB lowered the server's own limit and V8 died with SIGSEGV
 # (exit 139, 2026-11-24). Override with ULIMIT_D=<KB> if a box needs another value.
+# Next 16.5.x opens more descriptors than 16.3.x and the build dies with EMFILE at
+# "Collecting build traces" when the hard limit is 1024 (`m/doc/updating-next.md`
+# §7); `all` and `prod` raise the soft limit (best effort) before building.
 ULIMIT_D ?= 12582912
 
 prod:
@@ -61,6 +65,7 @@ prod:
 	  if [ "$$cur" != unlimited ] && [ "$$cur" -lt $(ULIMIT_D) ]; then \
 	    ulimit -d $(ULIMIT_D) 2>/dev/null || true; \
 	  fi; \
+	  ulimit -n 16384 2>/dev/null || ulimit -n 8192 2>/dev/null || true; \
 	  pnpm build'
 	./bin/start > prod.log 2>&1 &
 

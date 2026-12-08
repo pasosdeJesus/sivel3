@@ -121,8 +121,8 @@ Next publishes no native `openbsd/x64` binding, so the app runs with `--webpack`
 the WASM SWC fallback. That binding rejects the code-frame options Next itself
 passes ([vercel/next.js#99348](https://github.com/vercel/next.js/issues/99348)), so
 the workspace patches `next`
-(`patches/next@16.4.6-pr100607.patch`, equivalent to PR #100607) and pins
-`@next/swc-wasm-nodejs@16.4.6`.
+(`patches/next@<ver>-pr100607.patch`, equivalent to PR #100607; today
+`next@16.5.1`) and pins `@next/swc-wasm-nodejs` at the same version as `next`.
 
 - `make swc-wasm` copies the pinned binding into `node_modules/next/wasm` (where
   Next looks for it); `pnpm install` wipes that directory, so `bin/dev`,

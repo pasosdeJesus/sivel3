@@ -63,4 +63,4 @@ overrides:
   'axios@>=1.15.1 <1.18.0': '>=1.18.0'
 
 patchedDependencies:
-  next@16.4.6: patches/next@16.4.6-pr100607.patch
+  next@16.5.1: patches/next@16.5.1-pr100607.patch

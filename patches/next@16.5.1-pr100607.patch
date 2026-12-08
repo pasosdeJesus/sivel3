@@ -1,8 +1,8 @@
 diff --git a/dist/build/swc/index.js b/dist/build/swc/index.js
-index fec4ef16a2166d7ff86005538a487e557ccb9db1..80fa2c8a3230721f5f5e14a191684a5517329301 100644
+index fe7abea0760ce5f69d7fc7cedb0ae2b6782e36d1..6fa4c243d71da8d6f86c02477985bbd31b3bd03d 100644
 --- a/dist/build/swc/index.js
 +++ b/dist/build/swc/index.js
-@@ -994,6 +994,39 @@ async function loadWasm(importPath = '') {
+@@ -1003,6 +1003,39 @@ async function loadWasm(importPath = '') {
      }
      // Note wasm binary does not support async intefaces yet, all async
      // interface coereces to sync interfaces.
@@ -42,7 +42,7 @@ index fec4ef16a2166d7ff86005538a487e557ccb9db1..80fa2c8a3230721f5f5e14a191684a55
      let wasmBindings = {
          css: {
              lightning: {
-@@ -1069,7 +1102,7 @@ async function loadWasm(importPath = '') {
+@@ -1078,7 +1111,7 @@ async function loadWasm(importPath = '') {
              return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
          },
          codeFrameColumns (source, location, options) {
@@ -52,10 +52,10 @@ index fec4ef16a2166d7ff86005538a487e557ccb9db1..80fa2c8a3230721f5f5e14a191684a55
          lockfileTryAcquire (_filePath, _content) {
              throw new Error('`lockfileTryAcquire` is not supported by the wasm bindings.');
 diff --git a/dist/esm/build/swc/index.js b/dist/esm/build/swc/index.js
-index 27415ac6c3d753e2dc46f1ff3bc64d4c4014fa65..fec681416bfd36f4253e7d723776095014f72c44 100644
+index 2d68747a83bba66fbbf7e902aefd81cf065f88a0..b6141fdb722a403e5968b4e47a8887a807c138f1 100644
 --- a/dist/esm/build/swc/index.js
 +++ b/dist/esm/build/swc/index.js
-@@ -879,6 +879,39 @@ async function loadWasm(importPath = '') {
+@@ -888,6 +888,39 @@ async function loadWasm(importPath = '') {
      }
      // Note wasm binary does not support async intefaces yet, all async
      // interface coereces to sync interfaces.
@@ -95,7 +95,7 @@ index 27415ac6c3d753e2dc46f1ff3bc64d4c4014fa65..fec681416bfd36f4253e7d7237760950
      let wasmBindings = {
          css: {
              lightning: {
-@@ -954,7 +987,7 @@ async function loadWasm(importPath = '') {
+@@ -963,7 +996,7 @@ async function loadWasm(importPath = '') {
              return rawBindings.expandNextJsTemplate(content, templatePath, nextPackageDirPath, replacements, injections, imports);
          },
          codeFrameColumns (source, location, options) {

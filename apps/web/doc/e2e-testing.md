@@ -35,21 +35,22 @@ variables yourself.
 
 Override the target: `SITE_URL=https://sivel.xyz:9001 bin/m test:e2e`.
 
-### The local server runs only for a test
+### Never run a local server for E2E
 
-`apps/web` must not keep a local server running (`bin/dev`, `next dev`) outside an
-E2E run: start it for the spec and stop it immediately. For the on-chain specs start
-it with `NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org`, because the
-Alchemy key in `apps/.env` is IP-whitelisted; Example:
+The agent's E2E always targets the **deployed development site**:
+`https://sivel.xyz:9001`. The operator compiles and deploys; the agent waits for the
+new build and tests it:
 
-```
-cd apps/web
-NEXT_PUBLIC_RPC_URL=https://forno.celo-sepolia.celo-testnet.org   ./node_modules/.bin/next dev --webpack -p4011 &
-SITE_URL=http://localhost:4011 CHROME_PATH=/usr/local/bin/chrome ./bin/m test:e2e public-pages
-kill %1
+```sh
+WAIT_PATH=/en/cases/osmmap make wait-deploy
+CHROME_PATH=/usr/local/bin/chrome make test-smoke
+CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=public-pages
 ```
 
-The shared development site is `https://sivel.xyz:9001`; the operator deploys it.
+Do **not** start `bin/dev`/`next dev` in this VM for an E2E run (not even briefly):
+a local server has a different database, different RPC (the Alchemy key in `apps/.env`
+is IP-whitelisted) and a different build, so it proves nothing about the dev site. Unit
+tests (`make test`) and type checks need no server and stay local.
 
 ## Smoke specs (`e2e/smoke/`)
 
