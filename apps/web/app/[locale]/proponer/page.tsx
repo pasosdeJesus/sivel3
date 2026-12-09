@@ -22,7 +22,7 @@ const tS = {
     submitting: 'Analyzing… (this can take up to a minute)',
     success: 'Pre-alert created',
     payHint:
-      'It is private until you pay 1 USDT on the map. Open the map, select your pre-alert and pay; then you can complete it.',
+      'It is private until you pay 1 USDT on the map: you will not see the case the model proposes until then. Open the map, select your pre-alert and pay; then you can complete it.',
     openMap: 'Open the map to pay',
     openDashboard: 'See my pre-alerts',
     another: 'Propose another',
@@ -46,7 +46,7 @@ const tS = {
     submitting: 'Analizando… (puede tardar hasta un minuto)',
     success: 'Prealerta creada',
     payHint:
-      'Queda privada hasta que pagues 1 USDT en el mapa. Abre el mapa, selecciona tu prealerta y paga; después podrás completarla.',
+      'Queda privada hasta que pagues 1 USDT en el mapa: no verás el caso que propone el modelo hasta entonces. Abre el mapa, selecciona tu prealerta y paga; después podrás completarla.',
     openMap: 'Abrir el mapa para pagar',
     openDashboard: 'Ver mis prealertas',
     another: 'Proponer otra',
