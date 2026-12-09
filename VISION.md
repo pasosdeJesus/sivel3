@@ -1,155 +1,272 @@
-# Vision: SIVeL 3 - A protocol for ethically witnessing political violence
+# Visión: SIVeL 3 — Un protocolo para testimoniar éticamente la violencia
+política
 
-## 1. Fundamental Principles
+## 1. Principios fundamentales
 
-SIVeL 3 is governed by the following principles formulated by the priest Javier Giraldo
+SIVeL 3 se rige por los principios formulados por el sacerdote Javier Giraldo:
 
-- **Maximum accessibility**Information on human rights violations belongs to the victims and to society. It must be free and open. The source code is licensed under ISC and the data under CC/BY. The general public and victims never pay for access to documented cases.
-- **Confidentiality of information sources**\- for personal safety.
-- **No commercialization of victims' data**– Revenue comes from institutional services and loans, not from the sale of information.
-- **Alignment with International Humanitarian Law**– Classification according to the conceptual framework of the CINEP Data Bank.
+- **Máxima accesibilidad**: la información sobre violaciones de derechos humanos
+  pertenece a las víctimas y a la sociedad. Debe ser gratuita y abierta. El
+código fuente está licenciado bajo ISC y los datos bajo CC BY. El público
+general y las víctimas nunca pagan por acceder a los casos documentados.
+- **Confidencialidad de las fuentes**: por seguridad personal.
+- **No comercialización de los datos de las víctimas**: los ingresos provienen
+  de servicios institucionales y préstamos, no de la venta de información.
+- **Alineación con el Derecho Internacional Humanitario**: clasificación según
+  el marco conceptual del Banco de Datos del CINEP hasta 2026.
+- Corresponsabilidad social en el sostenimiento de la memoria (principio del
+  operador, no de Giraldo): la memoria de la violencia política es un 
+  bien común que pertenece a las víctimas y a la sociedad. Su sostenimiento 
+  no debe recaer únicamente en el operador ni en donantes externos; la 
+  sociedad (investigadores, instituciones, ciudadanos) tiene la 
+  responsabilidad de contribuir a que el sistema que la custodia siga 
+  existiendo. SIVeL 3 debe facilitar esa corresponsabilidad con mecanismos 
+  de financiación accesibles, transparentes y proporcionales a la 
+  capacidad de cada actor, sin que el acceso básico a la información 
+  deje de ser gratuito para víctimas y público general.
 
----
 
-## 2. Summary
+Estos principios no son negociables y no dependen de ninguna institución. 
+Son el fundamento ético de sivel.xyz en cualquier fase.
 
-SIVeL 3 is a pioneering Web3 protocol designed to transform the ethical documentation of political violence. We are creating a self-sustaining ecosystem, operating from [**https://sivel.xyz**](https://sivel.xyz). It is funded through a hybrid model that combines donations, value-added services for institutional users, credit-based incentives, and a pre-alert marketplace where citizens purchase and enhance AI-generated alerts. Initial operations are supported by the founder's own capital until the model reaches sustainable revenue.
+## 2. Resumen
 
-The system empowers a**AI agent**To autonomously detect potential events in public sources, it allows citizen witnesses to verify and improve those alerts, rewards them for their contributions, provides a path for professional researchers to access valuable data, and establishes an immutable, blockchain-certified record of events on the Celo network.
+SIVeL 3 es un protocolo Web3 diseñado para transformar la documentación 
+ética de la violencia política. Opera desde **https://sivel.xyz** y 
+se sostiene con un modelo híbrido que combina donaciones, servicios de 
+valor agregado para usuarios institucionales, un sistema de créditos y un 
+mercado de pre-alertas donde los ciudadanos compran y mejoran alertas 
+generadas por IA. Las operaciones iniciales son financiadas con ingresos 
+personales del operador hasta que el modelo alcance ingresos sostenibles.
 
-**SIVeL 3 never charges victims or the general public for access to case data.**Information on human rights violations belongs to the victims and to society; it must remain free and open. Professional users (researchers, journalists, security firms, government agencies) who require mass access can contribute to the platform's sustainability while remembering that we do not share information sources.
+El sistema permite que un **agente de IA** detecte eventos potenciales en
+fuentes públicas, que ciudadanos testigos verifiquen y mejoren esas alertas, que
+reciban recompensas por sus contribuciones, que investigadores profesionales
+accedan a datos valiosos, y que se establezca un registro inmutable y
+certificado en blockchain de los eventos en la red Celo.
 
----
+**SIVeL 3 nunca cobra a las víctimas ni al público general por acceder a los
+datos de casos.** La información sobre violaciones de derechos humanos pertenece
+a las víctimas y a la sociedad; debe permanecer gratuita y abierta. Los usuarios
+profesionales (investigadores, periodistas, empresas de seguridad, agencias
+gubernamentales) que requieran acceso masivo pueden contribuir a la
+sostenibilidad de la plataforma, recordando que no compartimos las fuentes de
+información.
 
-## 3. Ecosystem Actors and Roles
+## 3. Actores y roles del ecosistema
 
-SIVeL 3 introduces a multi-level ecosystem where each role is defined by non-transferable Soul-Bound Tokens (SBTs):
+### 3.1 Roles comunitarios
 
-### 3.1 Community Roles
+- **Público general (sin billetera)**: explora el mapa con el filtro fijo que
+  viene por omisión. No puede mover el filtro ni ver detalles de casos. Acceso
+mínimo, sin créditos.
+- **Público general (con billetera)**: puede mover el filtro, ver detalles de
+  casos y usar la cuota gratuita mensual de créditos. Acceso completo con
+créditos.
+- **Ciudadanos (denunciantes)**: navegan por las pre-alertas disponibles,
+  compran acceso a una pre-alerta con créditos, investigan el evento con sus
+propias fuentes, mejoran la pre-alerta con información verificada (fotos,
+ubicación exacta, testimonios) y la envían como **alerta ciudadana**. Si se
+verifica, reciben una recompensa en créditos del fondo de alertas y
+documentadores (sujeto a disponibilidad). También pueden enviar alertas directas
+sin pasar por una pre-alerta si tienen información de primera mano sobre un caso
+no descubierto por el agente de IA.
+- **Víctimas o familiares**: pueden **registrarse** y **reclamar un caso**
+  existente (ya publicado por el Banco de Datos) y entrevistarse con un
+documentador o validador para verificarlo. Al hacerlo, reciben **créditos** y,
+si el fondo de víctimas alcanza, hasta **5 USDT**; si no alcanza en el momento
+de la acreditación, quedan en cola hasta que haya disponibilidad. Sus billeteras
+quedan registradas para posibles donaciones a su caso, y futuras reparaciones o
+asistencia sin necesidad de mantener su información personal en línea. Si por
+seguridad o privacidad lo prefieren, pueden solicitar que el nombre de la
+víctima sea anonimizado en sivel.xyz (permanente o temporalmente). **Las
+víctimas acreditadas tienen acceso completo a sus casos sin pago alguno, sin
+cuota y sin créditos.**
 
-- **General public** explore cases on an interactive map and view aggregated data. Free access, no wallet required.
+### 3.2 Roles operativos
 
-- **Citizens (whistleblowers)**– They browse the available pre-alerts, purchase access to a pre-alert for a small fee (discouraging spam), research the event using their own sources, enhance the pre-alert with verified information (photos, exact location, testimonials), and submit it as **citizen alert**. If verified, they receive a reward from the alerts and documenters fund (subject to availability). They can also send direct alerts without going through a pre-alert if they have firsthand information about a case not discovered by the AI agent.
+- **Agente de IA**: monitorea fuentes públicas (noticias, RSS, APIs) para
+  detectar posibles violaciones de derechos humanos. Genera **pre-alertas**
+(informes estructurados en JSON siguiendo la metodología SIVeL y el marco
+conceptual del Banco de Datos) y las publica en una sección de sivel.xyz.
+- **Documentadores**: investigan alertas ciudadanas, las transforman en casos
+  estructurados y participan en la revisión por pares. **Su rol se define en
+base de datos, no por SBT**, porque además de confianza depende de que hagan
+trabajo efectivo en la plataforma. Reciben **créditos mensualmente** y, si hay
+USDT en el fondo para ellos, también USDT (si no hay, no queda deuda alguna). Si
+el sistema alcanza estabilidad financiera, recibirán un estipendio mensual en
+lugar de pago por caso. En Colombia, los miembros de la Red de Bancos de Datos
+ya están capacitados en el marco conceptual y solo necesitan registrarse para
+ser preferidos para autenticar víctimas en su región.
+- **Validadores regionales de publicación** (por ejemplo, el Banco de Datos de
+  Violencia Política del CINEP en Colombia): una organización de derechos
+humanos reconocida de la región que realiza la auditoría final para su región y
+certifica casos en la blockchain de Celo. Mantiene su propio sistema de
+información interno con acceso completo a todos los datos de su región. También
+ayuda a autenticar víctimas y sus familiares cuando presentan una reclamación.
 
-- **Victims or family members** \- They can **register** and **claim a case** existing (already published by the Data Bank) and interview a documenter or validator staff to verify it. By doing so, they receive a **symbolic compensation of $5** (Subject to availability in the Restoration Fund or by joining a queue to receive payment when resources become available in that fund), your wallets are registered for potential donations to your case, and future reparations or assistance without needing to keep your personal information online. If for security or privacy reasons you prefer, you can request that the victim's name be anonymized on sivel.xyz (permanently or temporarily).
+### 3.3 Roles profesionales y financiadores
 
-### 3.2 Operational Roles
+- **Usuarios profesionales** (investigadores, periodistas, empresas de
+  seguridad, instituciones): acceden a la base de datos de casos y herramientas
+especializadas mediante un **sistema de créditos**. Compran créditos según su
+país y rol.
+- **Donantes**: donan USDT para documentar casos en regiones específicas o como
+  micro-reparaciones a víctimas registradas en la plataforma. Reciben
+reconocimiento y créditos de cortesía.
 
-- **AI Agent**– Independently monitors public sources (news, RSS, APIs) to detect potential human rights violations. Generates **pre-alerts** (structured reports in JSON following the SIVeL methodology and the conceptual framework of the Data Bank) and publishes them in a section of sivel.xyz
+## 4. Agente de IA y mercado de pre-alertas
 
-- **Documenters** They investigate citizen alerts, transform them into structured cases, and participate in peer review. They are neither full time employees of the validator. They receive a donation per documented case from the alerts and documenters fund ($5–$20 per case, depending on availability). They also help certify victims and family members when they file a claim. If the system achieves financial stability, they will receive a monthly stipend instead of payment per case. In Colombia, members of the Data Banks Network are already trained in the conceptual framework and simply need to register their wallet to receive the Documenter SBT and be preferred for authenticating victims in their region.
+El agente de IA es una innovación central de SIVeL 3:
 
-- **Regional Publication Validators** (e.g., CINEP's Political Violence Data Bank in Colombia) – A recognized human rights organization from the region that conducts the final audit for its region and certifies cases on the Celo blockchain. It maintains its own internal information system with full access to all data for its region. It also helps authenticate victims and their families when they file a claim.
+1. **Monitorea fuentes públicas** (RSS, ReliefWeb API, HRW, Amnistía, etc.) de
+   forma gratuita.
+2. **Detecta posibles eventos** usando un LLM pequeño.
+3. **Genera pre-alertas** —informes estructurados en JSON siguiendo la
+   metodología SIVeL y el marco conceptual del Banco de Datos— y las publica en
+la sección correspondiente de sivel.xyz con certificación blockchain.
+4. **Verifica duplicados** consultando la base de datos existente, asegurando
+   que no se publiquen pre-alertas redundantes.
 
-### 3.3 Professional Roles and Funders
+**Mercado de pre-alertas (precios en créditos):**
 
-- **Professional users** (researchers, journalists, security companies, institutions) – Access the database of cases and specialized tools through a **subscription or credit system** (see section 5). You can buy credits (e.g., $10 for 240 cases/month) or monthly subscriptions.
+- **Publicar una pre-alerta**: 100 créditos.
+- **Exportar una pre-alerta, pre-caso o caso a JSON/XML**: 50 créditos (equivale
+  a ver completa la pre-alerta y el pre-caso).
+- **Recompensa por alerta verificada**: 200 a 500 créditos.
+- **100 créditos corresponden a 1 USDT en Colombia**; el precio variará según
+  país y rol de quien compra.
 
-- **Donors**– Donors donate USDT to document cases in specific regions or as micro-reparations to victims registered on the platform. They receive recognition and courtesy credits. If a donor is elected to a regional council for a term, they will have one vote (regardless of the amount donated).
+Los ciudadanos navegan por las pre-alertas disponibles en un mapa interactivo.
+Para acceder a los detalles completos, pagan en créditos. Tras la compra,
+investigan, mejoran y envían la pre-alerta como alerta ciudadana. Si un
+Documentador verifica la alerta, el ciudadano recibe la recompensa en créditos.
 
----
+## 5. Acceso graduado y créditos
 
-## 4\. AI Agent and Pre-alert Market
+SIVeL 3 usa un sistema de **créditos que se gastan por operación**. Los créditos
+se compran con USDT, se reciben gratuitamente cada mes (cuota) y se ganan por
+contribuciones (recompensas).
 
-The AI ​​agent is a core innovation of SIVeL 3:
-
-1. **Monitor public sources** (RSS, ReliefWeb API, HRW, Amnesty, etc.) free of charge.
-2. **Detects potential events** using a small LLM running on hardware initially provided by the CINEP Data Bank.
-3. **Generates pre-alerts**– structured reports in JSON following the SIVeL methodology and the conceptual framework of the Data Bank – and publishes them in the section for this purpose on sivel.xyz with blockchain certification.
-4. **Check for duplicates** consulting the existing database, ensuring that redundant pre-alerts are not published.
-
-**Pre-alert market:**
-
-- Citizens navigate through the available pre-alerts on an interactive map.
-- To access the full details, the citizen pays a small fee (currently **$1.00 USDT**, adjustable to balance accessibility and long-term sustainability).
-- After the purchase, the citizen investigates, improves, and sends the pre-alert as a citizen alert.
-- If a Documenter verifies the alert, the citizen receives a reward of **$2 (simple validation) to $5 (full investigation)** according to the significance of their contribution.
-- The rewards fund is transparent: the contract address is public; anyone can verify the funds and track payments to wallets (without personal information).
-
----
-
-## 5\. Access Levels and Prices
-
-| Level | Access | Price | Audience |
+| Nivel | Acceso | Coste | Audiencia |
 | :---- | :---- | :---- | :---- |
-| **Free (no wallet required)** | Map \+ 8 cases/month (1/day) | $0 | Occasional visitors |
-| **Free (with wallet)** | 16 cases/month (2/day) | $0 | Registered with wallet |
-| **Free (with verified wallet)** | 24 cases/month (3/day) | $0 | Registered and verified on learn.tg |
-| **Basic Researcher** (verified wallet) | 240 cases/month \+ API | $10 USDT/mes | Academics, journalists |
-| **Professional** (verified wallet) | 1,000 cases/month \+ full API | $40 USDT/mes | NGOs, security companies |
-| **Institutional** (representative's verified wallet) | Customized (bulk export, priority support) | $200-500 USDT/mes | Governments, universities |
+| **Víctima acreditada** | Completo a sus casos, sin cuota, sin créditos | $0 |
+Víctimas y familiares verificados |
+| **Público general (sin billetera)** | Mapa con filtro fijo por omisión | $0 |
+Visitantes ocasionales |
+| **Público general (con billetera)** | Mapa con filtro móvil + cuota gratuita
+mensual de créditos | $0 hasta agotar cuota | Registrados con billetera |
+| **Investigador básico** (billetera verificada) | Cuota profesional + API |
+Créditos comprados | Académicos, periodistas |
+| **Profesional** (billetera verificada) | Cuota profesional ampliada + API
+completa | Créditos comprados | ONGs, empresas de seguridad |
+| **Institucional** (billetera verificada del representante) | Personalizado
+(exportación masiva, soporte prioritario) | Créditos comprados | Gobiernos,
+universidades |
 
----
+**Reglas del acceso:**
 
-## 6\. Financial Model and Income Distribution
+- **La noticia original es gratuita en su fuente** (por ahora, el Banco de Datos
+  del CINEP con URLs tipo `https://base.nocheyniebla.org/casos/<id>`). Lo que
+gasta créditos es el **acceso estructurado**: el caso con metadatos, filtros,
+agregados y exportación.
+- **La fuente confidencial** (notas de ciudadanos, documentadores, testimonios
+  directos) **nunca se revela**, ni siquiera a quien compra créditos o exporta.
+- **La cuota gratuita mensual** existe porque el servicio cuesta. No es una
+  barrera económica para el acceso básico; es una forma de sostenerlo.
+- **Las víctimas están exentas** de la cuota y de los créditos.
 
-The percentages are applied to the net income that reaches a region's donation pool, and to subscription and credit revenue. They are not applied to the SLEARN reserve: each donation is split on-chain when the backend verifies it, **10% to the SLEARN reserve** (the donor receives SLEARN at the 22:1 rate as cashback) and **90% to the region's pool**. If the SLEARN step is unavailable, 100% goes to the regional pool.
+## 6. Modelo financiero y distribución de ingresos
 
-| Recipient | Percentage | Notes |
+Los porcentajes se aplican al ingreso neto que llega al fondo de donación de una
+región, y a los ingresos por suscripción y créditos. No se aplican a la reserva
+SLEARN: cada donación se divide en cadena cuando el backend la verifica, **10% a
+la reserva SLEARN** y **90% al fondo de la región**. Si el paso SLEARN no está
+disponible, el 100% va al fondo regional.
+
+| Destinatario | Porcentaje | Notas |
 | :---- | :---- | :---- |
-| **CINEP Data bank** | 20% | Data access, conceptual framework, internal process |
-| **Jesus' Steps (operator)** | 30% | Top of **$1,500 USD per month** Operation, development, hosting, AI agent, seed capital |
-| **Independent Documenters** | 30% | $5–$20 per verified case (field work), based on donations received |
-| **Restoration Fund (victims)** | 5% | Welcome bonus, repairs, commemorative events, reforestation |
-| **Church Fund** | 5% | Verified pacifist churches (via learn.tg) |
-| **Reinvestment** | 10% | Marketing, new features, hackathons |
+| **Banco de Datos del CINEP** | 20% | Acceso a datos, marco conceptual, proceso
+interno. Sujeto a que siga produciendo información y manteniendo principios
+éticos; sujeto a cambio. |
+| **Pasos de Jesús (operador)** | 30% | Tope de **$1,500 USD por mes**.
+Operación, desarrollo, hosting, agente de IA, capital semilla. |
+| **Documentadores independientes** | 30% | Créditos mensuales; si hay USDT en
+el fondo, también USDT. |
+| **Fondo de Restauración (víctimas)** | 5% | Bono de bienvenida, reparaciones,
+eventos conmemorativos, reforestación. |
+| **Fondo de Iglesias** | 5% | Iglesias pacifistas verificadas (vía learn.tg). |
+| **Reinversión** | 10% | Marketing, nuevas funcionalidades, hackathons. |
 
-**Implementation status:** `SIVeL3RegionalDonationV2` holds each region's balance and `withdraw` releases it to the destination the operator chooses, so these percentages are a committed policy that is auditable on-chain, not an automated contract split. The Restoration Fund and the Church Fund (5% each) are pending (https://gitlab.com/pasosdeJesus/sivel3/-/issues/18 and https://gitlab.com/pasosdeJesus/sivel3/-/issues/19). Citizen reward payments (score 2–5 USDT per verified alert) are already released from the regional pool through `SIVeL3RewardEscrow`.
+**Implementación:** `SIVeL3RegionalDonationV2` mantiene el saldo de cada región
+y `withdraw` lo libera al destino que el operador elija. El Fondo de
+Restauración y el Fondo de Iglesias (5% cada uno) están pendientes. Los pagos de
+recompensas a ciudadanos (200–500 créditos por alerta verificada) ya se liberan
+del fondo regional a través de `SIVeL3RewardEscrow`.
 
-**Stop mechanism (cap):** If 30% of the monthly income for pdJ exceeds $1,500 USD, the surplus is distributed equally between the Restoration Fund, the Church Fund, and each active regional contract (Colombia, Palestine, etc.).
+**Mecanismo de tope:** si el 30% de los ingresos mensuales para PdJ supera los
+$1,500 USD, el excedente se distribuye equitativamente entre el Fondo de
+Restauración, el Fondo de Iglesias y cada contrato regional activo.
 
-**Settings:** Pasos de Jesús may change the percentages to address operational, ethical, or legal concerns, informing all users of the platform.
+**Ajustes:** Pasos de Jesús puede cambiar los porcentajes para abordar
+preocupaciones operativas, éticas o legales, informando a todos los usuarios de
+la plataforma.
 
-**Data license:** The cases used and contributed by AI agents and users are licensed **Creative Commons Attribution (CC/BY)** The copyright holder is the "CINEP Data Bank". This open license allows sivel.xyz to use, redistribute, and build upon the data, provided that proper attribution is given.
+**Licencia de datos:** los casos procedentes del Banco de Datos del CINEP tienen
+licencia **Creative Commons Attribution (CC BY)**. La información procedente de
+usuarios del sistema y del agente de IA es de **dominio público**.
+
+**Diezmo unificado:** el 10% de todos los ingresos (donaciones, suscripciones,
+créditos) se destina a iglesias verificadas (5%, a la billetera que learn.tg ya
+tiene como fondo de iglesias) y al Fondo de Restauración (5%, a otra billetera
+manejada por el sistema), según `PRINCIPLES.md`.
+
+## 7. Sostenibilidad
+
+- **La compra de créditos con USDT es la entrada de dinero real.**
+  `CREDITS_TREASURY_ADDRESS` debe definirse antes de habilitar
+`/api/credits/purchase`.
+- **El precio base (100 créditos = 1 USDT en Colombia) y la recompensa (200–500
+  créditos) mantienen el flujo.** El precio varía según país y rol.
+- **El ingreso por créditos entra al cálculo del diezmo** (5% iglesias, 5% Fondo
+  de Restauración).
+- **El operador financia sivel.xyz con sus ingresos personales** hasta que el
+  modelo alcance ingresos sostenibles.
+
+## 8. Escalabilidad
+
+Este mecanismo descentralizado y de financiación híbrida es inherentemente
+escalable. A medida que el proyecto crece, se pueden añadir nuevas regiones,
+permitiendo que el sistema se expanda orgánicamente donde haya necesidad de
+testimonio ético y apoyo comunitario.
+
+**Uso:** al iniciar en una nueva región, el operador del servicio (Pasos de
+Jesús) puede cumplir inicialmente el rol de documentador mientras surgen
+documentadores locales.
+
+## 9. Métricas de éxito
+
+- **Integridad del sistema**: 1 Validador Regional y al menos 3 Documentadores
+  incorporados (de los cuales al menos 1 es de la Red de Bancos de Datos en
+Colombia).
+- **Efectividad del agente de IA**: el agente genera consistentemente
+  pre-alertas relevantes que conducen a alertas ciudadanas verificadas.
+- **Participación ciudadana**: un número creciente de ciudadanos activos compra,
+  investiga y mejora pre-alertas.
+- **Registro inmutable**: flujo constante de casos documentados y certificados
+  en Celo.
+- **Sostenibilidad**: el modelo de pago por investigador genera ingresos
+  suficientes para cubrir costos operativos, hardware y estipendios de
+Documentadores.
+- **Donaciones a víctimas**: las víctimas reciben las donaciones realizadas.
+- **Funcionalidad de la plataforma**: toda la funcionalidad central implementada
+  y operativa en producción en sivel.xyz.
+- **Ingreso recurrente**: suscripciones activas, retención, churn.
+- **Costo por caso documentado**: para saber si el modelo es sostenible o solo
+  no deficitario.
 
 ---
 
-## 7\. Governance
-
-### Technical Authority (Steps of Jesus)
-
-- Adjust revenue distribution percentages to ensure operational sustainability and legal compliance.
-- It retains a permanent technical veto right to protect the founding principles (open source, non-commercialization of victim data, alignment with IHL, system integrity).
-
-### Regional Sovereignty (Regional Councils)
-
-- When a region's Restoration Fund reaches **$5,000**, a **Regional Council** with victims/family members, active donors and citizen whistleblowers.
-- They sovereignly decide how to use the funds for the reparation of victims (reforestation, events, direct aid, etc.).
-- The Documenters, Validators and the operator have a voice to make proposals but no vote.
-- The operator (Pasos de Jesús) maintains a technical veto only for security, legal or operational compliance reasons.
-
-### Donor Acceptance Policy
-
-We accept donors who share our commitment to ethical documentation, without conditions that compromise our principles:
-
-1. **Uncensored**– No donor can demand the removal or modification of documented cases.
-2. **Without ideological conditions**– Donations are accepted without political, Zionist or non-christian propaganda agendas.
-3. **Transparency**– All donations are recorded on the blockchain and are publicly visible.
-4. **Without governance rights**– Donors receive recognition and can be elected to regional governance with one vote (not based on the amount donated).
-
-Donors who violate these principles will be rejected.
-
-### Protection of Principles
-
-The founding principles (see`PRINCIPLES.md`– including open-source licensing, non-commercialization of victim data, protection of sources, and alignment with IHL – cannot be altered by any governing body or donor. Pasos de Jesús retains permanent technical veto power to enforce them.
-
----
-
-## 8\. Scalability
-
-This decentralized, hybrid financing mechanism is inherently scalable. As the project grows, new regions can be added, allowing the system to expand organically wherever there is a need for ethical witness and community support.
-
-**Use:** When starting in a new region, the service operator (Jesus Steps) can initially fulfill the role of documenter while local documenters emerge.
-
----
-
-## 9\. Success Metrics
-
-- **System integrity:** 1 Regional Validator and at least 3 Documenters incorporated with SBTs (of which at least 1 is from the Network of Data Banks in Colombia).
-- **Effectiveness of the AI ​​Agent:** The agent consistently generates relevant pre-alerts that lead to verified citizen alerts.
-- **Citizen participation:** A growing number of active citizens are buying, researching, and improving pre-alerts.
-- **Immutable record:** Constant flow of documented and certified cases in Celo.
-- **Sustainability:** The pay-per-researcher model generates sufficient revenue to cover operating costs, hardware, and stipends for Documenters.
-- **Donations to victims:** The victims receive the donations made (optionally the donor can allocate 10% for the sustainability of the platform).
-- **Platform functionality:** All core functionality fully implemented and operational in production at sivel.xyz.
-
+**Creado:** 2026-12-09
+**Estado:** Borrador para revisión del equipo. No publicar hasta que el operador
+lo apruebe.
