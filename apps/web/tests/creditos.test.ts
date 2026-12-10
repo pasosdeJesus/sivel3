@@ -1,51 +1,84 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { acreditar, CREDITOS_POR_USDT, CREDITO_DETALLE, gastar, saldoDe } from '@/lib/creditos'
+import {
+  acreditar,
+  CREDITO_DETALLE,
+  CREDITOS_POR_USDT,
+  cuotaMensual,
+  gastar,
+  periodoCuota,
+  saldoDe,
+} from '@/lib/creditos'
 
 const WALLET = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
 
-function dbConSaldo(saldo: number, insertado: unknown = { id: 1 }, descuento?: { credits: number }) {
-  const capturado: { ledger?: any; conflictos?: string[] } = {}
+interface OpcionesFalsas {
+  saldo?: number
+  asientoExiste?: boolean
+  insertado?: unknown
+  descuento?: { credits: number }
+}
+
+/** Base falsa mínima: distingue `credit_balance` de `credit_ledger` y simula el UPDATE. */
+function dbFalso(opciones: OpcionesFalsas = {}) {
+  const capturado: { asientos: any[]; tablas: string[] } = { asientos: [], tablas: [] }
   const cadenaInsert: any = {
     values: (valores: any) => {
-      capturado.ledger = valores
+      capturado.asientos.push(valores)
       return cadenaInsert
     },
-    onConflict: (cb: any) => {
-      const oc: any = { column: (columna: string) => ((capturado.conflictos = [columna]), oc), doNothing: () => oc }
-      cb(oc)
+    onConflict: (callback: any) => {
+      const oc: any = {
+        column: () => oc,
+        doNothing: () => oc,
+        doUpdateSet: () => oc,
+      }
+      callback(oc)
       return cadenaInsert
     },
     returning: () => cadenaInsert,
-    executeTakeFirst: async () => insertado,
+    executeTakeFirst: async () => (opciones.insertado === null ? null : { id: 1 }),
     execute: async () => undefined,
   }
   const db: any = {
-    selectFrom: () => ({
-      select: () => ({ where: () => ({ executeTakeFirst: async () => ({ credits: saldo }) }) }),
-    }),
+    selectFrom: (tabla: string) => {
+      capturado.tablas.push(tabla)
+      return {
+        select: () => ({
+          where: () => ({
+            executeTakeFirst: async () => {
+              if (tabla === 'credit_balance') return { credits: opciones.saldo ?? 0 }
+              return opciones.asientoExiste ? { id: 1 } : undefined
+            },
+          }),
+        }),
+      }
+    },
     insertInto: () => cadenaInsert,
+    updateTable: () => ({
+      set: () => ({
+        where: () => ({
+          where: () => ({
+            returning: () => ({
+              executeTakeFirst: async () => opciones.descuento ?? null,
+            }),
+          }),
+        }),
+      }),
+    }),
     __capturado: capturado,
-    __descuento: descuento,
   }
   return db
 }
 
-describe('créditos de uso (R-#17)', () => {
-  beforeEach(() => {
-    process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
-  })
-  afterEach(() => {
-    delete process.env.CREDITS_TREASURY_ADDRESS
-  })
-
-  it('el precio y el costo del detalle son los de R-#17', () => {
+describe('créditos de uso (R-#17, R-#72)', () => {
+  it('mantiene las constantes del libro mayor', () => {
     expect(CREDITOS_POR_USDT).toBe(100)
     expect(CREDITO_DETALLE).toBe(4)
   })
 
-  it('acredita una sola vez por referencia', async () => {
-    const db = dbConSaldo(100)
+  it('acredita una sola vez por referencia y guarda regla y versión de la tabla', async () => {
+    const db = dbFalso({ saldo: 100 })
     const primera = await acreditar(db, {
       wallet: WALLET,
       creditos: 100,
@@ -54,9 +87,14 @@ describe('créditos de uso (R-#17)', () => {
     })
     expect(primera.ok).toBe(true)
     expect(primera.duplicada).toBe(false)
-    expect(db.__capturado.ledger).toMatchObject({ delta: 100, reason: 'compra' })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      delta: 100,
+      reason: 'compra',
+      gas_version: 1,
+      rule: null,
+    })
 
-    const repetida = await acreditar(dbConSaldo(100, null), {
+    const repetida = await acreditar(dbFalso({ saldo: 100, insertado: null }), {
       wallet: WALLET,
       creditos: 100,
       motivo: 'compra',
@@ -66,27 +104,72 @@ describe('créditos de uso (R-#17)', () => {
     expect(repetida.saldo).toBe(100)
   })
 
-  it('no acredita montos inválidos ni deja saldo negativo', async () => {
-    const cero = await acreditar(dbConSaldo(0), {
+  it('no acredita montos inválidos', async () => {
+    const cero = await acreditar(dbFalso({ saldo: 0 }), {
       wallet: WALLET,
       creditos: 0,
       motivo: 'ajuste',
       referencia: 'ajuste:0',
     })
     expect(cero.ok).toBe(false)
+  })
 
-    // Sin fila devuelta por el UPDATE condicionado no hay saldo suficiente.
-    const sinSaldo = await gastar(
-      { selectFrom: () => ({ select: () => ({ where: () => ({ executeTakeFirst: async () => ({ credits: 2 }) }) }) }) } as any,
-      { wallet: WALLET, creditos: 4, motivo: 'detalle', referencia: 'detalle:1' },
-    )
+  it('no deja saldo negativo al gastar', async () => {
+    const sinSaldo = await gastar(dbFalso({ saldo: 2, descuento: undefined }), {
+      wallet: WALLET,
+      creditos: 4,
+      motivo: 'detalle',
+      referencia: 'detalle:1',
+    })
     expect(sinSaldo).toMatchObject({ ok: false, motivo: 'sin_saldo', saldo: 2 })
   })
 
+  it('descuenta y anota el asiento con la regla aplicada', async () => {
+    const db = dbFalso({ saldo: 100, descuento: { credits: 96 } })
+    const consumo = await gastar(db, {
+      wallet: WALLET,
+      creditos: 4,
+      motivo: 'detalle',
+      referencia: 'detalle:7',
+      regla: 'detalle:base',
+    })
+    expect(consumo).toMatchObject({ ok: true, motivo: 'ok', saldo: 96 })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      delta: -4,
+      reason: 'detalle',
+      reference: 'detalle:7',
+      rule: 'detalle:base',
+    })
+  })
+
+  it('un cobro repetido no debita dos veces', async () => {
+    const db = dbFalso({ saldo: 100, asientoExiste: true, descuento: { credits: 96 } })
+    const consumo = await gastar(db, {
+      wallet: WALLET,
+      creditos: 4,
+      motivo: 'prealerta',
+      referencia: 'prealerta:3',
+    })
+    expect(consumo.ok).toBe(true)
+    expect(consumo.motivo).toBe('duplicada')
+    expect(db.__capturado.asientos).toHaveLength(0)
+  })
+
+  it('acredita la cuota mensual una vez por periodo', async () => {
+    const db = dbFalso({ saldo: 0 })
+    const cuota = await cuotaMensual(db, WALLET, new Date('2026-12-10T12:00:00Z'))
+    expect(cuota).toMatchObject({ ok: true, monto: 100, periodo: '2026-12' })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      wallet: WALLET.toLowerCase(),
+      delta: 100,
+      reason: 'cuota',
+      reference: `cuota:2026-12:${WALLET.toLowerCase()}`,
+      rule: 'cuota:mensual',
+    })
+    expect(periodoCuota(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01')
+  })
+
   it('el saldo por omisión es 0', async () => {
-    const vacio = {
-      selectFrom: () => ({ select: () => ({ where: () => ({ executeTakeFirst: async () => undefined }) }) }),
-    } as any
-    expect(await saldoDe(vacio, WALLET)).toBe(0)
+    expect(await saldoDe(dbFalso({}), WALLET)).toBe(0)
   })
 })

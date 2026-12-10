@@ -42,7 +42,7 @@ graph TD
     end
 
     CZ -->|views map + pre-alerts| NX
-    CZ -->|buys pre-alert ($1 USDT)| PM
+    CZ -->|buys pre-alert (100 credits)| API
     CZ -->|converts to alert| API
     DC -->|scores alert (EIP-191)| API
     DN -->|donates USDT| NX
@@ -88,7 +88,7 @@ graph TD
 | Contract | Address (Mainnet) | Purpose |
 |----------|-------------------|---------|
 | `SIVeL3RegionalDonationV2` | `0x563AbB7492bb496B9DD74d54D6daDd41374924E5` | Regional donations, withdraw to RewardEscrow |
-| `SIVeL3PreAlertMarket` | `0x9aefBD59455efE0F7732638eF791f35F110ddB0c` | Pre-alert publishing, buying ($1 USDT), conversion |
+| `SIVeL3PreAlertMarket` | `0x9aefBD59455efE0F7732638eF791f35F110ddB0c` | Pre-alert publishing and conversion (the $1 USDT purchase is legacy; buying now charges credits) |
 | `SIVeL3RewardEscrow` | `0xBFD94B391882612425455305dc0c9b1eC41E155A` | Citizen reward payments (intermediary) |
 | `PasosDeJesusCredentials` | _(pending)_ | ERC-1155 SBTs (roles + achievements) |
 | `SLEARN` | `0x27fd41Bea85C39254f2B12789eB37a1543152CC1` | Cashback token (22 SLEARN = 1 USDT) |
@@ -108,9 +108,9 @@ graph TD
 ## Pre-Alert State Machine (MVP)
 
 ```
-┌──────────┐    buyPreAlert    ┌──────────┐    convertToAlert    ┌───────────────┐
+┌──────────┐    buy (credits)  ┌──────────┐    convertToAlert    ┌───────────────┐
 │  Pending  │ ───────────────→ │ Reserved │ ──────────────────→ │ ConvertedByCit │
-│ (🔎 grey) │   $1 USDT        │ (🔎 green)│   7-day deadline    │ (queue)        │
+│ (🔎 grey) │   100 credits    │ (🔎 green)│   7-day deadline    │ (queue)        │
 └──────────┘                   └──────────┘                     └───────┬───────┘
                                                                         │
                                               ┌─────────────────────────┘
@@ -158,7 +158,7 @@ is born `pending` and enters the market until a citizen buys it or a documenter 
 
 ```
 pending  (visible to any connected wallet, R-#46)
-  ├─ citizen pays 1 USDT
+  ├─ citizen pays 100 credits
   │    POST /api/pre-alerts/:id/buy → verifies the receipt (tx_hash mandatory, one payment per alert)
   │    ▼
   │  reserved  (buyer_wallet = payer, 7-day conversion deadline)
@@ -177,7 +177,7 @@ Citizen proposal (`POST /api/propuestas`, citizen-signed; also agent-signed
 
 ```
 draft  (private to the publisher, max 5 per wallet/day, expires in 24 h)
-  │  pays 1 USDT with the preAlertId in the calldata
+  │  pays 100 credits with the preAlertId as the ledger reference
   ▼
 POST /api/pre-alerts/:id/buy  → verifies the receipt (tx_hash mandatory, one payment per alert)
   ▼
@@ -206,14 +206,18 @@ Documenter submits score (EIP-191 signed)
   ▼
 POST /api/pre-alerts/:id/score
   ├── Verify EIP-191 signature (verifyMessage)
-  ├── Check DOCUMENTER_WALLETS (env var; SBT work in https://gitlab.com/pasosdeJesus/sivel3/-/issues/52)
-  ├── If score=0: reject (no payment)
+  ├── Check the documenter role (database, VISION.md §3.2; env fallback today)
+  ├── If score=0: reject (no reward)
   └── If score=2-5:
-        ├── Determine region from pre-alert departamento
-        ├── withdraw(regionId, amount, rewardEscrow) on RegionalDonationV2
-        ├── releasePayment(citizen, amount) on RewardEscrow
+        ├── acreditar(buyer_wallet, score × 100, 'recompensa:prealerta:<id>')
+        ├── Ledger row stores gas_version and rule; no on-chain transaction
         └── Status → paid
 ```
+
+The reward no longer touches `RegionalDonationV2` or `RewardEscrow`: those stay for
+donations and for the legacy USDT flow. Regional donations are reserved for the
+documenters' stipends of that region, and the 20/30/30/5/5/10 split applies to
+credit and subscription income (`VISION.md` §6).
 
 ---
 
@@ -238,12 +242,12 @@ POST /api/pre-alerts/:id/score
 | Decision | Rationale |
 |----------|-----------|
 | Donation 90/10 split | 10% SLEARN cashback incentivizes donors; 90% funds regional documentation |
-| Pre-alert $1 fixed price | Anti-spam, accessible. Dynamic pricing deferred to post-MVP |
+| Pre-alert price in credits | Anti-spam, accessible, and the price can vary per country and role; the $1 USDT transfer stays as a legacy path |
 | EIP-191 documenter signatures | Prevents reward fraud without sessions. Compatible with MetaMask/OneKey |
 | Off-chain state machine | Cheaper (no gas), flexible. Blockchain certifies only purchase + payment |
 | Separate RewardEscrow contract | Clean separation: RegionalDonation = incoming, RewardEscrow = outgoing |
 | SLEARN from contractAddresses.ts | Single source of truth, no env var dependency |
-| Calldata-stuffing for buy | `approve()` is not universally supported; on-chain buyPreAlert() deferred to https://gitlab.com/pasosdeJesus/sivel3/-/issues/51 |
+| On-chain purchase of pre-alerts | Retired in favour of the credit ledger: a variable price does not fit a fixed 1 USDT transfer, and the contract cannot see bands or roles. See https://gitlab.com/pasosdeJesus/sivel3/-/issues/72 |
 
 ---
 

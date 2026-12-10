@@ -13,8 +13,9 @@ commitment to truth and justice.
 ## Foundational Principles
 
 For the development of SIVeL 3, we adhere to the following principles for 
-handling information on political violence, as suggested by Jesuit priest 
-Javier Giraldo.
+handling information on political violence. Principles 1 to 4 were suggested by
+Jesuit priest Javier Giraldo; **principle 5 is our own** (Pasos de Jesús, the
+operator of sivel.xyz) and is not attributed to him.
 
 ### 1. Maximum Accessibility
 
@@ -37,6 +38,18 @@ Personal information of victims will never be commercialized. This is a foundati
 
 Violence categories must correspond to IHL categories to avoid diluting State responsibility.
 
+### 5. Social Co-responsibility in Sustaining Memory (operator's principle)
+
+*This principle comes from Pasos de Jesús, the operator of sivel.xyz; it is not one of
+Javier Giraldo's principles.*
+
+The memory of political violence is a common good that belongs to the victims and to
+society. Sustaining it must not fall only on the operator or on foreign donors: society
+(researchers, institutions, citizens) shares the responsibility of keeping the system that
+custodies it alive. SIVeL 3 must make that co-responsibility easy, with funding mechanisms
+that are accessible, transparent and proportional to each actor's capacity, without the
+basic access to information ever ceasing to be free for victims and the general public.
+
 ---
 
 ## Security Practices
@@ -52,13 +65,15 @@ We define a critical security failure as one that can be exploited on the stable
 
 ### Unified Tithe: 10% for Churches and Restoration Fund
 
-As a Christian-led system `sivel.xyz` commits to allocating **10% of all 
-revenue** (donations, subscriptions, credit purchases) to two destinations:
+As a Christian-led system `sivel.xyz` commits to allocating **10% of the revenue from
+credit purchases** (and subscriptions, when they exist) to two destinations. Regional
+donations are not part of this tithe: they stay in their region, for the stipends of its
+documenters.
 
 | Destination | Percentage | Distribution |
 |-------------|------------|--------------|
 | **Verified Local Churches** (through learn.tg) | 5% | Distributed **proportionally based on the square root of the verified member count** among all verified churches, capped at 20% per church. Funds are sent to the church's designated wallet. |
-| **Restoration Fund** (on-chain) | 5% | Accumulated in the smart contract per region to be used based on DAO like structure that will be defined when the time comes as described in VISION.md |
+| **Restoration Fund** (victims) | 5% | Welcome bonus, reparations and commemorative events; the destination wallet and its governance are defined in VISION.md §6 |
 
 
 **Verification of Churches:** To ensure that funds align with our commitment 

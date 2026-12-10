@@ -20,9 +20,9 @@ const tS = {
     title: '🔎 Pre-Alert',
     sources: 'Sources',
     price: 'Price',
-    buy: 'Buy for $1 USDT',
+    buy: 'Buy with credits',
     buying: 'Processing…',
-    noRefund: 'No refunds. Verify the sources before purchasing.',
+    noRefund: 'No refunds. The pre-alert is charged in credits and only then you see the case.',
     funded: 'Rewards depend on available funds and documenter approval.',
     expires: 'Expires',
     convert: 'Convert to Alert',
@@ -43,9 +43,9 @@ const tS = {
     title: '🔎 Pre-Alerta',
     sources: 'Fuentes',
     price: 'Precio',
-    buy: 'Comprar por $1 USDT',
+    buy: 'Comprar con créditos',
     buying: 'Procesando…',
-    noRefund: 'Sin reembolsos. Verifica las fuentes antes de comprar.',
+    noRefund: 'Sin reembolsos. La prealerta se cobra en créditos y sólo entonces ves el caso.',
     funded: 'Las recompensas dependen de fondos disponibles y aprobación del documentador.',
     expires: 'Expira',
     convert: 'Convertir a Alerta',
@@ -165,46 +165,46 @@ export function PreAlertModal({
             {preAlert.can_purchase && (
               <>
                 <Separator />
-                {!isVerified ? (
-                  <div className="bg-blue-50 border border-blue-200 rounded p-3 space-y-2">
-                    <p className="text-sm font-medium text-blue-800">{t('verifyRequired')}</p>
-                    <p className="text-xs text-blue-700">{t('verifyExplanation')}</p>
+                <div className="bg-yellow-50 border border-yellow-200 rounded p-3 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                    <p className="text-xs text-yellow-800">{t('noRefund')}</p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <DollarSign className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                    <p className="text-xs text-yellow-800">{t('funded')}</p>
+                  </div>
+                </div>
+
+                {!isVerified && (
+                  <p className="text-xs text-blue-700">
+                    {t('verifyExplanation')}{' '}
                     <a
                       href={process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'https://learn.tg' : 'https://learn.tg:9001'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-block text-sm text-blue-600 underline hover:text-blue-800"
+                      className="underline hover:text-blue-900"
                     >
                       {t('verifyLink')}
                     </a>
-                  </div>
-                ) : (
-                  <>
-                    <div className="bg-yellow-50 border border-yellow-200 rounded p-3 space-y-2">
-                      <div className="flex items-start gap-2">
-                        <AlertTriangle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-                        <p className="text-xs text-yellow-800">{t('noRefund')}</p>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <DollarSign className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-                        <p className="text-xs text-yellow-800">{t('funded')}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">{t('price')}: $1 USDT</span>
-                      <Button
-                        size="sm"
-                        disabled={!isConnected || actionLoading}
-                        onClick={async () => {
-                          setActionLoading(true)
-                          try { await onBuy(preAlert.id) } finally { setActionLoading(false) }
-                        }}
-                      >
-                        {actionLoading ? t('buying') : t('buy')}
-                      </Button>
-                    </div>
-                  </>
+                  </p>
                 )}
+
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">
+                    {t('price')}: {preAlert.price_credits ?? 100} créditos
+                  </span>
+                  <Button
+                    size="sm"
+                    disabled={!isConnected || actionLoading}
+                    onClick={async () => {
+                      setActionLoading(true)
+                      try { await onBuy(preAlert.id) } finally { setActionLoading(false) }
+                    }}
+                  >
+                    {actionLoading ? t('buying') : t('buy')}
+                  </Button>
+                </div>
               </>
             )}
 

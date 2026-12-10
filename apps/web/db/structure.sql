@@ -4,8 +4,8 @@
 
 \restrict
 
--- Dumped from database version 17.9
--- Dumped by pg_dump version 17.9
+-- Dumped from database version 18.6
+-- Dumped by pg_dump version 18.6
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -1771,6 +1771,53 @@ CREATE TABLE public.credential_metadata (
     is_soulbound boolean DEFAULT true,
     chain_id character varying(20) DEFAULT 'celo'::character varying NOT NULL
 );
+
+
+--
+-- Name: credit_balance; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credit_balance (
+    wallet character varying(42) NOT NULL,
+    credits integer DEFAULT 0 NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-10 14:45:36.801004'::timestamp without time zone
+);
+
+
+--
+-- Name: credit_ledger; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credit_ledger (
+    id integer NOT NULL,
+    wallet character varying(42) NOT NULL,
+    delta integer NOT NULL,
+    reason character varying(40) NOT NULL,
+    reference character varying(120) NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-10 14:45:36.801004'::timestamp without time zone,
+    gas_version integer,
+    rule character varying(80)
+);
+
+
+--
+-- Name: credit_ledger_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.credit_ledger_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: credit_ledger_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.credit_ledger_id_seq OWNED BY public.credit_ledger.id;
 
 
 --
@@ -3767,10 +3814,15 @@ CREATE TABLE public.pre_alert (
     scored_by character varying(42),
     scored_at timestamp without time zone,
     rejection_reason text,
-    created_at timestamp without time zone DEFAULT '2026-06-21 22:07:15.370705'::timestamp without time zone,
-    updated_at timestamp without time zone DEFAULT '2026-06-21 22:07:15.370705'::timestamp without time zone,
+    created_at timestamp without time zone DEFAULT '2026-06-19 09:42:52.750257'::timestamp without time zone,
+    updated_at timestamp without time zone DEFAULT '2026-06-19 09:42:52.750257'::timestamp without time zone,
     feedback text,
-    citizen_notes text
+    citizen_notes text,
+    origin character varying(20) DEFAULT 'agent'::character varying NOT NULL,
+    published_at timestamp without time zone,
+    published_by character varying(42),
+    price_credits integer,
+    price_rule character varying(80)
 );
 
 
@@ -3802,8 +3854,8 @@ CREATE TABLE public.region (
     id integer NOT NULL,
     name character varying(255) NOT NULL,
     name_es character varying(255) NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-02-24 13:54:19.633953'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-02-24 13:54:19.633953'::timestamp without time zone NOT NULL
+    created_at timestamp without time zone DEFAULT '2026-02-24 12:44:56.399047'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-02-24 12:44:56.399047'::timestamp without time zone NOT NULL
 );
 
 
@@ -3975,7 +4027,7 @@ CREATE TABLE public.sivel2_gen_antecedente_victima (
 
 CREATE TABLE public.sivel2_gen_antecedente_victimacolectiva (
     antecedente_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_antecedente_victimacole_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -4524,7 +4576,7 @@ CREATE TABLE public.sivel2_gen_filiacion (
 
 CREATE TABLE public.sivel2_gen_filiacion_victimacolectiva (
     filiacion_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_filiacion_victimacolect_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -4799,8 +4851,8 @@ CREATE TABLE public.sivel2_gen_organizacion (
 --
 
 CREATE TABLE public.sivel2_gen_organizacion_victimacolectiva (
-    organizacion_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    organizacion_id integer CONSTRAINT sivel2_gen_organizacion_victimacolecti_organizacion_id_not_null NOT NULL,
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_organizacion_victimacol_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -4909,7 +4961,7 @@ ALTER SEQUENCE public.sivel2_gen_profesion_victima_id_seq OWNED BY public.sivel2
 
 CREATE TABLE public.sivel2_gen_profesion_victimacolectiva (
     profesion_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_profesion_victimacolect_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -4949,7 +5001,7 @@ CREATE TABLE public.sivel2_gen_rangoedad (
 
 CREATE TABLE public.sivel2_gen_rangoedad_victimacolectiva (
     rangoedad_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_rangoedad_victimacolect_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -5049,8 +5101,8 @@ CREATE TABLE public.sivel2_gen_sectorsocial (
 --
 
 CREATE TABLE public.sivel2_gen_sectorsocial_victimacolectiva (
-    sectorsocial_id integer NOT NULL,
-    victimacolectiva_id integer NOT NULL
+    sectorsocial_id integer CONSTRAINT sivel2_gen_sectorsocial_victimacolecti_sectorsocial_id_not_null NOT NULL,
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_sectorsocial_victimacol_victimacolectiva_id_not_null NOT NULL
 );
 
 
@@ -5113,8 +5165,8 @@ CREATE TABLE public.sivel2_gen_victimacolectiva (
 --
 
 CREATE TABLE public.sivel2_gen_victimacolectiva_vinculoestado (
-    victimacolectiva_id integer NOT NULL,
-    vinculoestado_id integer NOT NULL
+    victimacolectiva_id integer CONSTRAINT sivel2_gen_victimacolectiva_vincul_victimacolectiva_id_not_null NOT NULL,
+    vinculoestado_id integer CONSTRAINT sivel2_gen_victimacolectiva_vinculoes_vinculoestado_id_not_null NOT NULL
 );
 
 
@@ -5192,6 +5244,39 @@ ALTER SEQUENCE public.transaction_id_seq OWNED BY public.transaction.id;
 
 
 --
+-- Name: view_quota; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.view_quota (
+    id integer NOT NULL,
+    subject character varying(120) NOT NULL,
+    period character varying(10) NOT NULL,
+    count integer DEFAULT 0 NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-10 14:45:27.099948'::timestamp without time zone
+);
+
+
+--
+-- Name: view_quota_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.view_quota_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: view_quota_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.view_quota_id_seq OWNED BY public.view_quota.id;
+
+
+--
 -- Name: web_event; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5235,6 +5320,13 @@ ALTER SEQUENCE public.web_event_id_seq OWNED BY public.web_event.id;
 --
 
 ALTER TABLE ONLY public.credential_emission ALTER COLUMN id SET DEFAULT nextval('public.credential_emission_id_seq'::regclass);
+
+
+--
+-- Name: credit_ledger id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_ledger ALTER COLUMN id SET DEFAULT nextval('public.credit_ledger_id_seq'::regclass);
 
 
 --
@@ -5602,6 +5694,13 @@ ALTER TABLE ONLY public.transaction ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: view_quota id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.view_quota ALTER COLUMN id SET DEFAULT nextval('public.view_quota_id_seq'::regclass);
+
+
+--
 -- Name: web_event id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5678,6 +5777,30 @@ ALTER TABLE ONLY public.credential_emission
 
 ALTER TABLE ONLY public.credential_metadata
     ADD CONSTRAINT credential_metadata_pkey PRIMARY KEY (token_id, chain_id);
+
+
+--
+-- Name: credit_balance credit_balance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_balance
+    ADD CONSTRAINT credit_balance_pkey PRIMARY KEY (wallet);
+
+
+--
+-- Name: credit_ledger credit_ledger_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_ledger
+    ADD CONSTRAINT credit_ledger_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: credit_ledger credit_ledger_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_ledger
+    ADD CONSTRAINT credit_ledger_reference_key UNIQUE (reference);
 
 
 --
@@ -6809,6 +6932,14 @@ ALTER TABLE ONLY public.sivel2_gen_victima
 
 
 --
+-- Name: view_quota view_quota_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.view_quota
+    ADD CONSTRAINT view_quota_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: web_event web_event_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6852,10 +6983,31 @@ CREATE INDEX idx_credential_emission_wallet ON public.credential_emission USING 
 
 
 --
+-- Name: idx_credit_ledger_wallet; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_credit_ledger_wallet ON public.credit_ledger USING btree (wallet);
+
+
+--
 -- Name: idx_pre_alert_event_hash; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_pre_alert_event_hash ON public.pre_alert USING btree (event_hash);
+
+
+--
+-- Name: idx_pre_alert_origin; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pre_alert_origin ON public.pre_alert USING btree (origin);
+
+
+--
+-- Name: idx_pre_alert_published_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pre_alert_published_at ON public.pre_alert USING btree (published_at);
 
 
 --
@@ -6884,6 +7036,13 @@ CREATE INDEX idx_transaction_hash_tx ON public.transaction USING btree (hash_tx)
 --
 
 CREATE INDEX idx_transaction_wallet ON public.transaction USING btree (wallet);
+
+
+--
+-- Name: idx_view_quota_subject_period; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_view_quota_subject_period ON public.view_quota USING btree (subject, period);
 
 
 --

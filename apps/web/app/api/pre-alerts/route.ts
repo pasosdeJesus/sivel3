@@ -86,6 +86,7 @@ export async function GET(req: NextRequest) {
         'source_urls',
         'source_summary',
         'created_at',
+        'price_credits',
         sql<string>`json_data->>'titulo'`.as('titulo'),
         sql<string>`json_data->>'fecha'`.as('fecha'),
         sql<string>`json_data->>'departamento'`.as('departamento'),
@@ -96,8 +97,24 @@ export async function GET(req: NextRequest) {
       .offset(offset)
       .execute()
 
+    // Antes de pagar sólo se ven la fecha y la ubicación (VISION.md §5, R-#72).
+    // El título, las notas y el resumen del caso propuesto quedan para quien ya la
+    // compró, para su tablero (`wallet=`) y para el documentador que la toma.
+    const espectador = (buyer || wallet || '').toLowerCase()
+    const preAlertsVisibles = espectador
+      ? preAlerts.map((fila) => {
+          const esComprador = fila.buyer_wallet?.toLowerCase() === espectador
+          if (esComprador) return fila
+          const { titulo, citizen_notes, source_summary, source_urls, ...resto } = fila
+          return resto
+        })
+      : preAlerts.map((fila) => {
+          const { titulo, citizen_notes, source_summary, source_urls, ...resto } = fila
+          return resto
+        })
+
     return NextResponse.json({
-      pre_alerts: preAlerts,
+      pre_alerts: preAlertsVisibles,
       total,
       page,
       limit,

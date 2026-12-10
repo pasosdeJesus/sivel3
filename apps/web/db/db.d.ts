@@ -786,6 +786,8 @@ export interface PreAlert {
   id: Generated<number>;
   json_data: Json;
   origin: Generated<string>;
+  price_credits: number | null;
+  price_rule: string | null;
   published_at: Timestamp | null;
   published_by: string | null;
   publisher_wallet: string;

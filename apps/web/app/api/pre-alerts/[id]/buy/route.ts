@@ -3,6 +3,8 @@ import { createPublicClient, http, parseAbi } from 'viem'
 import { celo, celoSepolia } from 'viem/chains'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
+import { cuotaMensual, gastar, saldoDe } from '@/lib/creditos'
+import { precioPrealerta, type RolPrecio } from '@/lib/precios'
 
 const network = (process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'celo' : 'celoSepolia') as 'celo' | 'celoSepolia'
 const viemChain = network === 'celo' ? celo : celoSepolia
@@ -12,6 +14,12 @@ const ERC20_ABI = parseAbi([
   'event Transfer(address indexed from, address indexed to, uint256 value)',
 ])
 
+/**
+ * Compra en USDT de 1 USDT fijo: **legado**. VISION.md §5 y R-#72 pasan la compra
+ * de prealertas a créditos con precio variable; esta verificación sigue aceptando
+ * un `tx_hash` para no romper clientes anteriores y la reserva queda marcada con
+ * `price_rule = 'prealerta:legacy_usdt'`.
+ */
 async function verifyPreAlertPurchase(
   txHash: string,
   expectedBuyer: string,
@@ -93,6 +101,7 @@ export async function POST(
     const body = (await req.json()) as {
       buyer_wallet?: string
       tx_hash?: string
+      rol?: RolPrecio
     }
 
     if (!body.buyer_wallet) {
@@ -102,14 +111,7 @@ export async function POST(
       )
     }
 
-    // Una prealerta no se reserva gratis: el pago de 1 USDT es lo que la asigna.
-    if (!body.tx_hash) {
-      return NextResponse.json(
-        { error: 'tx_hash is required to buy a pre-alert', code: 'sin_tx' },
-        { status: 400 },
-      )
-    }
-
+    const wallet = body.buyer_wallet.toLowerCase()
     const db = newKyselyPostgresql()
 
     const preAlert = await db
@@ -142,7 +144,7 @@ export async function POST(
       preAlert.status === 'draft' &&
       publicador &&
       publicador !== agente &&
-      publicador !== body.buyer_wallet.toLowerCase()
+      publicador !== wallet
     ) {
       return NextResponse.json(
         { error: 'Ese borrador pertenece a otra billetera', code: 'borrador_ajeno' },
@@ -150,41 +152,77 @@ export async function POST(
       )
     }
 
-    // Verify on-chain USDT transfer
-    console.log(
-      `[buy API #${preAlertId}] Verifying on-chain tx ${body.tx_hash} — buyer: ${body.buyer_wallet}`,
-    )
-    const price = 1_000_000n // 1 USDT (6 decimals)
-    const verification = await verifyPreAlertPurchase(
-      body.tx_hash,
-      body.buyer_wallet,
-      price,
-    )
-    if (!verification.valid || verification.preAlertId !== preAlertId) {
-      console.error(
-        `[buy API #${preAlertId}] On-chain verification FAILED. valid=${verification.valid}, preAlertId=${verification.preAlertId}, expectedId=${preAlertId}`,
-      )
-      return NextResponse.json(
-        {
-          error:
-            'On-chain verification failed — transfer does not match expected pre-alert purchase. The transaction may not be confirmed yet.',
-          code: 'pago_invalido',
-        },
-        { status: 400 },
-      )
-    }
+    // El pago: créditos (VISION.md §5) o, como legado, un `tx_hash` de 1 USDT.
+    let txHash: string | null = null
+    let priceCredits = 0
+    let priceRule: string
 
-    // Un mismo pago no puede reservar dos prealertas.
-    const pagoUsado = await db
-      .selectFrom('pre_alert')
-      .select('id')
-      .where('tx_hash', '=', body.tx_hash)
-      .executeTakeFirst()
-    if (pagoUsado) {
-      return NextResponse.json(
-        { error: 'Ese pago ya se usó en otra prealerta', code: 'tx_repetida' },
-        { status: 409 },
+    if (body.tx_hash) {
+      console.log(
+        `[buy API #${preAlertId}] Legacy on-chain USDT purchase — tx ${body.tx_hash}`,
       )
+      const price = 1_000_000n // 1 USDT (6 decimals)
+      const verification = await verifyPreAlertPurchase(body.tx_hash, wallet, price)
+      if (!verification.valid || verification.preAlertId !== preAlertId) {
+        console.error(
+          `[buy API #${preAlertId}] On-chain verification FAILED. valid=${verification.valid}, preAlertId=${verification.preAlertId}, expectedId=${preAlertId}`,
+        )
+        return NextResponse.json(
+          {
+            error:
+              'On-chain verification failed — transfer does not match expected pre-alert purchase. The transaction may not be confirmed yet.',
+            code: 'pago_invalido',
+          },
+          { status: 400 },
+        )
+      }
+
+      // Un mismo pago no puede reservar dos prealertas.
+      const pagoUsado = await db
+        .selectFrom('pre_alert')
+        .select('id')
+        .where('tx_hash', '=', body.tx_hash)
+        .executeTakeFirst()
+      if (pagoUsado) {
+        return NextResponse.json(
+          { error: 'Ese pago ya se usó en otra prealerta', code: 'tx_repetida' },
+          { status: 409 },
+        )
+      }
+
+      txHash = body.tx_hash
+      priceRule = 'prealerta:legacy_usdt'
+    } else {
+      const precio = precioPrealerta({ rol: body.rol })
+      priceCredits = precio.creditos
+      priceRule = precio.regla
+
+      // La cuota gratuita del mes se acredita antes de cobrar: una billetera nueva
+      // puede comprar su primera prealerta sin pasar por la compra de créditos.
+      await cuotaMensual(db, wallet)
+
+      if (priceCredits > 0) {
+        const consumo = await gastar(db, {
+          wallet,
+          creditos: priceCredits,
+          motivo: 'prealerta',
+          referencia: `prealerta:${preAlertId}`,
+          regla: priceRule,
+          gasVersion: precio.gasVersion,
+        })
+        if (!consumo.ok) {
+          return NextResponse.json(
+            {
+              error: 'No te quedan créditos para comprar esta prealerta',
+              code: 'creditos_insuficientes',
+              creditos: priceCredits,
+              saldo: consumo.saldo,
+              comprar_creditos: '/api/credits/purchase',
+            },
+            { status: 402 },
+          )
+        }
+      }
     }
 
     const conversionDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
@@ -193,10 +231,12 @@ export async function POST(
       .updateTable('pre_alert')
       .set({
         status: 'reserved',
-        buyer_wallet: body.buyer_wallet.toLowerCase(),
+        buyer_wallet: wallet,
         bought_at: new Date() as unknown as string,
         conversion_deadline: conversionDeadline as unknown as string,
-        tx_hash: body.tx_hash || null,
+        tx_hash: txHash,
+        price_credits: priceCredits,
+        price_rule: priceRule,
         updated_at: new Date() as unknown as string,
       })
       .where('id', '=', preAlertId)
@@ -204,8 +244,11 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      tx_hash: body.tx_hash,
+      tx_hash: txHash,
       status: 'reserved',
+      price_credits: priceCredits,
+      price_rule: priceRule,
+      saldo: await saldoDe(db, wallet),
       expires_at: conversionDeadline.toISOString(),
     })
   } catch (error) {

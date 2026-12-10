@@ -212,7 +212,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Signed proxy to the documentation assistant (`sivel3agent`): ingestion, status, extraction, XRLAT, candidates, deletion |
 | `/api/pre-alerts` | POST | Documenter's pre-alert draft from the assistant |
 | `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 5 per wallet/day (`cuota_borradores`) and expired after 24 h |
-| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert after verifying its 1 USDT transfer: `tx_hash` is mandatory and one payment cannot reserve two alerts (`sin_tx`, `pago_invalido`, `tx_repetida`); a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
+| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging its **credits** (`price_credits`, 100 by default): debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt`; a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
 | `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes → the agent extracts the case → private `draft` owned by that wallet (`sin_caso`, `duplicada`, `cuota_borradores`, `texto_corto`) |
 | `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
@@ -222,7 +222,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/[id]/publish` | POST | Documenter-signed publish (`converted` → `published`, records who/when) |
 | `/api/pre-alerts/[id]/unpublish` | POST | Documenter-signed rollback (`published` → `converted`) |
 | `/api/wallet-pass` | POST | EIP-191 `pase:{address}:{ts}` → HttpOnly signed cookie (12 h) that raises the detail quota |
-| `/api/credits/balance` | GET | Credit balance of a wallet |
+| `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5) |
 | `/api/credits/purchase` | POST | Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits 100 per USDT (idempotent by `tx_hash`) |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
@@ -281,15 +281,15 @@ export, and the AI surface runs on `sivel3agent`'s local model, never a paid rem
 **Prealertas: mercado y propuestas.** `POST /api/pre-alerts/sync` (firmado por el
 agente) distingue dos caminos. Sin `citizen_wallet` es una **prealerta automática**:
 entra al mercado como `pending`, la ve cualquier billetera conectada (R-#46) y se
-compra con 1 USDT o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
-(30 por defecto) sin comprador. Con `citizen_wallet` es una **propuesta de
+compra con **100 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
+(30 por defecto) sin comprador). Con `citizen_wallet` es una **propuesta de
 ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y caduca a
 las 24 h; el dueño es esa billetera y **sólo ella** puede pagarla (`403
 borrador_ajeno`), con cuota de 5 borradores por día (`429 cuota_borradores`) contada
-por billetera. El pago de 1 USDT (`POST /:id/buy`, con `tx_hash` verificado en
-cadena) la pasa a `reserved` y la asigna a quien pagó; desde ahí sigue el flujo
-normal: conversión firmada por el comprador y calificación 2–5 del documentador,
-que paga al `buyer_wallet`.
+por billetera. La compra (`POST /:id/buy`) debita los créditos, guarda `price_credits`
+y `price_rule` y la pasa a `reserved`; desde ahí sigue el flujo normal: conversión
+firmada por el comprador y calificación 2–5 del documentador, que **acredita
+`score × 100` créditos** al `buyer_wallet` (sin transacción en cadena).
 
 **Toma del documentador.** `POST /api/pre-alerts/:id/take` permite a un
 documentador tomar sin pagar una prealerta que ya cumplió el plazo de mercado:
@@ -307,7 +307,7 @@ noticia o las notas propias del ciudadano, firmadas con su billetera
 (`propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}`, cabeceras `X-Citizen-*`). El
 sitio pide el texto y el caso al agente por el canal de servicio (las notas no se
 persisten allí) y guarda un `draft` con `publisher_wallet` = ciudadano: sólo él lo
-ve, caduca a las 24 h y se paga con 1 USDT (`POST /:id/buy`). Cuota: 5 por
+ve, caduca a las 24 h y se paga con **100 créditos** (`POST /:id/buy`). Cuota: 5 por
 billetera y día; la UI vive en `/[locale]/proponer` y el mapa enlaza allí. En el
 mapa los borradores llevan su propio icono (📝, distinto del resto del mercado) y
 una lista «Mis borradores» con el botón de pago. La información que el ciudadano
@@ -328,12 +328,17 @@ pase o comprar créditos. El pase es una cookie firmada con `SIVEL3_PASS_SECRET`
 sesión ni identifica a nadie); si la tabla de cuota no está disponible, la lectura sigue
 (falla abierto y se registra el incidente).
 
-Los créditos (1 USDT = 100; detalle fuera de cuota = 4) usan un libro mayor idempotente por
-`referencia`. **El estipendio de documentadores es en créditos, no en cripto**: `make
+Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
+ficha de caso fuera de cuota 4, caso estructurado 10, exportación 50, día de consulta 300,
+comprar una prealerta 100, recompensa `score × 100` y API 0,5 por llamada. Cada billetera
+recibe **100 créditos gratis al mes** (no acumulables) y las víctimas acreditadas están
+exentas; el libro mayor es idempotente por `referencia` y cada asiento guarda `gas_version`
+y `rule`. **El estipendio de documentadores es en créditos, no en cripto**: `make
 credits-stipend` acredita 4.000 al mes a cada billetera de `DOCUMENTER_WALLETS` con
 referencia `stipend:YYYY-MM:<wallet>`, y `POST /api/credits/grant` permite al operador
 acreditar o ajustar una billetera concreta con `x-credits-secret` (sin token, sin cadena).
-La compra con USDT es opcional y está desactivada hasta definir
+La compra con USDT (`POST /api/credits/purchase`) sigue a 100 créditos por USDT hasta que
+learn.tg publique la banda de ingreso; está desactivada hasta definir
 `CREDITS_TREASURY_ADDRESS`: sin esa variable responde `503` en vez de inventar un destino.
 
 ### Partner verification (`/api/verify`)

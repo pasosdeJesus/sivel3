@@ -41,8 +41,8 @@ export function LandingPage({ locale: propLocale }: LandingPageProps) {
       : 'Monitors news 24/7 and generates structured pre-alerts following the Noche y Niebla methodology.',
     step2Title: isSpanish ? '2. Investigación Ciudadana 🧑‍⚖️' : '2. Citizen Investigation 🧑‍⚖️',
     step2Desc: isSpanish
-      ? 'Ciudadanos verificados compran pre-alertas por $1 USDT, las enriquecen con fuentes y detalles, y las convierten en alertas.'
-      : 'Verified citizens buy pre-alerts for $1 USDT, enrich them with sources and details, and convert them into alerts.',
+      ? 'Ciudadanos verificados compran pre-alertas por 100 créditos, las enriquecen con fuentes y detalles, y las convierten en alertas.'
+      : 'Verified citizens buy pre-alerts for 100 credits, enrich them with sources and details, and convert them into alerts.',
     step3Title: isSpanish ? '3. Revisión Documental 📋' : '3. Documenter Review 📋',
     step3Desc: isSpanish
       ? 'Documentadores expertos revisan alertas, asignan puntuación (2–5), y el ciudadano recibe ese monto en USDT automáticamente.'

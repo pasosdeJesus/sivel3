@@ -37,6 +37,9 @@ export async function GET(req: NextRequest) {
         'status',
         'origin',
         'publisher_wallet',
+        'citizen_notes',
+        'price_credits',
+        'price_rule',
       ])
       .where('status', '=', 'converted')
       // Nadie revisa su propia prealerta (R-#20, alertas de documentador).

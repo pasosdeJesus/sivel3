@@ -1,154 +1,75 @@
 // lib/buyPreAlert.ts
-// Client-side purchase of pre-alerts — sends USDT directly to PreAlertMarket
-// contract with preAlertId encoded in the transfer data.
-// Uses the effective EIP-1193 provider (in-app or external).
-// No approve step needed — uses a single USDT transfer.
+//
+// Compra de una prealerta con créditos (VISION.md §5, R-#72): ya no hay
+// transferencia USDT ni gas. El backend cobra los créditos de la billetera
+// compradora, guarda `price_credits`/`price_rule` y responde 402 cuando no alcanza.
+// La compra en USDT de 1 USDT queda como legado en el API (requiere `tx_hash`).
 
-import { parseUnits } from 'viem'
-import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
 import { debugLog, logger } from '@/lib/debug'
-import type { Eip1193Provider } from '@pasosdejesus/m/wallet'
-
-const PRICE_USDT = 1 // Fixed $1 price (MVP)
 
 const tS = {
   en: {
-    noWallet: 'No wallet provider available',
-    verifying: 'Sending purchase transaction…',
+    verifying: 'Charging credits…',
     success: 'Pre-alert purchased! You have 7 days to convert it.',
     error: 'Purchase failed',
-    insufficient: 'Insufficient USDT balance',
-    cancelled: 'Transaction cancelled',
+    insufficientCredits: 'Not enough credits. Buy credits to continue.',
     network: 'Network error',
   },
   es: {
-    noWallet: 'No hay billetera disponible',
-    verifying: 'Enviando transacción de compra…',
+    verifying: 'Cobrando créditos…',
     success: '¡Pre-alerta comprada! Tienes 7 días para convertirla.',
     error: 'Compra fallida',
-    insufficient: 'Saldo USDT insuficiente',
-    cancelled: 'Transacción cancelada',
+    insufficientCredits: 'No te quedan créditos. Compra créditos para continuar.',
     network: 'Error de red',
   },
 }
 
 export interface BuyPreAlertResult {
-  txHash: string
+  priceCredits: number
+  saldo: number
 }
 
 /**
- * Purchase a pre-alert by sending USDT directly to the PreAlertMarket contract
- * with the preAlertId encoded in the transfer data.
- *
- * Uses the effective EIP-1193 provider (in-app or external).
+ * Compra (reserva) una prealerta cobrando sus créditos. Necesita la billetera
+ * compradora, no el proveedor EIP-1193: el cobro es un asiento en el libro mayor.
  */
 export async function buyPreAlert(
   preAlertId: number,
   effectiveAddress: `0x${string}`,
-  provider: Eip1193Provider,
   locale: string = 'en',
 ): Promise<BuyPreAlertResult> {
   const t = (k: keyof typeof tS.en) => (tS[locale as keyof typeof tS]?.[k] || tS.en[k]) as string
 
-  if (!provider) {
-    throw new Error(t('noWallet'))
+  logger.info(`[buyPreAlert #${preAlertId}] ${t('verifying')}`, 'buyPreAlert')
+
+  let res: Response
+  try {
+    res = await fetch(`/api/pre-alerts/${preAlertId}/buy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ buyer_wallet: effectiveAddress }),
+    })
+  } catch (e) {
+    debugLog(`buyPreAlert #${preAlertId} network error`, { error: String(e) })
+    throw new Error(t('network'))
   }
 
-  const contractAddress = PREALERT_MARKET_ADDRESS
-  const usdtAddress = USDT_ADDRESS
-  const amount = parseUnits(String(PRICE_USDT), 6)
+  const body = await res.json().catch(() => ({}) as Record<string, unknown>)
 
-  // Encode: ERC-20 transfer(address,uint256) + regionId-style encoding of preAlertId
-  // selector(4) + to(32) + amount(32) + preAlertId(32)
-  const selector = '0xa9059cbb'
-  const to = contractAddress.slice(2).padStart(64, '0')
-  const amt = amount.toString(16).padStart(64, '0')
-  const pid = BigInt(preAlertId).toString(16).padStart(64, '0')
-  const data = (selector + to + amt + pid) as `0x${string}`
-
-  const txParams: Record<string, any> = {
-    to: usdtAddress,
-    data,
-    value: '0x0',
-    from: effectiveAddress,
+  if (res.status === 402) {
+    debugLog(`buyPreAlert #${preAlertId} sin créditos`, body)
+    throw new Error(t('insufficientCredits'))
+  }
+  if (!res.ok) {
+    debugLog(`buyPreAlert #${preAlertId} FAILED`, { status: res.status, body })
+    throw new Error(String((body as any).error || t('error')))
   }
 
+  const priceCredits = Number((body as any).price_credits ?? 0)
+  const saldo = Number((body as any).saldo ?? 0)
   logger.info(
-    `[buyPreAlert #${preAlertId}] Sending tx — to: ${txParams.to}, data len: ${txParams.data.length}`,
+    `[buyPreAlert #${preAlertId}] ${t('success')} — ${priceCredits} créditos, saldo ${saldo}`,
     'buyPreAlert',
   )
-  const txHash = (await provider.request({
-    method: 'eth_sendTransaction',
-    params: [txParams],
-  })) as string
-
-  logger.info(`[buyPreAlert #${preAlertId}] txHash: ${txHash}`, 'buyPreAlert')
-
-  // Call backend to verify and record purchase (with retries)
-  // The backend verifies the on-chain transfer — may fail if tx not yet confirmed.
-  // 4xx errors continue retrying (tx may confirm in next seconds).
-  // 5xx and network errors retry.
-  debugLog(`buyPreAlert #${preAlertId} tx submitted`, {
-    txHash,
-    to: txParams.to,
-    dataLen: txParams.data.length,
-  })
-  let backendResponse: Response | null = null
-  let lastError: string = ''
-  let lastStatus: string = ''
-  let isClientError = false
-
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    try {
-      logger.info(
-        `[buyPreAlert #${preAlertId}] Backend attempt ${attempt}/5 — txHash: ${txHash}`,
-        'buyPreAlert',
-      )
-      backendResponse = await fetch(`/api/pre-alerts/${preAlertId}/buy`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: effectiveAddress, tx_hash: txHash }),
-      })
-
-      if (backendResponse.ok) break
-
-      const errorBody = await backendResponse.json().catch(() => ({}))
-      lastError = errorBody.error || `HTTP ${backendResponse.status}`
-      lastStatus = `HTTP ${backendResponse.status}`
-      debugLog(`buyPreAlert #${preAlertId} attempt ${attempt}/5`, {
-        status: lastStatus,
-        error: lastError,
-      })
-
-      if (backendResponse.status >= 400 && backendResponse.status < 500) {
-        isClientError = true
-      }
-    } catch (err: any) {
-      lastError = err.message
-      debugLog(`buyPreAlert #${preAlertId} attempt ${attempt}/5 network error`, {
-        error: lastError,
-      })
-    }
-
-    if (attempt < 5) await new Promise((r) => setTimeout(r, 2000))
-  }
-
-  if (!backendResponse || !backendResponse.ok) {
-    const msg = isClientError
-      ? `Could not verify purchase (${lastStatus}). ${lastError}. Contact the team if the problem persists.`
-      : `Purchase verification failed after 5 attempts. Funds are safe in the contract. Hash: ${txHash.slice(0, 16)}…`
-    debugLog(`buyPreAlert #${preAlertId} FAILED`, { status: lastStatus, error: lastError, txHash })
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(
-        `PreAlert #${preAlertId} purchase failed:\nStatus: ${lastStatus}\nError: ${lastError}\nTX: ${txHash}`
-      ).catch(() => {})
-    }
-    throw new Error(msg)
-  }
-
-  logger.info(
-    `[buyPreAlert #${preAlertId}] Purchase verified by backend. TX: ${txHash}`,
-    'buyPreAlert',
-  )
-  return { txHash }
+  return { priceCredits, saldo }
 }

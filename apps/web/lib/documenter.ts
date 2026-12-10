@@ -1,7 +1,8 @@
 // Rol de documentador de sivel3 (R-#20, «Interfaz en sivel3»).
 //
-// Por ahora la lista vive en `DOCUMENTER_WALLETS`; el paso al SBT
-// `DOCUMENTER_ROLE` es el TODO(#9) y no bloquea la mesa asistida.
+// Por ahora la lista vive en `DOCUMENTER_WALLETS`; el rol pasa a una tabla de la
+// base (VISION.md §3.2, R-#52: se define en base de datos, no por SBT) y la
+// variable queda como respaldo mientras esa tabla no exista.
 import { ACTION_WINDOW_SECONDS, MemoryNonceStore } from '@pasosdejesus/m/auth/action'
 
 export function isDocumenterWallet(wallet: string | null | undefined): boolean {

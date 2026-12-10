@@ -128,10 +128,11 @@ export default function OSMMapPage() {
   }
 
   const handleBuy = async (id: number) => {
-    if (!effectiveAddress || !provider) return
+    // La compra se cobra en créditos (VISION.md §5, R-#72): basta la billetera.
+    if (!effectiveAddress) return
     logger.info(`[handleBuy #${id}] Starting purchase — wallet: ${effectiveAddress.slice(0, 8)}…`, 'PreAlertBuy')
     try {
-      await buyPreAlertOnChain(id, effectiveAddress, provider, currentLocale)
+      await buyPreAlertOnChain(id, effectiveAddress, currentLocale)
       logger.info(`[handleBuy #${id}] Purchase confirmed`, 'PreAlertBuy')
       toast({ title: '✅ Purchase confirmed', duration: 3000 })
     } catch (e: any) {

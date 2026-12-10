@@ -83,7 +83,7 @@ describe('POST /api/pre-alerts/[id]/score con alertas de documentador', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.status).toBe('paid')
-    expect(body.citizen_reward).toBe('0 USDT')
+    expect(body.citizen_reward).toBe('0 créditos')
     expect(fake.actualizado.status).toBe('paid')
     expect(fake.actualizado.score).toBe(4)
   }, 20_000)

@@ -5,13 +5,15 @@ import type { Eip1193Like } from '@/lib/walletPassClient'
 
 export interface PreAlertSummary {
   id: number
-  titulo: string
-  fecha: string
-  departamento: string
-  municipio: string
+  // Antes de pagar sólo llegan la fecha y la ubicación (VISION.md §5, R-#72).
+  titulo?: string
+  fecha?: string
+  departamento?: string
+  municipio?: string
   status: string
-  source_urls: string[]
-  source_summary: string | null
+  source_urls?: string[]
+  source_summary?: string | null
+  price_credits?: number | null
 }
 
 export interface PreAlertDetail extends PreAlertSummary {
@@ -22,6 +24,7 @@ export interface PreAlertDetail extends PreAlertSummary {
   citizen_notes?: string | null
   score?: number | null
   feedback?: string | null
+  price_rule?: string | null
 }
 
 export function usePreAlerts() {
