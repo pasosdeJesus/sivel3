@@ -1,4 +1,4 @@
-.PHONY: all install env-check build test type check update-skills
+.PHONY: all install env-check build test type check update-skills prod prod-check prod-stop
 
 # `all` vive en la raíz del workspace: una sola instalación para todas las apps.
 all: install env-check build
@@ -16,6 +16,18 @@ env-check:
 build:
 	@(cd apps/web && $(MAKE) eng-build)
 	@(cd apps/web && sh -c 'ulimit -d 7340032 && pnpm build')
+
+# Despliegue de producción de apps/web, con el arranque verificado de la plantilla
+# de `m`: `prod-check` antes del build y `prod-restart` al final (ver apps/web/Makefile).
+prod:
+	@(cd apps/web && $(MAKE) prod)
+
+# Qué tiene el puerto de `PORT` / detener sólo el servidor de este puerto.
+prod-check:
+	@(cd apps/web && $(MAKE) prod-check)
+
+prod-stop:
+	@(cd apps/web && $(MAKE) prod-stop)
 
 test:
 	@echo "Running tests in apps/web..."

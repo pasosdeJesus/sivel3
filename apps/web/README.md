@@ -65,7 +65,11 @@ This project uses a `Makefile` for common development tasks.
 - **`make test`**: Runs the test suite with `vitest`.
 - **`make format`**: Formats code with `prettier`.
 - **`make dev`**: Starts the development server via `./bin/dev`.
-- **`make prod`**: Builds and starts production server in background.
+- **`make prod`**: Verified production deploy: `prod-check` (who holds `PORT`) before the
+  build, then build and `bin/prod-restart`, which stops the previous server of that port,
+  starts the new one detached and waits until it answers. Log: `prod.log`; PID: `tmp/prod.pid`.
+- **`make prod-check`**: Only reports who is listening on `PORT` (from `apps/.env`); touches nothing.
+- **`make prod-stop`**: Stops only this site's server (same port), leaving the log in `prod.log`.
 - **`make swc-wasm` / `make next-patch-check`**: OpenBSD/adJ only — copies the pinned `@next/swc-wasm-nodejs` into `node_modules/next/wasm` (a `pnpm install` wipes it) and fails when the Next code-frame patch (`patches/next@<ver>-pr100607.patch`, regenerated after each Next bump) came off. `bin/dev`, `make all` and `make prod` run both; `./bin/m next:check-codeframe-99348` must report 8/8.
 - **`make test-smoke` / `make test-e2e`**: HTTP and browser E2E against `https://sivel.xyz:9001`; `make test-smoke-prod` is the read-only subset for `https://sivel.xyz`.
 - **`make warmup` / `make warmup-local`**: Compiles the routes of `e2e/warmup-paths.json` (dev site / local server) before a cold E2E run.

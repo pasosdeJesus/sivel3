@@ -102,7 +102,7 @@ it as a **test** key: it only holds testnet funds.
 | Mode                    | Command                            | Needs                          | Use it for                        |
 | ----------------------- | ---------------------------------- | ------------------------------ | --------------------------------- |
 | Full Next.js (no Rails) | `make dev` / `bin/dev`             | Node, PostgreSQL, `apps/.env`  | API routes, DB queries, wallet UI |
-| Production build        | `make prod`                        | Node, PostgreSQL               | Reproducing a build-only failure  |
+| Production build        | `make prod` (verified: `prod-check` + `bin/prod-restart`; `make prod-stop`) | Node, PostgreSQL | Reproducing a build-only failure or serving the deploy |
 | E2E only                | `make test-smoke`, `make test-e2e` | Node, Chrome for browser specs | Checking the deployed dev site    |
 
 `bin/dev` removes `.next`, installs dependencies, builds the vendored engines
@@ -111,9 +111,40 @@ aborts if the engines fail, because a stale `dist/` would serve old engine code
 with the new app. Do not start a local server to test the official dev site;
 the E2E targets talk to `:9001` directly.
 
-When the vendored engines change (`packages/generated/*`), regenerate them with
-`make eng-sync M_FROM=/path/to/m` and rebuild with `make eng-build`. They are
-derived copies, like `node_modules`: never edit them by hand.
+### `make prod` on this VM
+
+`make prod` is safe to try here: it builds and serves **this checkout** on
+`http://localhost:4000` (`PORT` in `apps/.env`) and touches nothing on `sivel.xyz`
+or `sivel.xyz:9001`; those run on other machines. It is the way to reproduce a
+build-only failure.
+
+Measured on this VM (2026-12-12, one CPU): the Next 16 build with the WASM SWC
+fallback plus `tsc -b` for the two vendored engines **does finish** (~5–6 minutes,
+several GB of RAM during the build) and the server answers on port 4000. It is at
+the edge of the box, so:
+
+- do not run it while another heavy job (a full `make test`, an engine rebuild)
+  is running: that is when it dies with `ENOMEM`/`Killed`/`SIGSEGV`;
+- read `prod.log` if it fails; a failed build exits non-zero and leaves no server
+  pretending to serve;
+- to validate a change without a full production build, prefer the gates
+  (`make type`, `make type-check-tests`, `make test`) and the E2E against the
+  deployed dev site once the operator deploys.
+
+Details of the verified deploy (`bin/prod-restart`, adopted from `m`'s template):
+
+- `make prod-check` reports who holds `PORT` and touches nothing;
+- `make prod` aborts **before** the build if the port is taken by something that
+  is not this site's server, so a stray process cannot leave the site serving the
+  old build;
+- after the build it stops the previous server **of that port only**, starts the
+  new one detached (`prod.log`, `tmp/prod.pid`) and waits until it answers;
+- `next start` runs the server as a **child** of `bin/start`, so the launcher
+  accepts as its own any listener that is the spawned pid or a descendant of it
+  (otherwise it took the child for a foreign process and failed after a good
+  build, as happened here the first time);
+- `make prod-stop` stops only this site's server; `PROD_FOLLOW=1 make prod` ends
+  following `prod.log`.
 
 ### Next 16 on OpenBSD/adJ (R-#71)
 

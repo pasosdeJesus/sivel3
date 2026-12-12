@@ -59,15 +59,29 @@ dev:
 # §7); `all` and `prod` raise the soft limit (best effort) before building.
 ULIMIT_D ?= 12582912
 
-prod:
-	$(MAKE) swc-wasm next-patch-check
+# Despliegue de producción verificado (`bin/prod-restart`, adoptado de la plantilla
+# de `m`): `prod-check` mira el puerto ANTES del build (que tarda minutos) y aborta si
+# lo ocupa algo que no es este sitio; al final detiene el servidor anterior de ese
+# puerto, arranca en su propia sesión y espera a que responda. Antes terminaba en
+# `./bin/start ... &`, así que `make` daba el despliegue por bueno aunque el proceso
+# muriera con EADDRINUSE y el sitio siguiera sirviendo la compilación vieja.
+prod: prod-check eng-build swc-wasm next-patch-check
 	sh -c 'cur=$$(ulimit -d 2>/dev/null || echo 0); \
 	  if [ "$$cur" != unlimited ] && [ "$$cur" -lt $(ULIMIT_D) ]; then \
 	    ulimit -d $(ULIMIT_D) 2>/dev/null || true; \
 	  fi; \
 	  ulimit -n 16384 2>/dev/null || ulimit -n 8192 2>/dev/null || true; \
 	  pnpm build'
-	./bin/start > prod.log 2>&1 &
+	./bin/prod-restart
+
+# ¿Quién tiene el puerto de `PORT`? No toca nada; sale 1 si lo ocupa otra cosa.
+.PHONY: prod-check prod-stop
+prod-check:
+	./bin/prod-restart --check
+
+# Detiene sólo el servidor de este puerto (el log queda en prod.log).
+prod-stop:
+	./bin/prod-restart --stop
 
 # ── Engines (R-#68) ────────────────────────────────────────────────────
 # Vendored engines (packages/generated/<motor>) are derived copies — like
