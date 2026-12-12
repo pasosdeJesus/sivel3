@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  emisorEsperado,
   pasaporteConsistente,
   reclamosDeToken,
   reclamosDeWallet,
@@ -111,11 +112,11 @@ describe('reclamos de learn.tg (m/REQ/78 P1, learn.tg R-#313)', () => {
   it('rechaza un token de otra audiencia, con otro secreto o con datos personales', async () => {
     const otraAudiencia = tokenDeReclamos({ aud: 'stable-sl' })
     expect(await reclamosDeWallet(WALLET, async () => respuesta({ token: otraAudiencia }), AHORA))
-      .toMatchObject({ ok: false, motivo: 'token_invalido' })
+      .toMatchObject({ ok: false, motivo: 'token_invalido', detalle: 'bad-audience' })
 
     const otroSecreto = tokenDeReclamos({}, 'otro-secreto-de-pruebas-de-32-caracteres')
     expect(await reclamosDeWallet(WALLET, async () => respuesta({ token: otroSecreto }), AHORA))
-      .toMatchObject({ ok: false, motivo: 'token_invalido' })
+      .toMatchObject({ ok: false, motivo: 'token_invalido', detalle: 'bad-signature' })
 
     const conNombre = tokenDeReclamos({ claims: { id_verified: true, name: 'Nombre Real' } })
     expect(await reclamosDeWallet(WALLET, async () => respuesta({ token: conNombre }), AHORA))
@@ -155,5 +156,26 @@ describe('alias del reclamo de pasaporte', () => {
     expect(pasaporteConsistente({ id_verified: false, passport_consistent: false })).toBe(false)
     expect(pasaporteConsistente({})).toBe(false)
     expect(pasaporteConsistente(null)).toBe(false)
+  })
+})
+
+describe('emisor esperado del token (R-#313)', () => {
+  afterEach(() => {
+    delete process.env.LEARNTG_ISSUER
+    delete process.env.CLAIMS_ISSUER
+    delete process.env.LEARNTG_API_URL
+  })
+
+  it('LEARNTG_ISSUER manda, luego CLAIMS_ISSUER y si no la base de la API', () => {
+    process.env.LEARNTG_ISSUER = 'https://learn.tg'
+    process.env.CLAIMS_ISSUER = 'https://learn.tg:9001'
+    expect(emisorEsperado()).toBe('https://learn.tg')
+
+    delete process.env.LEARNTG_ISSUER
+    expect(emisorEsperado()).toBe('https://learn.tg:9001')
+
+    delete process.env.CLAIMS_ISSUER
+    process.env.LEARNTG_API_URL = 'https://learn.tg:9001/'
+    expect(emisorEsperado()).toBe('https://learn.tg:9001')
   })
 })

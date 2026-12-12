@@ -47,7 +47,9 @@ async function main() {
   const noTx = await postJson(`${base}/api/pre-alerts/1/buy`, {
     buyer_wallet: account.address,
   })
-  if ([400, 402, 404].includes(noTx.status) && noTx.status !== 200) {
+  // Cualquier 4xx sirve: sin `tx_hash` la compra no puede reservar gratis (400 datos,
+  // 402 créditos, 404 inexistente, 409 no disponible en este momento).
+  if (noTx.status >= 400 && noTx.status < 500) {
     ok(`purchase without tx_hash does not reserve for free (${noTx.status})`)
   } else {
     fail(`expected a 4xx without tx_hash, got ${noTx.status} ${JSON.stringify(noTx.json)}`)

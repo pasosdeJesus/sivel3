@@ -54,7 +54,12 @@ export async function GET(req: NextRequest) {
       )
     }
     return NextResponse.json(
-      { error: 'No se pudieron obtener los reclamos', code: reclamos.motivo },
+      {
+        error: 'No se pudieron obtener los reclamos',
+        code: reclamos.motivo,
+        // Sólo para operación: dice si el problema es el emisor o el propio token.
+        detalle: reclamos.detalle,
+      },
       { status: 502, headers: { 'Cache-Control': 'no-store' } },
     )
   }

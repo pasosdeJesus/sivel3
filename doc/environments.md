@@ -154,6 +154,11 @@ make eng-build             # or make all / make prod
 
 ## 5. E2E targets
 
+> Antes de correr E2E hay que **acordar el despliegue con el operador**: los cambios llegan
+> al sitio de desarrollo cuando el operador despliega (`make prod` allí). Después,
+> `make wait-deploy` (hash de build nuevo) y sólo entonces las pruebas; un spec en rojo
+> contra el build anterior mide el código viejo.
+
 Use the Makefile targets. A bare `bin/m test:e2e` falls back to the runner
 defaults (`learn.tg:443`, chain `42220`, production).
 

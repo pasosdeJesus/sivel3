@@ -30,9 +30,24 @@ export function secretoDeReclamos(): string | null {
   return valor && valor.length >= 32 ? valor : null
 }
 
+/**
+ * `iss` que debe traer el token: identifica la **instancia** de learn.tg que firmó, no la
+ * plataforma, así que cada entorno usa el suyo (`https://learn.tg:9001` en desarrollo,
+ * `https://learn.tg` en producción). Se lee de `LEARNTG_ISSUER` (nombre recomendado por
+ * learn.tg R-#313) y, si no está, de `CLAIMS_ISSUER` (el nombre que usa el propio emisor);
+ * sin ninguna de las dos se usa la base de la API, que es la misma instancia y evita
+ * fijar un valor equivocado cuando se cambia de entorno.
+ */
+export function emisorEsperado(): string {
+  const explicito = (process.env.LEARNTG_ISSUER || process.env.CLAIMS_ISSUER || '').trim()
+  return explicito || urlDeLearnTg()
+}
+
 export interface ReclamosDeWallet {
   ok: boolean
   motivo?: 'sin_secreto' | 'sin_llave' | 'sin_token' | 'token_invalido' | 'error_emisor'
+  /** Por qué el verificador rechazó el token (`bad-issuer`, `bad-signature`, …). */
+  detalle?: string
   /** Cuenta opaca y pairwise de sivel3; nunca el correo ni el nombre. */
   sub?: string
   wallet?: string
@@ -98,12 +113,15 @@ export async function reclamosDeWallet(
   const verificado = await verifyClaims(token, {
     audience: AUDIENCIA,
     secret: secreto,
-    issuer: process.env.CLAIMS_ISSUER || undefined,
+    issuer: emisorEsperado(),
     leewaySeconds: 30,
     now: ahora,
   })
   if (!verificado.ok) {
-    return { ok: false, motivo: 'token_invalido' }
+    // El motivo del verificador se devuelve para operación (nunca incluye el token):
+    // `bad-issuer` apunta a LEARNTG_ISSUER/CLAIMS_ISSUER, `bad-signature` al secreto.
+    console.warn(`[learn.tg] token de reclamos rechazado: ${verificado.reason}`)
+    return { ok: false, motivo: 'token_invalido', detalle: verificado.reason }
   }
 
   return reclamosDeToken(verificado.token)

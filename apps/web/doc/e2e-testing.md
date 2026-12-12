@@ -238,3 +238,8 @@ failed`, send the USDT to the address the **server** expects with
   the deploy constraint (a fix in the tree is not visible on `:9001` until the
   operator deploys).
 - learn.tg `doc/e2e-testing.md` (the reference implementation).
+
+> **Coordinate before running E2E.** The agent's changes reach `https://sivel.xyz:9001`
+> only when the operator deploys them (`make prod` on the dev site). Agree on the deploy
+> first, then `make wait-deploy` (a new build hash) and only then run the specs: a red spec
+> against the previous build measures the old code, not the change.
