@@ -1725,6 +1725,17 @@ CREATE VIEW public.cben2 AS
 
 
 --
+-- Name: consulta_dia; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.consulta_dia (
+    wallet character varying(42) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-11 20:13:04.140951'::timestamp without time zone
+);
+
+
+--
 -- Name: credential_emission; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3822,7 +3833,8 @@ CREATE TABLE public.pre_alert (
     published_at timestamp without time zone,
     published_by character varying(42),
     price_credits integer,
-    price_rule character varying(80)
+    price_rule character varying(80),
+    exclusive_until timestamp without time zone
 );
 
 
@@ -5753,6 +5765,14 @@ ALTER TABLE ONLY public.sivel2_gen_caso_presponsable
 
 ALTER TABLE ONLY public.sivel2_gen_categoria
     ADD CONSTRAINT categoria_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: consulta_dia consulta_dia_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consulta_dia
+    ADD CONSTRAINT consulta_dia_pkey PRIMARY KEY (wallet);
 
 
 --

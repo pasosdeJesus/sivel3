@@ -59,6 +59,12 @@ export interface Cben2 {
   victima_id: number | null;
 }
 
+export interface ConsultaDia {
+  created_at: Generated<Timestamp | null>;
+  expires_at: Timestamp;
+  wallet: string;
+}
+
 export interface CredentialEmission {
   chain_id: Generated<string>;
   emitted_at: Generated<Timestamp>;
@@ -77,6 +83,23 @@ export interface CredentialMetadata {
   token_id: number;
   type: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface CreditBalance {
+  credits: Generated<number>;
+  updated_at: Generated<Timestamp | null>;
+  wallet: string;
+}
+
+export interface CreditLedger {
+  created_at: Generated<Timestamp | null>;
+  delta: number;
+  gas_version: number | null;
+  id: Generated<number>;
+  reason: string;
+  reference: string;
+  rule: string | null;
+  wallet: string;
 }
 
 export interface Cvt1 {
@@ -782,6 +805,7 @@ export interface PreAlert {
   converted_at: Timestamp | null;
   created_at: Generated<Timestamp | null>;
   event_hash: string;
+  exclusive_until: Timestamp | null;
   feedback: string | null;
   id: Generated<number>;
   json_data: Json;
@@ -1425,6 +1449,14 @@ export interface Usuario {
   updated_at: Timestamp | null;
 }
 
+export interface ViewQuota {
+  count: Generated<number>;
+  id: Generated<number>;
+  period: string;
+  subject: string;
+  updated_at: Generated<Timestamp | null>;
+}
+
 export interface WebEvent {
   created_at: Generated<Timestamp | null>;
   event_type: string;
@@ -1443,8 +1475,11 @@ export interface DB {
   ar_internal_metadata: ArInternalMetadata;
   cben1: Cben1;
   cben2: Cben2;
+  consulta_dia: ConsultaDia;
   credential_emission: CredentialEmission;
   credential_metadata: CredentialMetadata;
+  credit_balance: CreditBalance;
+  credit_ledger: CreditLedger;
   cvt1: Cvt1;
   heb412_gen_campohc: Heb412GenCampohc;
   heb412_gen_campoplantillahcm: Heb412GenCampoplantillahcm;
@@ -1573,5 +1608,6 @@ export interface DB {
   sivel2_gen_vinculoestado: Sivel2GenVinculoestado;
   transaction: Transaction;
   usuario: Usuario;
+  view_quota: ViewQuota;
   web_event: WebEvent;
 }

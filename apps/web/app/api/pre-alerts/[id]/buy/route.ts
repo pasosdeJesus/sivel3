@@ -5,6 +5,7 @@ import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
 import { cuotaMensual, gastar, saldoDe } from '@/lib/creditos'
 import { precioPrealerta, type RolPrecio } from '@/lib/precios'
+import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
 
 const network = (process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'celo' : 'celoSepolia') as 'celo' | 'celoSepolia'
 const viemChain = network === 'celo' ? celo : celoSepolia
@@ -113,6 +114,9 @@ export async function POST(
 
     const wallet = body.buyer_wallet.toLowerCase()
     const db = newKyselyPostgresql()
+
+    // La ventana exclusiva de la propuesta es de 24 h; al vencer, la compra cualquiera.
+    await liberarBorradoresVencidos(db)
 
     const preAlert = await db
       .selectFrom('pre_alert')

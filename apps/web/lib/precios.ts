@@ -42,17 +42,46 @@ export const CORTES_GNI: { banda: BandaIngreso; hasta: number | null }[] = [
   { banda: 5, hasta: null },
 ]
 
-/** USDT por 100 créditos, por banda. */
+/** USDT por 100 créditos, por banda. Respaldo cuando learn.tg no publica el promedio. */
 export const USDT_POR_100_CREDITOS: Record<BandaIngreso, number> = {
   1: 0.1,
   2: 0.15,
-  3: 0.4,
-  4: 1.1,
-  5: 2.95,
+  3: 0.35,
+  4: 1.0,
+  5: 2.75,
 }
 
-/** Billetera sin verificar: 10% sobre la banda más cara (7 §7 de VISION.md). */
-export const USDT_POR_100_CREDITOS_SIN_VERIFICAR = 3.25
+/**
+ * Factor del precio: GNI per cápita PPP de la banda ÷ `GNI_ANCLA_CREDITO100`. Se aplica al
+ * **promedio de GNI de la banda** que publica learn.tg (`gniBandAverage`), un agregado que
+ * no revela el país de la persona.
+ *
+ * El ancla es el promedio de la banda 4 con los datos de 2026-11 (25.541,21 US$), elegido
+ * para que **Colombia** (GNI PPP 22.250, banda 4) pague 1,00 USDT por 100 créditos, que es
+ * el precio de `VISION.md` §7. Si se usara el GNI de Colombia como divisor, al aplicar el
+ * promedio de la banda el país pagaría 1,15.
+ */
+export const GNI_ANCLA_CREDITO100 = 25_541.21
+
+/** Piso del precio: por debajo, el gas de una transacción cuesta más que el servicio. */
+export const PRECIO_CREDITO100_PISO = 0.1
+
+/** El precio se redondea a múltiplos de 0,05 USDT. */
+export const PRECIO_CREDITO100_PASO = 0.05
+
+/** Billetera sin verificar: 10% sobre la banda más cara (2,75 ⇒ 3,05; VISION.md §7). */
+export const USDT_POR_100_CREDITOS_SIN_VERIFICAR = 3.05
+
+/** `promedio ÷ 25.541,21`, redondeado a 0,05 y con piso 0,10. */
+export function precioDesdePromedioGni(promedioBanda: number): number {
+  if (!Number.isFinite(promedioBanda) || promedioBanda <= 0) {
+    return USDT_POR_100_CREDITOS_SIN_VERIFICAR
+  }
+  const crudo = promedioBanda / GNI_ANCLA_CREDITO100
+  const pasos = Math.round(crudo / PRECIO_CREDITO100_PASO)
+  const redondeado = Math.round(pasos * PRECIO_CREDITO100_PASO * 100) / 100
+  return Math.max(PRECIO_CREDITO100_PISO, redondeado)
+}
 
 export function bandaValida(valor: unknown): BandaIngreso | null {
   const numero = Number(valor)
@@ -66,6 +95,55 @@ export function usdtPorCreditos(creditos: number, banda: BandaIngreso | null): n
   if (!Number.isFinite(creditos) || creditos < 0) return 0
   const por100 = banda ? USDT_POR_100_CREDITOS[banda] : USDT_POR_100_CREDITOS_SIN_VERIFICAR
   return Math.round(((por100 * creditos) / 100) * 100) / 100
+}
+
+/**
+ * USDT por 100 créditos según la banda que publica learn.tg (`gniBand` +
+ * `bandCutsVersion`, learn.tg R-#312/R-#313). El precio sale de `promedioBanda ÷ 22.250`
+ * cuando learn.tg publica el promedio de la banda; si no, se usa la tabla de respaldo.
+ * Si la versión de los cortes no es la que esta tabla conoce, **no se aplica una banda
+ * vieja en silencio**: se cobra la tarifa sin verificar hasta revisar la tabla
+ * (VISION.md §7, R-#72).
+ */
+export function precioCredito100(
+  banda: BandaIngreso | null,
+  bandCutsVersion: number | null | undefined,
+  promedioBanda: number | null | undefined = null,
+): number {
+  if (!banda || bandCutsVersion !== BANDAS_CORTES_VERSION) {
+    return USDT_POR_100_CREDITOS_SIN_VERIFICAR
+  }
+  if (typeof promedioBanda === 'number' && promedioBanda > 0) {
+    return precioDesdePromedioGni(promedioBanda)
+  }
+  return USDT_POR_100_CREDITOS[banda]
+}
+
+/**
+ * Créditos que se acreditan por un pago de `montoUSDT`. Se redondea hacia abajo: el
+ * sistema nunca entrega más créditos de los que el pago cubre.
+ */
+export function creditosPorUsdt(
+  montoUSDT: number,
+  banda: BandaIngreso | null,
+  bandCutsVersion: number | null | undefined,
+  promedioBanda: number | null | undefined = null,
+): number {
+  if (!Number.isFinite(montoUSDT) || montoUSDT <= 0) return 0
+  const por100 = precioCredito100(banda, bandCutsVersion, promedioBanda)
+  return Math.floor((montoUSDT / por100) * 100)
+}
+
+/** Regla que se guarda en el libro mayor al acreditar una compra. */
+export function reglaCompra(
+  banda: BandaIngreso | null,
+  bandCutsVersion: number | null | undefined,
+): string {
+  if (!banda) return 'compra:sin_verificar'
+  if (bandCutsVersion !== BANDAS_CORTES_VERSION) {
+    return `compra:sin_verificar:cortes:${bandCutsVersion ?? 'desconocidos'}`
+  }
+  return `compra:banda:${banda}@${BANDAS_CORTES_VERSION}`
 }
 
 export type RolPrecio = 'ciudadano' | 'documentador' | 'victima'

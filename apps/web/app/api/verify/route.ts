@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-import { verificarEnLearnTg } from '@/lib/learnTgPartner'
+import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 
 /**
@@ -8,12 +8,16 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
  *
  * Lo usa el mapa (`/[locale]/cases/osmmap`) para invitar a verificarse. La firma con
  * la llave de socio ocurre en el servidor (`lib/learnTgPartner.ts`), que cachea el
- * booleano 5 min y **falla cerrado**. Se devuelve sólo `verified`: learn.tg responde
- * también nombre y país y aquí se descartan (minimización).
+ * resultado 5 min y **falla cerrado**. Desde learn.tg R-#313 la respuesta trae la banda
+ * de ingreso (`gniBand` + `bandCutsVersion`): sivel3 la usa para tarifar la compra de
+ * créditos (VISION.md §7, R-#72) y descarta el país, el GNI exacto y cualquier dato
+ * personal (minimización). `gniBandAverage` es un agregado de la banda y queda del lado
+ * del servidor, que es quien cobra.
  *
- * Mitigaciones mientras llega el token de reclamos (REQ/78): límite de tasa y rechazo
- * de llamadas declaradas como de otro sitio. A un cliente sin cabeceras (`curl`) no se
- * le puede distinguir; por eso el contrato real es el token, no este endpoint.
+ * Mitigaciones mientras llega el token de reclamos (`m/REQ/78`, que espera a que `m`
+ * publique `auth/claims`): límite de tasa y rechazo de llamadas declaradas como de otro
+ * sitio. A un cliente sin cabeceras (`curl`) no se le puede distinguir; por eso el
+ * contrato real es el token, no este endpoint.
  */
 function mismoSitio(req: NextRequest): boolean {
   const sitio = req.headers.get('sec-fetch-site')
@@ -42,6 +46,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'origen no permitido' }, { status: 403 })
   }
 
-  const verificado = await verificarEnLearnTg(wallet)
-  return NextResponse.json({ verified: verificado }, { headers: { 'Cache-Control': 'no-store' } })
+  const identidad = await identidadEnLearnTg(wallet)
+  return NextResponse.json(
+    {
+      verified: identidad.verificado,
+      gniBand: identidad.banda,
+      bandCutsVersion: identidad.bandCutsVersion,
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }

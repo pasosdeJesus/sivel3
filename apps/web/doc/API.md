@@ -216,14 +216,19 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
 | `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes → the agent extracts the case → private `draft` owned by that wallet (`sin_caso`, `duplicada`, `cuota_borradores`, `texto_corto`) |
 | `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
-| `/api/verify` | GET | Is this wallet verified on learn.tg? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns only `verified` |
+| `/api/verify` | GET | Is this wallet verified on learn.tg, and in which income band? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns `{verified, gniBand, bandCutsVersion}` (no personal data, no country, no exact GNI) |
+| `/api/claims` | GET | Claims of this wallet from learn.tg: the server requests `POST /api/claims` signed as a partner and verifies the HS256 JWT **offline** with `@pasosdejesus/m/auth` (`verifyClaims`); returns `{sub, epoch, claims, passportConsistent, gniBand, bandCutsVersion}`, never personal data (`passportConsistent` already resolves the `passport_consistent`/`id_verified` alias, so it does not depend on the `m` version). `501 claims_no_configurado` without `CLAIMS_SECRET_SIVEL3`; when `CLAIMS_ISSUER` is pinned it must be `https://learn.tg`, the token's canonical issuer even on the dev site |
 | `/api/alerts` | GET | Published alerts (reviewed documenter cases): paginated, no personal data |
 | `/api/pre-alerts/review` | GET | Documenter-signed queue of `converted`/`published` documenter alerts |
 | `/api/pre-alerts/[id]/publish` | POST | Documenter-signed publish (`converted` → `published`, records who/when) |
 | `/api/pre-alerts/[id]/unpublish` | POST | Documenter-signed rollback (`published` → `converted`) |
 | `/api/wallet-pass` | POST | EIP-191 `pase:{address}:{ts}` → HttpOnly signed cookie (12 h) that raises the detail quota |
+| `/api/cases/[id]/estructurado` | GET | Structured case (10 credits, charged once per case as `caso:<id>`): facts, victims aggregate, acts with category, alleged perpetrators, contexts and sources. Victim names never leave the server (PRINCIPLES.md §2) |
+| `/api/cases/[id]/exportar` | GET | Case export (50 credits, `exportacion:<id>:<formato>`): `formato=json` returns `{relatos:[relato]}` with the `doc/relato.schema.json` keys, `formato=xrlat` returns the DTD `relatos-099` XML; `402` without credits |
+| `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at` |
+| `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
 | `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5) |
-| `/api/credits/purchase` | POST | Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits 100 per USDT (idempotent by `tx_hash`) |
+| `/api/credits/purchase` | POST | Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
 
@@ -283,8 +288,8 @@ agente) distingue dos caminos. Sin `citizen_wallet` es una **prealerta automáti
 entra al mercado como `pending`, la ve cualquier billetera conectada (R-#46) y se
 compra con **100 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
 (30 por defecto) sin comprador). Con `citizen_wallet` es una **propuesta de
-ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y caduca a
-las 24 h; el dueño es esa billetera y **sólo ella** puede pagarla (`403
+ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y abre una **ventana exclusiva de 24 h**; el dueño es esa billetera y **sólo ella** puede
+pagarla (`403
 borrador_ajeno`), con cuota de 5 borradores por día (`429 cuota_borradores`) contada
 por billetera. La compra (`POST /:id/buy`) debita los créditos, guarda `price_credits`
 y `price_rule` y la pasa a `reserved`; desde ahí sigue el flujo normal: conversión
@@ -343,13 +348,20 @@ learn.tg publique la banda de ingreso; está desactivada hasta definir
 
 ### Partner verification (`/api/verify`)
 
-`GET /api/verify?wallet=0x…` answers whether the wallet is verified on learn.tg (the map
-uses it to invite visitors to verify). The signing happens server-side
-(`lib/learnTgPartner.ts`) with the **dedicated partner key**
-(`LEARNTG_AUTHPARTNER_PRIVATE_KEY`; `LEARNTG_ADDRESS` decides which key signs, with
-fallback `PRIVATE_KEY` then `SIVEL3_MESSAGES_PRIVATE_KEY`), the boolean is cached for five
-minutes and **every failure is a `false`** (no key, timeout, `403`, invalid body), so no
-SBT is minted on an outage. learn.tg also returns the person's name and country; sivel3
-discards them. The endpoint is rate limited (60/min per IP) and rejects calls declared as
-cross-site (`Sec-Fetch-Site`), but a header-less client cannot be told apart: the real
-contract is the signed claims token planned in `m`'s REQ/78 (work item pending).
+`GET /api/verify?wallet=0x…` answers whether the wallet is verified on learn.tg and its
+**income band** (the map uses it to invite visitors to verify; `/api/credits/purchase`
+uses it to price credits). The signing happens server-side (`lib/learnTgPartner.ts`) with
+the **dedicated partner key** (`LEARNTG_AUTHPARTNER_PRIVATE_KEY`; `LEARNTG_ADDRESS`
+decides which key signs, with fallback `PRIVATE_KEY` then
+`SIVEL3_MESSAGES_PRIVATE_KEY`), the result is cached for five minutes and **every failure
+is a `false`** (no key, timeout, `403`, invalid body), so no SBT is minted on an outage.
+
+Since learn.tg R-#313 the answer is `{verified, gniBand, bandCutsVersion}` (plus
+`gniBandAverage`, which stays server-side): the country, the exact GNI and any personal
+data are discarded. sivel3 keeps `BANDAS_CORTES_VERSION = 1` in `lib/precios.ts`; a band
+published with other cuts is **not** used silently, the unverified price applies instead.
+The endpoint is rate limited (60/min per IP) and rejects calls declared as cross-site
+(`Sec-Fetch-Site`), but a header-less client cannot be told apart: the real contract is
+the signed claims token of `m/REQ/78`, whose verifier (`@pasosdejesus/m/auth/claims`)
+ships in `m` 0.46.0 and is not published yet, so today the supported path is this
+endpoint.

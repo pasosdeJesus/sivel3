@@ -12,10 +12,14 @@
 //   ante un fallo de learn.tg y minteaban sin verificación.
 // - **Caché corta** (5 min) por billetera: menos llamadas, menos enumeración y la
 //   compra de prealertas no depende de un learn.tg caído.
-// - **Sólo el booleano**: learn.tg devuelve hoy `name`/`countryId`; aquí se descartan a
-//   propósito (minimización de datos personales).
+// - **Sólo el booleano y la banda**: learn.tg devolvía `name`/`countryId`; desde
+//   learn.tg R-#313 responde `{verified, gniBand, gniBandAverage, bandCutsVersion}` y
+//   ya no manda datos personales. Aquí se conserva la banda (para tarifar créditos) y
+//   se descarta cualquier otro campo (minimización de datos personales).
 import { keccak256, encodePacked } from 'viem'
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts'
+
+import { bandaValida, type BandaIngreso } from '@/lib/precios'
 
 /**
  * Variables que pueden firmar el canal, en orden de precedencia. `PRIVATE_KEY` va antes
@@ -36,6 +40,25 @@ export interface LlaveDeSocio {
   fuente: FuenteDeLlave
 }
 
+/**
+ * Lo único que sivel3 conserva de learn.tg: si la persona está verificada y su banda de
+ * ingreso (learn.tg R-#312/R-#313). `promedioBanda` es el GNI PPP promedio de los países
+ * de la banda, un agregado que sirve para tarifar sin conocer el país; no se publica.
+ */
+export interface IdentidadLearnTg {
+  verificado: boolean
+  banda: BandaIngreso | null
+  promedioBanda: number | null
+  bandCutsVersion: number | null
+}
+
+const SIN_IDENTIDAD: IdentidadLearnTg = {
+  verificado: false,
+  banda: null,
+  promedioBanda: null,
+  bandCutsVersion: null,
+}
+
 const CACHE_TTL_MS = 5 * 60 * 1000
 // Un «no verificado» se recuerda menos: puede ser un fallo pasajero de learn.tg y no
 // conviene dejar a la persona bloqueada 5 minutos por un timeout.
@@ -44,7 +67,7 @@ const TIMEOUT_MS = Number(process.env.LEARNTG_TIMEOUT_MS || 5_000)
 const LLAVE_VALIDA = /^0x[0-9a-fA-F]{64}$/
 
 let avisoSinLlave = false
-const cache = new Map<string, { verificado: boolean; expira: number }>()
+const cache = new Map<string, { identidad: IdentidadLearnTg; expira: number }>()
 
 let avisoDireccion = false
 
@@ -107,30 +130,31 @@ export function limpiarCacheDeVerificacion(): void {
   avisoDireccion = false
 }
 
-function enCache(wallet: string): boolean | undefined {
+function enCache(wallet: string): IdentidadLearnTg | undefined {
   const entrada = cache.get(wallet)
   if (!entrada) return undefined
   if (entrada.expira <= Date.now()) {
     cache.delete(wallet)
     return undefined
   }
-  return entrada.verificado
+  return entrada.identidad
 }
 
-function guardar(wallet: string, verificado: boolean): void {
-  const ttl = verificado ? CACHE_TTL_MS : CACHE_TTL_NEGATIVO_MS
-  cache.set(wallet, { verificado, expira: Date.now() + ttl })
+function guardar(wallet: string, identidad: IdentidadLearnTg): void {
+  const ttl = identidad.verificado ? CACHE_TTL_MS : CACHE_TTL_NEGATIVO_MS
+  cache.set(wallet, { identidad, expira: Date.now() + ttl })
 }
 
 /**
- * ¿La billetera está verificada en learn.tg? Falla cerrado y cachea el booleano.
+ * Identidad y banda de una billetera según learn.tg. Falla cerrado (sin llave, timeout,
+ * 403 o respuesta inválida ⇒ no verificada, sin banda) y cachea el resultado.
  * `consultar` se inyecta sólo en pruebas.
  */
-export async function verificarEnLearnTg(
+export async function identidadEnLearnTg(
   wallet: string,
   consultar: (url: string) => Promise<Response> = (url) =>
     fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: 'no-store' }),
-): Promise<boolean> {
+): Promise<IdentidadLearnTg> {
   const direccion = wallet.toLowerCase()
   const guardado = enCache(direccion)
   if (guardado !== undefined) return guardado
@@ -143,7 +167,7 @@ export async function verificarEnLearnTg(
         '[learn.tg] sin llave de socio (LEARNTG_AUTHPARTNER_PRIVATE_KEY): ninguna billetera se considerará verificada',
       )
     }
-    return false
+    return SIN_IDENTIDAD
   }
 
   const timestamp = Math.floor(Date.now() / 1000)
@@ -154,7 +178,7 @@ export async function verificarEnLearnTg(
     })
   } catch (error) {
     console.error('[learn.tg] no se pudo firmar la consulta de socio:', error)
-    return false
+    return SIN_IDENTIDAD
   }
 
   const url = `${urlDeLearnTg()}/api/verify?wallet=${direccion}&timestamp=${timestamp}&signature=${firma}`
@@ -166,14 +190,45 @@ export async function verificarEnLearnTg(
           `[learn.tg] el socio no está autorizado (${llave.fuente}): agregue ${llave.cuenta.address} a AUTHORIZED_VERIFIERS`,
         )
       }
-      return false
+      return SIN_IDENTIDAD
     }
-    const datos = (await respuesta.json()) as { verified?: unknown }
+    const datos = (await respuesta.json()) as {
+      verified?: unknown
+      gniBand?: unknown
+      gniBandAverage?: unknown
+      bandCutsVersion?: unknown
+    }
     const verificado = datos?.verified === true
-    guardar(direccion, verificado)
-    return verificado
+    const banda = verificado ? bandaValida(datos?.gniBand) : null
+    const promedio =
+      verificado && typeof datos?.gniBandAverage === 'number'
+        ? datos.gniBandAverage
+        : null
+    const version =
+      verificado && Number.isInteger(datos?.bandCutsVersion)
+        ? Number(datos.bandCutsVersion)
+        : null
+    const identidad: IdentidadLearnTg = {
+      verificado,
+      banda,
+      promedioBanda: promedio,
+      bandCutsVersion: banda ? version : null,
+    }
+    guardar(direccion, identidad)
+    return identidad
   } catch (error) {
     console.error('[learn.tg] la consulta de verificación falló:', error)
-    return false
+    return SIN_IDENTIDAD
   }
+}
+
+/**
+ * ¿La billetera está verificada en learn.tg? Falla cerrado y cachea el booleano.
+ * `consultar` se inyecta sólo en pruebas.
+ */
+export async function verificarEnLearnTg(
+  wallet: string,
+  consultar?: (url: string) => Promise<Response>,
+): Promise<boolean> {
+  return (await identidadEnLearnTg(wallet, consultar)).verificado
 }

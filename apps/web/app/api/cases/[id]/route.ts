@@ -8,6 +8,7 @@ import { recordEvent } from '@/lib/web-analytics'
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
 import { CREDITO_DETALLE, gastar, saldoDe } from '@/lib/creditos'
 import { verificarEnLearnTg } from '@/lib/learnTgPartner'
+import { consultaDe } from '@/lib/consulta'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
 import { leerPase } from '@/lib/walletPass'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
@@ -27,6 +28,10 @@ async function aplicarCuota(
 > {
   const wallet = leerPase(request)
   try {
+    // Día de consulta (300 créditos, R-#72): con el pase activo no hay cuota ni cobro.
+    if (wallet && (await consultaDe(db, wallet)).activa) {
+      return { permitido: true, restantes: null, creditos: null }
+    }
     const tipo = wallet
       ? (await verificarEnLearnTg(wallet))
         ? 'verificada'

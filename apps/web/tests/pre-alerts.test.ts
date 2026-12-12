@@ -12,6 +12,28 @@ const mockSql = vi.fn(() => ({
   val: vi.fn((v: any) => v),
 }))
 
+function makeUpdateBuilder(): Record<string, any> {
+  let conReturning = false
+  const cadena: Record<string, any> = {
+    set: () => cadena,
+    where: () => cadena,
+    returning: () => {
+      conReturning = true
+      return cadena
+    },
+    returningAll: () => {
+      conReturning = true
+      return cadena
+    },
+    execute: () => mockExecute(),
+    // Sin `returning` es el UPDATE de la ventana de 24 h: responde cuántas filas cambió
+    // y no consume la cola del mock compartido.
+    executeTakeFirst: () =>
+      conReturning ? mockExecuteTakeFirst() : Promise.resolve({ numUpdatedRows: 0n }),
+  }
+  return cadena
+}
+
 function makeBuilder(): Record<string, any> {
   return {
     selectFrom: () => makeBuilder(),
@@ -34,7 +56,9 @@ function makeBuilder(): Record<string, any> {
       }
       return makeBuilder()
     },
-    updateTable: () => makeBuilder(),
+    // `liberarBorradoresVencidos` (ventana de 24 h) usa un UPDATE con `executeTakeFirst`;
+    // se responde sin tocar el mock compartido para no desordenar las colas de cada prueba.
+    updateTable: () => makeUpdateBuilder(),
     deleteFrom: () => makeBuilder(),
     set: () => makeBuilder(),
     returning: () => makeBuilder(),

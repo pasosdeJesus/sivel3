@@ -5,10 +5,17 @@ import { resetRateLimits } from '@/lib/rateLimit'
 const control = {
   pago: { ok: true, monto: 2 } as { ok: boolean; monto: number | null; motivo?: string },
   acreditacion: { ok: true, duplicada: false, saldo: 200 },
+  identidad: { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null } as {
+    verificado: boolean
+    banda: 1 | 2 | 3 | 4 | 5 | null
+    promedioBanda: number | null
+    bandCutsVersion: number | null
+  },
 }
 
 vi.mock('@/.config/kysely.config', () => ({ newKyselyPostgresql: () => ({}) }))
 vi.mock('@/lib/usdtTransfer', () => ({ verificarTransferenciaUSDT: async () => control.pago }))
+vi.mock('@/lib/learnTgPartner', () => ({ identidadEnLearnTg: async () => control.identidad }))
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
@@ -38,6 +45,7 @@ describe('compra de créditos con USDT', () => {
     resetRateLimits()
     control.pago = { ok: true, monto: 2 }
     control.acreditacion = { ok: true, duplicada: false, saldo: 200 }
+    control.identidad = { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null }
   })
 
   afterEach(() => {
@@ -58,11 +66,13 @@ describe('compra de créditos con USDT', () => {
     expect(body.code).toBe('datos_invalidos')
   })
 
-  it('acredita 100 créditos por USDT y es idempotente por referencia', async () => {
+  it('sin verificar cobra la tarifa mayor y es idempotente por referencia', async () => {
     process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
     const { res, body } = await comprar({ wallet: WALLET, txHash: TX })
     expect(res.status).toBe(200)
-    expect(body.creditos).toBe(200)
+    // 2 USDT a 3,05 por 100 créditos.
+    expect(body.creditos).toBe(65)
+    expect(body.regla).toBe('compra:sin_verificar')
     expect(body.saldo).toBe(200)
 
     control.acreditacion = { ok: true, duplicada: true, saldo: 200 }
@@ -70,6 +80,30 @@ describe('compra de créditos con USDT', () => {
     expect(repetida.res.status).toBe(200)
     expect(repetida.body.duplicada).toBe(true)
     expect(repetida.body.saldo).toBe(200)
+  })
+
+  it('con banda verificada cobra el precio de la banda publicada por learn.tg', async () => {
+    process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
+    control.identidad = { verificado: true, banda: 4, promedioBanda: 25541.21, bandCutsVersion: 1 }
+    control.acreditacion = { ok: true, duplicada: false, saldo: 200 }
+
+    const { res, body } = await comprar({ wallet: WALLET, txHash: TX })
+    expect(res.status).toBe(200)
+    // Promedio de la banda 4 (25 541,21 ÷ ancla 25 541,21 = 1,00 USDT por 100) → 200 créditos.
+    expect(body.creditos).toBe(200)
+    expect(body.regla).toBe('compra:banda:4@1')
+    expect(body.gniBand).toBe(4)
+    expect(body.bandCutsVersion).toBe(1)
+  })
+
+  it('no aplica una banda con cortes de otra versión', async () => {
+    process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
+    control.identidad = { verificado: true, banda: 5, promedioBanda: 70514.33, bandCutsVersion: 2 }
+
+    const { res, body } = await comprar({ wallet: WALLET, txHash: TX })
+    expect(res.status).toBe(200)
+    expect(body.creditos).toBe(65)
+    expect(body.regla).toBe('compra:sin_verificar:cortes:2')
   })
 
   it('rechaza un pago que no coincide', async () => {

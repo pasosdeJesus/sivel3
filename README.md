@@ -56,7 +56,8 @@ To understand the heart and direction of SIVeL 3, consult these foundational doc
 | Document | Purpose | Audience |
 |----------|---------|----------|
 | **[PRINCIPLES.md](PRINCIPLES.md)** | **Ethical and foundational principles** (includes biblical foundation) | Team, collaborators, partners |
-| **[VISION.md](VISION.md)** | **Long-term strategic vision** and Web3 sustainability model | Donors, technical community, institutional partners |
+| **[VISION.md](VISION.md)** | **Long-term strategic vision** and Web3 sustainability model (English) | Donors, technical community, institutional partners |
+| **[VISION-es.md](VISION-es.md)** | Spanish version of the strategic vision | Spanish-speaking partners, documenters, churches |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | **Detailed technical architecture** (monorepo, contracts, migration) | Developers |
 | **[doc/environments.md](doc/environments.md)** | **Environments, chains, wallets, deploy constraints, and health checks** | Operators, developers |
 
@@ -72,7 +73,8 @@ sivel3/
 │ ├── web/ # Modern frontend and Web3 integration
 │ └── contracts/ # Solidity smart contracts (Celo)
 ├── PRINCIPLES.md # Ethical principles
-├── VISION.md # Strategic vision
+├── VISION.md # Strategic vision (English)
+├── VISION-es.md # Strategic vision (Spanish)
 ├── ARCHITECTURE.md # Technical documentation
 └── README.md # This file
 ```

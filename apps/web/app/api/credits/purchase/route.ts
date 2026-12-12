@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { acreditar, CREDITOS_POR_USDT } from '@/lib/creditos'
+import { acreditar } from '@/lib/creditos'
+import { identidadEnLearnTg } from '@/lib/learnTgPartner'
+import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
 
@@ -12,6 +14,12 @@ import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
  * (`CREDITS_TREASURY_ADDRESS`); sin esa variable el endpoint responde `503` en vez de
  * inventar un destino. La verificación es en cadena y el libro mayor es idempotente por
  * `tx_hash`: reintentar la misma transacción no acredita dos veces.
+ *
+ * El precio del crédito depende de la **banda de ingreso** que publica learn.tg
+ * (learn.tg R-#312/R-#313, VISION.md §7): el servidor consulta `/api/verify` con su llave
+ * de socio y no recibe la banda del cliente. Sin verificar se aplica la tarifa mayor
+ * (3,25 USDT por 100 créditos) y una versión de cortes desconocida tampoco habilita una
+ * banda vieja. El asiento guarda la regla y `gas_version`.
  */
 export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-purchase', limit: 20, windowMs: 60_000 })
@@ -56,10 +64,18 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const creditos = Math.floor((pago.monto ?? 0) * CREDITOS_POR_USDT)
+  // Banda de ingreso: la resuelve el servidor con su llave de socio, no el cliente.
+  const identidad = await identidadEnLearnTg(wallet)
+  const creditos = creditosPorUsdt(
+    pago.monto ?? 0,
+    identidad.banda,
+    identidad.bandCutsVersion,
+    identidad.promedioBanda,
+  )
   if (creditos <= 0) {
     return NextResponse.json({ error: 'El pago no alcanza un crédito', code: 'pago_minimo' }, { status: 422 })
   }
+  const regla = reglaCompra(identidad.banda, identidad.bandCutsVersion)
 
   try {
     const resultado = await acreditar(newKyselyPostgresql(), {
@@ -67,11 +83,16 @@ export async function POST(req: NextRequest) {
       creditos,
       motivo: 'compra',
       referencia: txHash.toLowerCase(),
+      regla,
+      gasVersion: GAS_VERSION,
     })
     return NextResponse.json(
       {
         wallet,
         creditos,
+        regla,
+        gniBand: identidad.banda,
+        bandCutsVersion: identidad.bandCutsVersion,
         duplicada: resultado.duplicada,
         saldo: resultado.saldo,
       },

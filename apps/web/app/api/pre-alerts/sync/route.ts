@@ -2,6 +2,7 @@ import { verifyMessage } from 'viem'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
 import type { JsonValue } from '@/db/db.d.ts'
 
 const AGENT_WALLET_ADDRESS =
@@ -144,12 +145,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Los borradores sin pagar caducan: no se acumulan en la base.
-    await db
-      .deleteFrom('pre_alert')
-      .where('status', '=', 'draft')
-      .where(sql<boolean>`created_at < now() - interval '24 hours'`)
-      .execute()
+    // Las 24 h son la ventana exclusiva de compra, no una caducidad (VISION.md §5,
+    // R-#72): al vencer el borrador **entra al mercado** en vez de borrarse, y lo puede
+    // comprar cualquiera. `liberarBorradoresVencidos` hace el cambio de estado.
+    await liberarBorradoresVencidos(db)
 
     // Insert (json_data and source_urls stored as jsonb.
     // PostgresDialect + pg driver requires JSON columns as strings,
@@ -164,6 +163,9 @@ export async function POST(req: NextRequest) {
         publisher_wallet: publicador,
         source_urls: JSON.stringify(body.source_urls) as unknown as JsonValue,
         source_summary: body.source_summary || null,
+        exclusive_until: esBorrador
+          ? (new Date(Date.now() + 24 * 60 * 60 * 1000) as unknown as string)
+          : null,
       })
       .returning('id')
       .executeTakeFirst()
