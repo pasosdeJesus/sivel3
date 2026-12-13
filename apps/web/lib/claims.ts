@@ -9,9 +9,10 @@
 // la banda que publica `GET /api/verify`, así que ese endpoint sigue siendo la fuente de
 // precio (ver `lib/precios.ts`).
 //
-// `iss` es siempre `https://learn.tg`, el emisor canónico, incluso cuando el sitio de
-// desarrollo se sirve en `learn.tg:9001`: fijar `CLAIMS_ISSUER` al host del despliegue da
-// `bad-issuer`. Sin `CLAIMS_ISSUER` no se comprueba `iss` (el secreto ya ata el emisor).
+// `iss` identifica la **instancia** que firmó (desarrollo `https://learn.tg:9001`,
+// producción `https://learn.tg`); `emisorEsperado()` lo toma de `LEARNTG_ISSUER`, luego de
+// `CLAIMS_ISSUER` y, si ninguno está definido, de la base de la API, que es la misma
+// instancia. Siempre se compara: un `iss` de otro entorno da `bad-issuer` y no se acepta.
 //
 // El verificador vive en `@pasosdejesus/m` (`auth`, desde m 0.46.0; 0.46.1 ya conoce
 // `passport_consistent`): aquí no se reimplementa criptografía. Sin `CLAIMS_SECRET_SIVEL3`

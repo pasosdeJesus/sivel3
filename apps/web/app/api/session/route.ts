@@ -1,0 +1,193 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { buildSiweMessage, verifySiwe } from '@pasosdejesus/m/auth/siwe'
+import { MemoryNonceStore, randomNonce } from '@pasosdejesus/m/auth/action'
+
+import { reclamosDeWallet } from '@/lib/claims'
+import { NETWORK } from '@/lib/contractAddresses'
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
+import {
+  COOKIE_SESION,
+  DURACION_SESION_S,
+  cabeceraCookieSesion,
+  crearCookieSesion,
+  leerSesion,
+  asegurarReclamos,
+} from '@/lib/sesion'
+
+/** Nonces de SIWE emitidos por este proceso, con su caducidad; y los ya usados. */
+const emitidos = new Map<string, number>()
+const usados = new MemoryNonceStore()
+const VENTANA_NONCE_S = 5 * 60
+
+/** Sólo para pruebas: olvida nonces emitidos y usados. */
+export function olvidarNoncesDeSesion(): void {
+  emitidos.clear()
+  usados.clear()
+}
+
+function limpiarEmitidos(ahora = Date.now()): void {
+  for (const [nonce, expira] of emitidos) {
+    if (expira <= ahora) emitidos.delete(nonce)
+  }
+}
+
+const CHAIN_IDS = NETWORK === 'celo' ? [42220] : [11142220]
+
+function dominiosDe(req: NextRequest): string[] {
+  const extra = (process.env.SESSION_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean)
+  return [new URL(req.url).host, ...extra]
+}
+
+/**
+ * `GET /api/session` — estado de la sesión y, si no hay, un nonce nuevo.
+ *
+ * `?nonce=1` emite un nonce de un solo uso para el mensaje SIWE
+ * (`buildSiweMessage` en el cliente, o `siwe` si la UI lo trae).
+ */
+export async function GET(req: NextRequest) {
+  const limitado = checkRateLimit(req, { scope: 'session-estado', limit: 60, windowMs: 60_000 })
+  if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
+
+  const quiereNonce = new URL(req.url).searchParams.has('nonce')
+  const sesion = leerSesion(req)
+
+  if (quiereNonce) {
+    const nonce = randomNonce()
+    limpiarEmitidos()
+    emitidos.set(nonce, Date.now() + VENTANA_NONCE_S * 1000)
+    return NextResponse.json(
+      { nonce, domain: dominiosDe(req)[0], chainId: CHAIN_IDS[0] },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
+  if (!sesion) {
+    return NextResponse.json({ autenticado: false }, { headers: { 'Cache-Control': 'no-store' } })
+  }
+  return NextResponse.json(
+    {
+      autenticado: true,
+      wallet: sesion.wallet,
+      sub: sesion.sub ?? null,
+      epoch: sesion.epoch ?? null,
+      claims: sesion.claims ?? null,
+      gniBand: sesion.gniBand ?? null,
+      bandCutsVersion: sesion.bandCutsVersion ?? null,
+      claimsAt: sesion.claimsAt ?? null,
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
+}
+
+/**
+ * `POST /api/session` — inicia sesión con SIWE: `{ message, signature }`.
+ *
+ * Verifica el mensaje contra el dominio del sitio, la cadena permitida y un nonce de un
+ * solo uso (`auth/siwe`), pide los reclamos a learn.tg en el servidor y emite la cookie
+ * firmada `sivel3_sesion`. Sin `SIVEL3_SESSION_SECRET`/`SIVEL3_PASS_SECRET` responde 503:
+ * el sitio sigue funcionando con la firma por acción y el pase de cuota.
+ */
+export async function POST(req: NextRequest) {
+  const limitado = checkRateLimit(req, { scope: 'session-login', limit: 20, windowMs: 60_000 })
+  if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
+
+  let cuerpo: { message?: unknown; signature?: unknown }
+  try {
+    cuerpo = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Cuerpo no es JSON', code: 'json_invalido' }, { status: 400 })
+  }
+  const message = typeof cuerpo.message === 'string' ? cuerpo.message : ''
+  const signature = typeof cuerpo.signature === 'string' ? cuerpo.signature : ''
+  if (!message || !signature) {
+    return NextResponse.json(
+      { error: 'Faltan el mensaje SIWE o su firma', code: 'datos_invalidos' },
+      { status: 400 },
+    )
+  }
+
+  const verificacion = await verifySiwe({
+    message,
+    signature,
+    policy: {
+      domains: dominiosDe(req),
+      chainIds: CHAIN_IDS,
+      nonce: undefined,
+    },
+  })
+  if (!verificacion.ok) {
+    return NextResponse.json(
+      { error: 'El mensaje SIWE no es válido', code: `siwe_${verificacion.reason}` },
+      { status: 401 },
+    )
+  }
+  const expiraEmitido = emitidos.get(verificacion.nonce)
+  if (!expiraEmitido || expiraEmitido <= Date.now()) {
+    return NextResponse.json(
+      { error: 'Nonce desconocido o vencido: pide otro en GET /api/session?nonce=1', code: 'siwe_nonce' },
+      { status: 401 },
+    )
+  }
+  emitidos.delete(verificacion.nonce)
+  if (!usados.use(verificacion.nonce, Date.now() + VENTANA_NONCE_S * 1000)) {
+    return NextResponse.json(
+      { error: 'Ese nonce ya se usó', code: 'siwe_nonce_usado' },
+      { status: 401 },
+    )
+  }
+
+  const wallet = verificacion.address.toLowerCase()
+  const reclamos = await reclamosDeWallet(wallet)
+  const sesion = await asegurarReclamos(
+    {
+      wallet,
+      sub: reclamos.ok ? (reclamos.sub ?? null) : null,
+      epoch: reclamos.ok ? (reclamos.epoch ?? null) : null,
+      claims: reclamos.ok ? (reclamos.reclamos ?? null) : null,
+      gniBand: reclamos.ok ? (reclamos.banda ?? null) : null,
+      bandCutsVersion: reclamos.ok ? (reclamos.bandCutsVersion ?? null) : null,
+      claimsAt: reclamos.ok ? Date.now() : null,
+    },
+    Date.now(),
+    async () => reclamos,
+  )
+
+  const cookie = crearCookieSesion(sesion)
+  if (!cookie) {
+    return NextResponse.json(
+      {
+        error: 'La sesión no está configurada (SIVEL3_SESSION_SECRET)',
+        code: 'sesion_no_configurada',
+      },
+      { status: 503 },
+    )
+  }
+
+  const respuesta = NextResponse.json(
+    {
+      autenticado: true,
+      wallet: sesion.wallet,
+      sub: sesion.sub ?? null,
+      claims: sesion.claims ?? null,
+      gniBand: sesion.gniBand ?? null,
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
+  respuesta.headers.append('Set-Cookie', cabeceraCookieSesion(cookie.value, cookie.maxAge))
+  return respuesta
+}
+
+/** `DELETE /api/session` — cierra la sesión (borra la cookie). */
+export async function DELETE() {
+  const respuesta = NextResponse.json({ autenticado: false })
+  respuesta.headers.append(
+    'Set-Cookie',
+    `${COOKIE_SESION}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+  )
+  return respuesta
+}
+
+export { DURACION_SESION_S, buildSiweMessage }

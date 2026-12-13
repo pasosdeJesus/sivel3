@@ -13,6 +13,8 @@ const tS = {
     success: 'Pre-alert purchased! You have 7 days to convert it.',
     error: 'Purchase failed',
     insufficientCredits: 'Not enough credits. Buy credits to continue.',
+    needsPassport: 'Verify your identity on learn.tg to buy pre-alerts.',
+    otherWallet: 'The session belongs to another wallet. Sign in with the buying wallet.',
     network: 'Network error',
   },
   es: {
@@ -20,6 +22,8 @@ const tS = {
     success: '¡Pre-alerta comprada! Tienes 7 días para convertirla.',
     error: 'Compra fallida',
     insufficientCredits: 'No te quedan créditos. Compra créditos para continuar.',
+    needsPassport: 'Verifica tu identidad en learn.tg para comprar prealertas.',
+    otherWallet: 'La sesión es de otra billetera. Entra con la billetera que compra.',
     network: 'Error de red',
   },
 }
@@ -59,6 +63,15 @@ export async function buyPreAlert(
   if (res.status === 402) {
     debugLog(`buyPreAlert #${preAlertId} sin créditos`, body)
     throw new Error(t('insufficientCredits'))
+  }
+  const codigo = String((body as { code?: unknown }).code ?? '')
+  if (res.status === 403 && codigo.startsWith('missing_claim:')) {
+    debugLog(`buyPreAlert #${preAlertId} falta un reclamo`, body)
+    throw new Error(t('needsPassport'))
+  }
+  if (res.status === 403 && codigo === 'wallet_ajena') {
+    debugLog(`buyPreAlert #${preAlertId} sesión de otra billetera`, body)
+    throw new Error(t('otherWallet'))
   }
   if (!res.ok) {
     debugLog(`buyPreAlert #${preAlertId} FAILED`, { status: res.status, body })

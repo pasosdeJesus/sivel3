@@ -212,11 +212,12 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Signed proxy to the documentation assistant (`sivel3agent`): ingestion, status, extraction, XRLAT, candidates, deletion |
 | `/api/pre-alerts` | POST | Documenter's pre-alert draft from the assistant |
 | `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 5 per wallet/day (`cuota_borradores`) and expired after 24 h |
-| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging its **credits** (`price_credits`, 100 by default): debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt`; a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
+| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging its **credits** (`price_credits`, 100 by default): debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. Applies the requirement matrix (`lib/requisitos.ts`, `m` work item 78 §2.5): a session of another wallet answers `403 wallet_ajena`, and a session whose claims deny the passport answers `403 missing_claim:passport_consistent`; without a session the old `/api/verify` channel is consulted and, if it cannot confirm, the check degrades instead of blocking (no change in who can buy). A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt`; a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
 | `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes → the agent extracts the case → private `draft` owned by that wallet (`sin_caso`, `duplicada`, `cuota_borradores`, `texto_corto`) |
 | `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
 | `/api/verify` | GET | Is this wallet verified on learn.tg, and in which income band? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns `{verified, gniBand, bandCutsVersion}` (no personal data, no country, no exact GNI) |
+| `/api/session` | GET/POST/DELETE | Site session (`m/REQ/82` §4.2): `GET ?nonce=1` issues a single-use SIWE nonce, `POST {message, signature}` verifies it with `auth/siwe` (site domain + allowed chain), asks learn.tg for the claims server-side and sets the signed `sivel3_sesion` cookie (HttpOnly, Secure, SameSite=Lax, 12 h) with `wallet`, `sub`, `epoch`, `claims`, `gniBand` and `claimsAt`; `DELETE` clears it. `503 sesion_no_configurada` without `SIVEL3_SESSION_SECRET` |
 | `/api/claims` | GET | Claims of this wallet from learn.tg: the server requests `POST /api/claims` signed as a partner and verifies the HS256 JWT **offline** with `@pasosdejesus/m/auth` (`verifyClaims`); returns `{sub, epoch, claims, passportConsistent, gniBand, bandCutsVersion}`, never personal data (`passportConsistent` already resolves the `passport_consistent`/`id_verified` alias, so it does not depend on the `m` version). `501 claims_no_configurado` without `CLAIMS_SECRET_SIVEL3`; the expected `iss` comes from `LEARNTG_ISSUER`, then `CLAIMS_ISSUER`, and defaults to the API base (dev `https://learn.tg:9001`, production `https://learn.tg`); a `502` carries `detalle` (`bad-issuer`, `bad-signature`, `bad-audience`, `expired`) for operators |
 | `/api/alerts` | GET | Published alerts (reviewed documenter cases): paginated, no personal data |
 | `/api/pre-alerts/review` | GET | Documenter-signed queue of `converted`/`published` documenter alerts |
@@ -329,9 +330,11 @@ firma del documentador (`publicar:{id}:{ts}:{nonce}` / `despublicar:…`) y deja
 `GET /api/cases/:id` aplica la cuota de detalle de R-#17: 1/día anónimo por IP, 16/mes con
 el pase de billetera y 24/mes si learn.tg la considera verificada. Al agotarse responde
 `402` con `code: cuota_detalle` (o `creditos_insuficientes`) y el mapa ofrece activar el
-pase o comprar créditos. El pase es una cookie firmada con `SIVEL3_PASS_SECRET` (no es una
-sesión ni identifica a nadie); si la tabla de cuota no está disponible, la lectura sigue
-(falla abierto y se registra el incidente).
+pase o comprar créditos. La cuota se cuenta por la billetera de la **sesión**
+(`sivel3_sesion`, ver `/api/session`) y, si no hay sesión, por la del pase: el pase es una
+cookie firmada con `SIVEL3_PASS_SECRET` que sólo sube la cuota y no identifica a nadie
+(está en retirada, https://gitlab.com/pasosdeJesus/sivel3/-/issues/73); si la tabla de
+cuota no está disponible, la lectura sigue (falla abierto y se registra el incidente).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
 ficha de caso fuera de cuota 4, caso estructurado 10, exportación 50, día de consulta 300,

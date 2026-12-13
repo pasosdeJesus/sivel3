@@ -175,6 +175,8 @@ describe('Pre-Alerts API', () => {
     mockVerifyMessage.mockResolvedValue(true)
     mockGetTransaction.mockReset()
     mockGetTransactionReceipt.mockReset()
+    delete process.env.SIVEL3_SESSION_SECRET
+    delete process.env.SIVEL3_PASS_SECRET
   })
 
   // ==========================================================
@@ -476,6 +478,53 @@ describe('Pre-Alerts API', () => {
       })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(400)
+    })
+
+    // Matriz de requisitos: https://gitlab.com/pasosdeJesus/m/-/work_items/78 §2.5
+    function conSesion(req: Request, valor: string): Request {
+      ;(req as unknown as Record<string, unknown>).cookies = {
+        get: (nombre: string) =>
+          nombre === 'sivel3_sesion' && valor ? { value: valor } : undefined,
+      }
+      return req
+    }
+
+    it('rechaza la compra cuando la sesión es de otra billetera', async () => {
+      process.env.SIVEL3_SESSION_SECRET = 'secreto-de-sesion-de-pruebas-32-caracteres'
+      const { crearCookieSesion } = await import('@/lib/sesion')
+      const cookie = crearCookieSesion({ wallet: DOCUMENTER_WALLET })!
+      const req = conSesion(
+        new Request('http://localhost/api/pre-alerts/1/buy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
+        }),
+        cookie.value,
+      )
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('wallet_ajena')
+    })
+
+    it('con sesión del comprador aplica el reclamo de pasaporte', async () => {
+      process.env.SIVEL3_SESSION_SECRET = 'secreto-de-sesion-de-pruebas-32-caracteres'
+      const { crearCookieSesion } = await import('@/lib/sesion')
+      const cookie = crearCookieSesion({
+        wallet: BUYER_WALLET,
+        claims: { passport_consistent: false },
+        claimsAt: Date.now(),
+      })!
+      const req = conSesion(
+        new Request('http://localhost/api/pre-alerts/1/buy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
+        }),
+        cookie.value,
+      )
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('missing_claim:passport_consistent')
     })
 
     it('compra con créditos: cobra 100 y guarda la regla', async () => {

@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 
-// Since REQ/75 of `m` the whole dialog lives in the engine's `WalletConnect`, so
-// this test covers only sivel3's composition: the language it takes from the
-// route, the connection state it injects, the storage namespace of its backup
-// and the absence of `onSignIn` (sivel3 has no SIWE/session).
+// Since https://gitlab.com/pasosdeJesus/m/-/work_items/75 the whole dialog lives in the
+// engine's `WalletConnect`, so this test covers only sivel3's composition: the language it
+// takes from the route, the connection state it injects, the storage namespace of its
+// backup and the absence of `onSignIn` (the site session is sivel3's own `SesionBilletera`,
+// https://gitlab.com/pasosdeJesus/m/-/work_items/82).
 vi.mock('generated-wallet/next', async () => {
   const React = await import('react')
   const element = React.createElement

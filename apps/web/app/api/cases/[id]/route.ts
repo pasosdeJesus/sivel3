@@ -9,6 +9,7 @@ import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
 import { CREDITO_DETALLE, gastar, saldoDe } from '@/lib/creditos'
 import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { consultaDe } from '@/lib/consulta'
+import { leerSesion } from '@/lib/sesion'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
 import { leerPase } from '@/lib/walletPass'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
@@ -26,7 +27,9 @@ async function aplicarCuota(
   | { permitido: true; restantes: number | null; creditos: number | null }
   | { permitido: false; code: 'cuota_detalle' | 'creditos_insuficientes' }
 > {
-  const wallet = leerPase(request)
+  // La billetera de la sesión manda sobre el pase antiguo (m/REQ/82 §4.2): así la cuota se
+  // cuenta por la identidad con la que se navega y el pase queda como transición.
+  const wallet = leerSesion(request)?.wallet ?? leerPase(request)
   try {
     // Día de consulta (300 créditos, R-#72): con el pase activo no hay cuota ni cobro.
     if (wallet && (await consultaDe(db, wallet)).activa) {
@@ -124,7 +127,7 @@ export async function GET(
 
     const cuota = await aplicarCuota(db, request, casoId)
     if (!cuota.permitido) {
-      const wallet = leerPase(request)
+      const wallet = leerSesion(request)?.wallet ?? leerPase(request)
       return NextResponse.json(
         {
           error:

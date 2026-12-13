@@ -51,6 +51,13 @@ const commonTranslations: TranslationSet = {
     approve: 'Donate',
     donateTitle: 'Donate',
     donating: 'Donating...',
+    sessionEnter: 'Sign in with wallet',
+    sessionEntering: 'Signing in…',
+    sessionExit: 'Sign out',
+    sessionActive: 'Session active',
+    sessionRejected: 'The signature was rejected in the wallet.',
+    sessionNoSecret: 'The site session is not configured on the server.',
+    sessionUnavailable: 'Could not start the session. Try again.',
   },
   es: {
     acts: 'Actos',
@@ -94,6 +101,13 @@ const commonTranslations: TranslationSet = {
     approve: 'Donar',
     donateTitle: 'Donar',
     donating: 'Donando...',
+    sessionEnter: 'Entrar con la billetera',
+    sessionEntering: 'Firmando…',
+    sessionExit: 'Salir',
+    sessionActive: 'Sesión activa',
+    sessionRejected: 'Rechazaste la firma en la billetera.',
+    sessionNoSecret: 'La sesión del sitio no está configurada en el servidor.',
+    sessionUnavailable: 'No se pudo iniciar la sesión. Inténtalo de nuevo.',
   },
 }
 

@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { useTranslation } from '@/hooks/useTranslation'
 
 import ConnectWalletButton from './ConnectWalletButton'
+import SesionBilletera from './SesionBilletera'
 
 interface HeaderProps {
   lang: string;
@@ -49,6 +50,7 @@ export default function Header({ lang }: HeaderProps) {
               <option value="es">Español</option>
             </select>
 
+            <SesionBilletera />
             <ConnectWalletButton />
           </div>
         </div>

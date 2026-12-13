@@ -5,6 +5,8 @@ import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
 import { cuotaMensual, gastar, saldoDe } from '@/lib/creditos'
 import { precioPrealerta, type RolPrecio } from '@/lib/precios'
+import { exigirRequisito } from '@/lib/requisitos'
+import { leerSesion } from '@/lib/sesion'
 import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
 
 const network = (process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'celo' : 'celoSepolia') as 'celo' | 'celoSepolia'
@@ -113,6 +115,23 @@ export async function POST(
     }
 
     const wallet = body.buyer_wallet.toLowerCase()
+
+    // Matriz de requisitos (https://gitlab.com/pasosdeJesus/m/-/work_items/78 §2.5): comprar
+    // exige billetera y pasaporte consistente. Con sesión se aplica el token; sin sesión se
+    // consulta el canal viejo y, si no alcanza, se degrada como hoy: no cambia quién compra.
+    const sesion = leerSesion(req)
+    if (sesion && sesion.wallet !== wallet) {
+      return NextResponse.json(
+        {
+          error: 'The session belongs to another wallet',
+          code: 'wallet_ajena',
+        },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    const guardia = await exigirRequisito(req, 'prealerta:comprar', { wallet, sesion })
+    if (!guardia.ok) return guardia.respuesta
+
     const db = newKyselyPostgresql()
 
     // La ventana exclusiva de la propuesta es de 24 h; al vencer, la compra cualquiera.

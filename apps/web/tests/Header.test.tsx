@@ -23,6 +23,11 @@ vi.mock('@/components/ConnectWalletButton', () => ({
   default: () => null,
 }))
 
+// SesionBilletera reads the wallet and the site session; covered by its own test.
+vi.mock('@/components/SesionBilletera', () => ({
+  default: () => null,
+}))
+
 describe('Header', () => {
   beforeEach(() => {
     vi.clearAllMocks()
