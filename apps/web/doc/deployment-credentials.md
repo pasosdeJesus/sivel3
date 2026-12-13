@@ -1,4 +1,4 @@
-# Deployment & Testing Checklist — Development Environment
+# Deployment & Testing Checklist — Test Site (`https://sivel.xyz:9001`)
 
 ## 1. Prerequisites
 
@@ -127,11 +127,11 @@ bin/m db:migrate
 
 **Note:** `--custom-uri` is optional — pass an IPFS/Arweave URL for NFTs. `--max-supply` defaults to 0 (unlimited). TokenIds are sequential across registrations (1-8 for the above).
 
-## 5. Start Development Server
+## 5. Start the test site server
 
 ```bash
 cd apps/web
-bin/dev   # runs on port 9001
+bin/dev   # on the test server, PORT=9001 in its apps/.env
 ```
 
 ## 6. Test SBT Flow

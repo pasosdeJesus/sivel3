@@ -163,7 +163,7 @@ test-e2e-summary:
 # 2026-11-21: a smoke run timed out on /en and passed on the retry).
 # `bin/m test:e2e:warmup` reads e2e/warmup-paths.json (bare `warmup` was renamed
 # in m 0.40.0, no alias); a production build needs no warmup.
-#   make warmup          # dev site
+#   make warmup          # test site
 #   make warmup-local    # local sandbox, sequential (a 1-CPU VM cannot compile
 #                        # in parallel: the shared runner's second pass is parallel)
 warmup:
@@ -172,7 +172,7 @@ warmup:
 warmup-local:
 	SITE_URL=$${SITE_URL:-http://localhost:4000} ./bin/m test:e2e:warmup --sequential
 
-# Wait for a deploy to be visible before the specs (`m >= 0.40.0`). The dev site
+# Wait for a deploy to be visible before the specs (`m >= 0.40.0`). The test site
 # uses a self-signed certificate, so `--insecure` is passed only for :9001.
 #   make wait-site                     # the site answers (does not prove a deploy)
 #   make wait-deploy                   # EXPECT_CHANGE=1: a new build is visible
@@ -195,7 +195,7 @@ wait-deploy:
 #   SITE_URL=https://sivel.xyz:9001 make test-smoke-prod
 PROD_READONLY_SMOKES = public-site.spec.mjs public-api.spec.mjs \
 	no-rails.spec.mjs credentials.spec.mjs credential-metadata.spec.mjs \
-	pages-and-i18n.spec.mjs pool-lifecycle.spec.mjs
+	pages-and-i18n.spec.mjs pool-lifecycle.spec.mjs session.spec.mjs
 
 test-smoke-prod:
 	@failed=0; for s in $(PROD_READONLY_SMOKES); do \

@@ -46,14 +46,14 @@ in production: it holds `MINTER_ROLE` and pays gas.
 
 ## 4. Deploy and Verify
 
-Testnet URIs use port `:9001` for local development (set automatically by `deployPdJCredentials.ts`).
+Testnet URIs use port `:9001` for the test site (set automatically by `deployPdJCredentials.ts`).
 
 See `apps/contracts/README.md` sections 3.3–3.5 and `bin/{deployPdJCredentials,PdJCredentialsSourceVerification,verifyPdJCredentials}`.
 
 Run the Next.js server for metadata endpoints:
 
 ```bash
-cd apps/web && bin/dev     # development server on port 9001
+cd apps/web && bin/dev     # test site server on port 9001
 cd apps/web && make prod   # production build + start
 
 ## 5. Post-Deployment (`bin/m credentials:*`)

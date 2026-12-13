@@ -11,6 +11,11 @@ not appear in `bin/m --help` in a checkout without the directory). See
 https://gitlab.com/pasosdeJesus/sivel3/-/issues/66 for the plan; **Blocks A (smoke)
 and B (browser + signature specs) are implemented**.
 
+Two names, used consistently below and in `doc/environments.md`: the **test site**
+is `https://sivel.xyz:9001` (another physical server, `celoSepolia`, test data) and
+the **production site** is `https://sivel.xyz` (`celo`, real cases). This VM is only
+the local sandbox (`http://localhost:4000`).
+
 ## Quick reference
 
 | Command | What | Needs Chrome? | Target |
@@ -37,7 +42,7 @@ Override the target: `SITE_URL=https://sivel.xyz:9001 bin/m test:e2e`.
 
 ### Never run a local server for E2E
 
-The agent's E2E always targets the **deployed development site**:
+The agent's E2E always targets the **deployed test site**:
 `https://sivel.xyz:9001`. The operator compiles and deploys; the agent waits for the
 new build and tests it:
 
@@ -49,7 +54,7 @@ CHROME_PATH=/usr/local/bin/chrome make test-e2e-spec SPEC=public-pages
 
 Do **not** start `bin/dev`/`next dev` in this VM for an E2E run (not even briefly):
 a local server has a different database, different RPC (the Alchemy key in `apps/.env`
-is IP-whitelisted) and a different build, so it proves nothing about the dev site. Unit
+is IP-whitelisted) and a different build, so it proves nothing about the test site. Unit
 tests (`make test`) and type checks need no server and stay local.
 
 ## Smoke specs (`e2e/smoke/`)
@@ -64,6 +69,7 @@ tests (`make test`) and type checks need no server and stay local.
 | `api-validation.spec.mjs` | Malformed requests get the documented 4xx codes (donations, pre-alerts buy/convert/queue/sync, verify, geocode, case detail, credential); pagination is clamped; a real case id returns its payload. |
 | `pages-and-i18n.spec.mjs` | Stats, dashboard, documenter, and wallet pages return 200 in EN/ES; unprefixed paths redirect through the locale proxy; unknown pages stay 404. |
 | `pool-lifecycle.spec.mjs` | The analytics summary does not end the shared pg pool: after it runs, pre-alerts, counts, credentials, and regions still return 200 (regression for "Cannot use a pool after calling end on the pool"). |
+| `session.spec.mjs` | The site session contract: `GET /api/session` is anonymous and `no-store`, `GET ?nonce=1` issues a fresh single-use nonce with the site domain and an allowed chain, `POST` answers `400 json_invalido` / `400 datos_invalidos` / `401 siwe_*` (never 500), `DELETE` clears the cookie, and buying without a session still follows its course (404) instead of being blocked by a claim. |
 
 ## Browser and signature specs (`e2e/specs/`)
 
@@ -82,6 +88,7 @@ tests (`make test`) and type checks need no server and stay local.
 | `asistente.spec.mjs` | server + `DOCUMENTER_WALLETS` (the spec wallet must be listed) + the agent's local model | R-#20 through the signed proxy: unsigned health `401`; signed health; **own notes** → anonymized candidate (`201`) and `422 sin_consentimiento` without consent; XRLAT; **news URL** → ingestion (`202`/`200`, `Retry-After` polling) until `listo` with clean text; the local model extracts the case from the notes. `E2E_ASISTENTE_MODELO=0` skips the model; the ingestion is deleted at the end (the cached source stays). The URL is downloaded once and then reused from `source.raw_content`. |
 | `prealert-take.spec.mjs` | server + `DOCUMENTER_WALLETS` (the spec wallet must be listed) | `POST /api/pre-alerts/[id]/take`: unsigned `401`, a non-documenter wallet `403 no_documenter`, the takeable listing `403` without the role, a too-recent `pending` `409 aun_en_mercado` (when one exists) and the real take of a `pending` whose market period expired → `200 converted` with `origin=documenter`, gone from the market and **not** in its own author's review queue. **Consumes one pre-alert per run**: pick it with `TAKEABLE_PREALERT_ID`. |
 | `propuestas.spec.mjs` | server + the agent and its local model | Citizen proposal: unsigned `401`, another wallet's signature `401`, URL and notes together `400`, short notes `422`, **notes** and **news URL** → `201 draft` ready to be bought with 100 credits, the drafts appear in the wallet's list and **not** in the public market. **Consumes two drafts per run** (5 per wallet/day); `PROPUESTA_URL` changes the test URL. |
+| `session-ui.spec.mjs` | Chrome + server (in-app wallet) | Site session from the UI: the button appears only with a wallet, one SIWE signature activates it (`sivel3_sesion` HttpOnly), after a **reload + unlock** the session is still active without signing again, and **Salir** clears the cookie. If the server lacks `SIVEL3_SESSION_SECRET` it reports the `503` instead of failing. |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -134,7 +141,7 @@ SITE_URL=https://sivel.xyz:9001 TEST_PRIVATE_KEY="$(cat ~/.config/sivel3-e2e/doc
 smoke timeout (measured 2026-11-21: `public-site` failed `GET /en` with
 `The operation was aborted due to timeout` and passed on the immediate retry).
 `bin/m test:e2e:warmup` reads the route list from `e2e/warmup-paths.json` (the
-pages and the GET endpoints the specs touch). `make warmup` targets the dev site
+pages and the GET endpoints the specs touch). `make warmup` targets the test site
 and `make warmup-local` runs it sequentially against `localhost:4000`, because
 this 1-CPU VM cannot compile routes in parallel. A production build needs no
 warmup. The bare `warmup` command was renamed in `@pasosdejesus/m` 0.40.0 (no
@@ -142,7 +149,7 @@ alias): the target name stays `make warmup`, the binary call changes.
 
 ### Waiting for a deploy
 
-`make wait-site` runs `bin/m test:e2e:wait` against the dev site: it polls
+`make wait-site` runs `bin/m test:e2e:wait` against the test site: it polls
 `/en` until it answers 200. `make wait-deploy` adds `--expect-build-change`, so
 it only returns once a new build is visible; a deploy that only adds files under
 `public/` does not move the build marker, and that case is checked with an
@@ -212,7 +219,7 @@ one by itself, and `signatures`/`prealert-buy` take the id via env.
 | `E2E_ASISTENTE_MODELO` | `1` | `0` skips the model extraction in `asistente` |
 | `TEST_PRIVATE_KEY` | `apps/.env` / Hardhat key | wallet the specs sign with; for the documenter specs it must be the wallet listed in the server's `DOCUMENTER_WALLETS` |
 
-The remote dev site has its own environment, so its contracts may not match this
+The remote test site has its own environment, so its contracts may not match this
 checkout's `apps/.env`. If `prealert-purchase` reports `On-chain verification
 failed`, send the USDT to the address the **server** expects with
 `E2E_MARKET_ADDRESS` (measured 2026-10-18: the site verified against the
@@ -240,6 +247,6 @@ failed`, send the USDT to the address the **server** expects with
 - learn.tg `doc/e2e-testing.md` (the reference implementation).
 
 > **Coordinate before running E2E.** The agent's changes reach `https://sivel.xyz:9001`
-> only when the operator deploys them (`make prod` on the dev site). Agree on the deploy
+> only when the operator deploys them (`make prod` on the test site). Agree on the deploy
 > first, then `make wait-deploy` (a new build hash) and only then run the specs: a red spec
 > against the previous build measures the old code, not the change.

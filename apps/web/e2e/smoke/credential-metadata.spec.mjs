@@ -1,6 +1,6 @@
 // Smoke: ERC-1155 metadata, wallet profiles, and regional balances.
 // The metadata endpoint must resolve the chain the deployment actually uses
-// (`celo` on mainnet, `celoSepolia` on the dev site).
+// (`celo` on mainnet, `celoSepolia` on the test site).
 // Run with: make test-smoke
 import { siteBase, get, ok, fail, summary } from '../helpers/site.mjs'
 

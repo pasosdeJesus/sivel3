@@ -59,7 +59,7 @@ To understand the heart and direction of SIVeL 3, consult these foundational doc
 | **[VISION.md](VISION.md)** | **Long-term strategic vision** and Web3 sustainability model (English) | Donors, technical community, institutional partners |
 | **[VISION-es.md](VISION-es.md)** | Spanish version of the strategic vision | Spanish-speaking partners, documenters, churches |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | **Detailed technical architecture** (monorepo, contracts, migration) | Developers |
-| **[doc/environments.md](doc/environments.md)** | **Environments, chains, wallets, deploy constraints, and health checks** | Operators, developers |
+| **[doc/environments.md](doc/environments.md)** | **Production site and test site, chains, wallets, deploy constraints, and health checks** | Operators, developers |
 
 ---
 

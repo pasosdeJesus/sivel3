@@ -33,12 +33,37 @@ function limpiarEmitidos(ahora = Date.now()): void {
 
 const CHAIN_IDS = NETWORK === 'celo' ? [42220] : [11142220]
 
+/**
+ * Dominios aceptados por SIWE, en orden de preferencia.
+ *
+ * `SESSION_DOMAINS` (lista separada por comas) nombra el sitio de forma **canónica**: su
+ * primera entrada es el dominio que se le entrega al navegador para firmar, así que la
+ * billetera muestra el nombre público y no el interno. Sin esa configuración se usa lo que
+ * ve el proceso: `x-forwarded-host`, luego `Host` y, en último caso, la URL.
+ *
+ * Detrás del proxy del sitio `req.url` es la dirección interna (`localhost:3029`), así que
+ * sin cabeceras de proxy ni `SESSION_DOMAINS` el dominio del mensaje es el interno; sigue
+ * siendo verificable (cliente y servidor coinciden), sólo que feo en la billetera. Se
+ * detectó con el E2E del sitio de pruebas el 2026-12-13.
+ */
 function dominiosDe(req: NextRequest): string[] {
   const extra = (process.env.SESSION_DOMAINS || '')
     .split(',')
     .map((d) => d.trim())
     .filter(Boolean)
-  return [new URL(req.url).host, ...extra]
+  const cabecera = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '')
+    .split(',')[0]
+    ?.trim()
+  let propio = cabecera || ''
+  if (!propio) {
+    try {
+      propio = new URL(req.url).host
+    } catch {
+      propio = ''
+    }
+  }
+  const vistos = propio && !extra.includes(propio) ? [propio] : []
+  return [...extra, ...vistos]
 }
 
 /**

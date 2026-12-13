@@ -5,38 +5,59 @@
 
 Operational map of the sivel.xyz environments, chains, wallets, local run
 modes, and deployment constraints. Read this before editing `apps/.env`,
-running E2E, or assuming that a code change is visible on the dev site.
+running E2E, or assuming that a code change is visible on the test site.
+
+## Naming
+
+| Name                | URL                     | What it is                                                                                    |
+| ------------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
+| **Production site** | `https://sivel.xyz`     | The live platform: real cases, `celo` mainnet.                                                |
+| **Test site**       | `https://sivel.xyz:9001` | The site under test, on **another physical server**: `celoSepolia`, test data, E2E and manual checks. |
+| **Local sandbox**   | `http://localhost:4000` | This VM only: unit checks and local debugging. Never a substitute for the test site.          |
+
+"Production" and "test" name the **site**; the chain each one uses is a
+separate axis (see §2). Nothing in this repository deploys either of them:
+both run on machines this VM has no shell on.
+
+**SIWE domain.** The site session signs an EIP-4361 message whose `domain` must be the
+site's own. Set `SESSION_DOMAINS` in each server's `apps/.env` to its public name
+(`sivel.xyz` for production, `sivel.xyz:9001` for the test site): the first entry is
+the name handed to the wallet, and the rest are extra accepted aliases. Without it the
+server falls back to `x-forwarded-host`/`Host`; if the proxy rewrites those, the
+domain is the internal `localhost:PORT`. The login still verifies in that case (the
+browser signs the domain the endpoint returns), but the wallet prompt shows the
+internal name. Found by the test site E2E on 2026-12-13.
 
 > **Rails is not needed at runtime.** The public site and its APIs are Next.js
 > plus PostgreSQL (Kysely). `sivel2/` is an optional backoffice and owns the
-> Rails-side migrations, but neither the dev site nor the tests run it.
+> Rails-side migrations, but neither the test site nor the tests run it.
 
 ## 1. Environments
 
-|              | Production           | Development                    | Local sandbox                          |
+|              | Production site      | Test site                      | Local sandbox                          |
 | ------------ | -------------------- | ------------------------------ | -------------------------------------- |
 | URL          | `https://sivel.xyz`  | `https://sivel.xyz:9001`       | `http://localhost:4000`                |
 | Celo network | `celo` (chain 42220) | `celoSepolia` (chain 11142220) | `celoSepolia`                          |
 | Next.js API  | same host            | same host (`:9001`)            | same host (`:4000`)                    |
-| Data         | real cases           | development data               | the shared PostgreSQL from `apps/.env` |
-| Runs on      | operator's machine   | operator's machine             | this VM                                |
+| Data         | real cases           | test data (development data)   | the shared PostgreSQL from `apps/.env` |
+| Runs on      | operator's machine   | another physical server        | this VM                                |
 | Purpose      | live platform        | E2E and manual checks          | unit checks and local debugging        |
 
-The official environments run on **other machines**. This VM cannot deploy to
-`sivel.xyz` or `sivel.xyz:9001` (there is no shell there). A change reaches the
-dev site **only when the operator deploys the branch**; until then the dev site
+The production site and the test site run on **other machines**. This VM cannot
+deploy to either of them (there is no shell there). A change reaches the test
+site **only when the operator deploys the branch**; until then the test site
 keeps serving the previous build. A fix can be in the tree and still not be
 visible in a manual test against `:9001`.
 
 `localhost:4000` is the agent's sandbox for checking code. It is **not** the
-official development site and is not a substitute for E2E against `:9001`.
+test site and is not a substitute for E2E against `:9001`.
 
 ## 2. Chains and contracts
 
 The network is fixed by `NEXT_PUBLIC_NETWORK` (`celo` or `celoSepolia`). Both
 the app and the contracts resolve addresses per network.
 
-| Contract                   | Celo mainnet                                 | Celo Sepolia (canonical dev default)         |
+| Contract                   | Celo mainnet                                 | Celo Sepolia (canonical test default)        |
 | -------------------------- | -------------------------------------------- | -------------------------------------------- |
 | `SIVeL3RegionalDonationV2` | `0x563AbB7492bb496B9DD74d54D6daDd41374924E5` | `0xc50123fb87e4167fe9275cab90ae35551fe1248e` |
 | `SIVeL3PreAlertMarket`     | `0x9aefBD59455efE0F7732638eF791f35F110ddB0c` | `0x902413432aD345bab37093404849C09193AB9A23` |
@@ -60,14 +81,14 @@ The shared tokens (USDT, SLEARN) resolve in `@pasosdejesus/mpdj` from
 `..._ADDRESS` names are **ignored** since `mpdj@0.3.0`. `bin/m env:check`
 (first step of `make all`) reports any leftover old name and exits 0.
 
-The **remote dev and production servers have their own `deployments/` and
+The **remote test and production servers have their own `deployments/` and
 `apps/.env`**; do not assume they share this checkout's addresses. To compare,
 look at the deployment JSON of the server's network.
 
 `credential_metadata.chain_id` is stored as `celo` or `celoSepolia`, never as
 the numeric chain id. Routes that read credentials must resolve it with
 `getChainId()` (`lib/credentials.ts`), not hardcode `'celo'`; the latter breaks
-ERC-1155 metadata on the dev site (fixed 2026-10-18).
+ERC-1155 metadata on the test site (fixed 2026-10-18).
 
 ## 3. Wallets
 
@@ -81,9 +102,9 @@ ERC-1155 metadata on the dev site (fixed 2026-10-18).
 | `PRIVATE_KEY`         | the shared Hardhat test key (E2E signer)     |
 | `LEARNTG_ADDRESS`     | same address                                 |
 
-It is registered on both development and production. On the dev site it has
-activity (SBTs, donations, wallet profile) and is used for on-chain specs. Treat
-it as a **test** key: it only holds testnet funds.
+It is registered on both the test site and the production site. On the test
+site it has activity (SBTs, donations, wallet profile) and is used for on-chain
+specs. Treat it as a **test** key: it only holds testnet funds.
 
 ### Wallet conventions
 
@@ -103,20 +124,20 @@ it as a **test** key: it only holds testnet funds.
 | ----------------------- | ---------------------------------- | ------------------------------ | --------------------------------- |
 | Full Next.js (no Rails) | `make dev` / `bin/dev`             | Node, PostgreSQL, `apps/.env`  | API routes, DB queries, wallet UI |
 | Production build        | `make prod` (verified: `prod-check` + `bin/prod-restart`; `make prod-stop`) | Node, PostgreSQL | Reproducing a build-only failure or serving the deploy |
-| E2E only                | `make test-smoke`, `make test-e2e` | Node, Chrome for browser specs | Checking the deployed dev site    |
+| E2E only                | `make test-smoke`, `make test-e2e` | Node, Chrome for browser specs | Checking the deployed test site   |
 
 `bin/dev` removes `.next`, installs dependencies, builds the vendored engines
 (`make eng-build`), and starts `next dev` on `PORT` (4000 in `apps/.env`). It
 aborts if the engines fail, because a stale `dist/` would serve old engine code
-with the new app. Do not start a local server to test the official dev site;
+with the new app. Do not start a local server to test the test site;
 the E2E targets talk to `:9001` directly.
 
 ### `make prod` on this VM
 
 `make prod` is safe to try here: it builds and serves **this checkout** on
-`http://localhost:4000` (`PORT` in `apps/.env`) and touches nothing on `sivel.xyz`
-or `sivel.xyz:9001`; those run on other machines. It is the way to reproduce a
-build-only failure.
+`http://localhost:4000` (`PORT` in `apps/.env`) and touches nothing on the
+production site (`https://sivel.xyz`) or the test site (`https://sivel.xyz:9001`);
+those run on other machines. It is the way to reproduce a build-only failure.
 
 Measured on this VM (2026-12-12, one CPU): the Next 16 build with the WASM SWC
 fallback plus `tsc -b` for the two vendored engines **does finish** (~5–6 minutes,
@@ -129,7 +150,7 @@ the edge of the box, so:
   pretending to serve;
 - to validate a change without a full production build, prefer the gates
   (`make type`, `make type-check-tests`, `make test`) and the E2E against the
-  deployed dev site once the operator deploys.
+  deployed test site once the operator deploys.
 
 Details of the verified deploy (`bin/prod-restart`, adopted from `m`'s template):
 
@@ -186,7 +207,7 @@ make eng-build             # or make all / make prod
 ## 5. E2E targets
 
 > Antes de correr E2E hay que **acordar el despliegue con el operador**: los cambios llegan
-> al sitio de desarrollo cuando el operador despliega (`make prod` allí). Después,
+> al sitio de pruebas cuando el operador despliega (`make prod` allí). Después,
 > `make wait-deploy` (hash de build nuevo) y sólo entonces las pruebas; un spec en rojo
 > contra el build anterior mide el código viejo.
 
@@ -216,8 +237,8 @@ positive-path environment variables.
 
 | Symptom                                                    | Likely cause                                                                            | What to check                                                                                                                      |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Pages return 200 but every DB-backed API returns 500       | The dev server's PostgreSQL is down or restarting                                       | `GET /api/cases/counts`; if it is 500, the specs cannot be trusted until the site recovers                                         |
-| `GET /api/health/credentials` returns 503                  | The endpoint is reachable but one or both chains are not configured or unreachable      | Expected on a dev deployment without credentials addresses                                                                         |
+| Pages return 200 but every DB-backed API returns 500       | The test site's PostgreSQL is down or restarting                                         | `GET /api/cases/counts`; if it is 500, the specs cannot be trusted until the site recovers                                         |
+| `GET /api/health/credentials` returns 503                  | The endpoint is reachable but one or both chains are not configured or unreachable      | Expected on the test site without credentials addresses                                                                            |
 | `prealert-purchase` says "On-chain verification failed"    | The server verifies a different `PreAlertMarket` than the one `apps/.env` sent funds to | Set `E2E_MARKET_ADDRESS` to the server's market (measured 2026-10-18: site used the `0x9024…` default, `apps/.env` used `0x8923…`) |
 | `GET /api/credential/<id>` returns 404                     | The metadata route filtered `chain_id = 'celo'` on a `celoSepolia` deployment           | Use `getChainId()`; redeploy the fix                                                                                               |
 | SBT badges broken on `/stats`, wallet profiles and ERC-1155 metadata, while names and counts render | `public/img/credential/<tokenId>.png` is a derived artifact that was never committed, so the deploy has no image | `curl -o /dev/null -w '%{http_code}\n' https://<site>/img/credential/1.png`; compose with `bin/m eng:credentials:recompose-image` and commit the PNGs (`make test-smoke` now fails on a missing badge) |
@@ -251,7 +272,7 @@ make test-smoke
 make test-e2e
 ```
 
-A change is not "on the dev site" until those commands can see it. If a new
+A change is not "on the test site" until those commands can see it. If a new
 spec asserts behavior introduced by an undeployed fix, the spec stays red on
 `:9001` until the deploy lands. That is the expected workflow, not a spec bug.
 

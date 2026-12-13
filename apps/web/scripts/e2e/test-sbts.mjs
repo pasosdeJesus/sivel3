@@ -29,7 +29,7 @@ const RPC_DONATION = 'https://forno.celo-sepolia.celo-testnet.org' // forno for 
 const { USDT_ADDRESSES } = await import('@pasosdejesus/mpdj/blockchain/ecosystem-addresses')
 const USDT = USDT_ADDRESSES.celoSepolia
 // Project-specific address with the same default as lib/contractAddresses.ts
-// (canonical dev deployment); the env var overrides it with another test one.
+// (canonical test deployment); the env var overrides it with another test one.
 const DONATION = process.env.NEXT_PUBLIC_REGIONALDONATION_ADDRESS || '0xc50123fb87e4167fe9275cab90ae35551fe1248e'
 const DONATION_REGION = '1'
 const PRIVATE_KEY = process.env.PRIVATE_KEY

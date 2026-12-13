@@ -96,10 +96,10 @@ What follows is only what those files do not tell you.
    those JSON files. A missing network file fails at **runtime**, never at build
    time.
 3. **Never modify an applied migration**: schema changes go in a new one.
-4. **This VM cannot deploy.** Production (`https://sivel.xyz`) and the
-   development site (`https://sivel.xyz:9001`) run on other machines; the agent's
-   sandbox is local (`make dev`). A change reaches the dev site only when the
-   operator deploys.
+4. **This VM cannot deploy.** The production site (`https://sivel.xyz`) and the
+   **test site** (`https://sivel.xyz:9001`, another physical server) run on other
+   machines; the agent's sandbox is local (`make dev`). A change reaches the test
+   site only when the operator deploys.
 5. **`@pasosdejesus/m` is consumed by version.** The shared package sources live
    at `/home/vtamara/comp/m`; code useful across projects belongs there (and in
    `@pasosdejesus/mpdj`), not copied into this repo.

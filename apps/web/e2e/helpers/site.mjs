@@ -4,7 +4,7 @@
 // the `siwe`/`viem` stack that `@pasosdejesus/m/e2e` pulls in, so these specs import
 // nothing but Node. Base URL resolution mirrors the e2e runner env:
 //   - `SITE_URL` (e.g. http://localhost:4000) wins (HTTP or HTTPS, has precedence);
-//   - otherwise `https://${IPDES}:${PUERTOPRU}` (dev site defaults to sivel.xyz:9001).
+//   - otherwise `https://${IPDES}:${PUERTOPRU}` (test site defaults to sivel.xyz:9001).
 
 export function siteBase() {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '')

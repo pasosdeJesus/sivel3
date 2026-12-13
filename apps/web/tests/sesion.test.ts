@@ -102,6 +102,54 @@ describe('sesión de sitio (m/REQ/82 §4.2)', () => {
   })
 })
 
+describe('dominio del mensaje SIWE (detrás del proxy)', () => {
+  beforeEach(() => {
+    process.env.SIVEL3_SESSION_SECRET = SECRETO
+    process.env.NEXT_PUBLIC_NETWORK = 'celoSepolia'
+    delete process.env.SESSION_DOMAINS
+  })
+
+  it('usa x-forwarded-host y no la URL interna del proceso', async () => {
+    const { GET, olvidarNoncesDeSesion } = await import('@/app/api/session/route')
+    olvidarNoncesDeSesion()
+    const res = await (GET as any)(
+      new Request('http://localhost:3029/api/session?nonce=1', {
+        headers: { 'x-forwarded-host': 'sivel.xyz:9001' },
+      }),
+    )
+    expect((await res.json()).domain).toBe('sivel.xyz:9001')
+  })
+
+  it('sin cabecera de proxy cae a la URL y SESSION_DOMAINS manda el nombre canónico', async () => {
+    process.env.SESSION_DOMAINS = 'www.sivel.xyz'
+    const { GET, POST, olvidarNoncesDeSesion } = await import('@/app/api/session/route')
+    olvidarNoncesDeSesion()
+
+    const propio = await (GET as any)(new Request('http://localhost:4000/api/session?nonce=1'))
+    expect((await propio.json()).domain).toBe('www.sivel.xyz')
+
+    const { nonce } = await (await (GET as any)(
+      new Request('http://localhost:4000/api/session?nonce=1'),
+    )).json()
+    const message = buildSiweMessage({
+      domain: 'www.sivel.xyz',
+      address: CUENTA.address,
+      uri: 'https://www.sivel.xyz',
+      chainId: 11142220,
+      nonce,
+      issuedAt: new Date().toISOString(),
+    })
+    const res = await (POST as any)(
+      new Request('http://localhost:4000/api/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message, signature: await CUENTA.signMessage({ message }) }),
+      }),
+    )
+    expect(res.status).toBe(200)
+  })
+})
+
 describe('POST /api/session (SIWE)', () => {
   beforeEach(async () => {
     process.env.SIVEL3_SESSION_SECRET = SECRETO
