@@ -47,7 +47,22 @@ describe('SesionBilletera', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('ofrece entrar con la billetera y llama a la acción', async () => {
+  it('con sesión activa muestra sólo el distintivo, sin repetir la dirección ni ofrecer salir', async () => {
+    estado().sesion = { autenticado: true, wallet: WALLET.toLowerCase() }
+    estado().activa = true
+
+    const { default: SesionBilletera } = await import('@/components/SesionBilletera')
+    render(<SesionBilletera />)
+
+    expect(screen.getByTestId('sesion-activa')).toHaveTextContent('Sesión activa')
+    // La dirección ya la muestra el botón de la billetera: aquí no se repite.
+    expect(screen.queryByText(/0x8427/i)).toBeNull()
+    // La salida es desconectar la billetera, no un botón aparte.
+    expect(screen.queryByText(/Salir/)).toBeNull()
+    expect(screen.queryByTestId('sesion-entrar')).toBeNull()
+  })
+
+  it('mientras la entrada automática no ha terminado ofrece el respaldo y lo llama', async () => {
     const { default: SesionBilletera } = await import('@/components/SesionBilletera')
     render(<SesionBilletera />)
 
@@ -55,20 +70,6 @@ describe('SesionBilletera', () => {
     expect(boton).toHaveTextContent('Entrar con la billetera')
     fireEvent.click(boton)
     expect(estado().entrar).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('sesion-salir')).toBeNull()
-  })
-
-  it('con sesión activa muestra la billetera corta y el botón de salir', async () => {
-    estado().sesion = { autenticado: true, wallet: WALLET }
-    estado().activa = true
-
-    const { default: SesionBilletera } = await import('@/components/SesionBilletera')
-    render(<SesionBilletera />)
-
-    expect(screen.getByText(/0x8427…0C5C/)).toBeInTheDocument()
-    expect(screen.queryByTestId('sesion-entrar')).toBeNull()
-    fireEvent.click(screen.getByTestId('sesion-salir'))
-    expect(estado().salir).toHaveBeenCalledTimes(1)
   })
 
   it('traduce el motivo del fallo en vez de mostrarlo crudo', async () => {

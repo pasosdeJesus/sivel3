@@ -24,9 +24,9 @@ vi.mock('@/contexts/WalletContext', () => ({
 
 const anonima = { autenticado: false, wallet: null }
 
-async function montar() {
+async function montar(opciones?: { autoEntrar?: boolean }) {
   const { useSesion } = await import('@/hooks/useSesion')
-  return renderHook(() => useSesion())
+  return renderHook(() => useSesion(opciones))
 }
 
 describe('useSesion', () => {
@@ -41,42 +41,57 @@ describe('useSesion', () => {
     }
   })
 
-  it('sólo está activa para la billetera de la cookie', async () => {
+  it('no está activa cuando la cookie es de otra billetera', async () => {
     mocks.estadoSesion.mockResolvedValue({ autenticado: true, wallet: OTRA })
+    // La cookie no sirve para esta billetera: se ofrece la entrada, y aquí la rechazamos.
+    mocks.entrarConBilletera.mockResolvedValue({ ok: false, motivo: 'rechazada' })
     const { result } = await montar()
     await waitFor(() => expect(result.current.cargando).toBe(false))
     expect(result.current.activa).toBe(false)
-
-    mocks.estadoSesion.mockResolvedValue({ autenticado: true, wallet: WALLET_MIN })
-    const segundo = await montar()
-    await waitFor(() => expect(segundo.result.current.activa).toBe(true))
   })
 
-  it('entra con la billetera efectiva y expone el fallo', async () => {
+  it('no pide otra firma cuando la sesión ya es de esta billetera', async () => {
+    mocks.estadoSesion.mockResolvedValue({ autenticado: true, wallet: WALLET_MIN })
+    const { result } = await montar()
+    await waitFor(() => expect(result.current.activa).toBe(true))
+    expect(mocks.entrarConBilletera).not.toHaveBeenCalled()
+  })
+
+  it('entra sola al conectar la billetera, sin pulsar nada', async () => {
     mocks.entrarConBilletera.mockResolvedValue({
       ok: true,
       sesion: { autenticado: true, wallet: WALLET_MIN, claims: { donor: true } },
     })
     const { result } = await montar()
-    await waitFor(() => expect(result.current.cargando).toBe(false))
 
-    let entro = false
-    await act(async () => {
-      entro = await result.current.entrar()
-    })
-    expect(entro).toBe(true)
-    expect(result.current.activa).toBe(true)
+    await waitFor(() => expect(result.current.activa).toBe(true))
+    expect(mocks.entrarConBilletera).toHaveBeenCalledTimes(1)
     expect(mocks.entrarConBilletera).toHaveBeenCalledWith({
       provider: (globalThis as unknown as Record<string, any>).__walletState.provider,
       address: WALLET,
     })
+  })
 
+  it('si el usuario rechaza la firma no la repite sola y expone el motivo', async () => {
     mocks.entrarConBilletera.mockResolvedValue({ ok: false, motivo: 'rechazada' })
+    const { result } = await montar()
+
+    await waitFor(() => expect(result.current.error).toBe('rechazada'))
+    expect(mocks.entrarConBilletera).toHaveBeenCalledTimes(1)
+    expect(result.current.activa).toBe(false)
+
+    // Un clic manual sí vuelve a intentarlo (es el respaldo del componente).
     await act(async () => {
-      entro = await result.current.entrar()
+      await result.current.entrar()
     })
-    expect(entro).toBe(false)
-    expect(result.current.error).toBe('rechazada')
+    expect(mocks.entrarConBilletera).toHaveBeenCalledTimes(2)
+  })
+
+  it('con autoEntrar:false no firma sola (lo usa el botón de la billetera)', async () => {
+    const { result } = await montar({ autoEntrar: false })
+    await waitFor(() => expect(result.current.cargando).toBe(false))
+    expect(mocks.entrarConBilletera).not.toHaveBeenCalled()
+    expect(result.current.activa).toBe(false)
   })
 
   it('no intenta entrar sin billetera conectada', async () => {
@@ -87,6 +102,7 @@ describe('useSesion', () => {
     }
     const { result } = await montar()
     await waitFor(() => expect(result.current.cargando).toBe(false))
+    expect(mocks.entrarConBilletera).not.toHaveBeenCalled()
 
     await act(async () => {
       await result.current.entrar()
@@ -95,19 +111,19 @@ describe('useSesion', () => {
     expect(result.current.error).toBe('sin_proveedor')
   })
 
-  it('al salir pregunta otra vez el estado al servidor', async () => {
+  it('al salir borra la cookie en el servidor y no vuelve a firmar sola', async () => {
+    mocks.entrarConBilletera.mockResolvedValue({
+      ok: true,
+      sesion: { autenticado: true, wallet: WALLET_MIN },
+    })
     const { result } = await montar()
-    await waitFor(() => expect(result.current.cargando).toBe(false))
-    ;(globalThis as unknown as Record<string, any>).__walletState = {
-      isConnected: true,
-      effectiveAddress: WALLET,
-      provider: null,
-    }
+    await waitFor(() => expect(result.current.activa).toBe(true))
 
     await act(async () => {
       await result.current.salir()
     })
     expect(mocks.salirDeSesion).toHaveBeenCalledTimes(1)
-    expect(mocks.estadoSesion).toHaveBeenCalledTimes(2)
+    expect(result.current.activa).toBe(false)
+    expect(mocks.entrarConBilletera).toHaveBeenCalledTimes(1)
   })
 })

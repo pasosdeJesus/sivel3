@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -310,13 +311,15 @@ export default function OSMMapPage() {
       <main className="container mx-auto px-4 py-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
           <p className="text-sm text-blue-900">{t('proposeTitle')}</p>
-          <a
+          {/* Link interno con `next/link`: un ancla recarga la página, la billetera in-app se
+              bloquea y se pierde la conexión y la sesión al navegar. */}
+          <Link
             href={`/${currentLocale}/proponer`}
             className="bg-blue-600 text-white px-4 py-2 rounded font-medium hover:bg-blue-700 transition-colors"
             data-testid="osmmap-proponer"
           >
             {t('propose')}
-          </a>
+          </Link>
         </div>
 
         {isConnected && preAlerts.some((p) => p.status === 'draft') && (
@@ -369,12 +372,12 @@ export default function OSMMapPage() {
 
         {/* Link to stats */}
         <div className="mt-6 text-center">
-          <a
+          <Link
             href={`/${currentLocale}/stats`}
             className="inline-block bg-blue-600 text-white px-6 py-3 rounded font-medium hover:bg-blue-700 transition-colors"
           >
             {t('viewStats')}
-          </a>
+          </Link>
         </div>
       </main>
     </div>

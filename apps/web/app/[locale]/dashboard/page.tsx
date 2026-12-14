@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
@@ -86,9 +87,9 @@ export default function DashboardPage() {
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">{t('title')}</h1>
-          <a href={`/${locale}/cases/osmmap`} className="text-blue-600 text-sm hover:underline">
+          <Link href={`/${locale}/cases/osmmap`} className="text-blue-600 text-sm hover:underline">
             {t('buyOnMap')} →
-          </a>
+          </Link>
         </div>
 
         {purchases.length === 0 ? (
@@ -146,12 +147,12 @@ export default function DashboardPage() {
                   <div className="text-xs text-gray-500 italic">"{p.feedback}"</div>
                 )}
                 {(p.status === 'reserved' || p.status === 'draft') && (
-                  <a
+                  <Link
                     href={`/${locale}/cases/osmmap`}
                     className="inline-block mt-2 text-sm text-blue-600 underline hover:text-blue-800"
                   >
                     {p.status === 'draft' ? t('payOnMap') : t('viewOnMap')} →
-                  </a>
+                  </Link>
                 )}
               </CardContent>
             </Card>

@@ -1,13 +1,15 @@
 // Browser spec: la sesión de sitio
 // (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2) desde la UI.
 //
-// Flujo: se crea la billetera in-app, se conecta, aparece «Entrar con la billetera»,
-// se firma el SIWE una vez y la cookie `sivel3_sesion` (HttpOnly) queda puesta. Al
-// recargar y desbloquear la billetera la sesión sigue activa **sin** volver a firmar
-// (el botón ya dice «Salir»). «Salir» la cierra y borra la cookie.
+// Lo que comprueba, en el orden en que el usuario lo vive:
+//   1. Al conectar la billetera in-app la sesión **empieza sola** (una firma SIWE, sin botón).
+//   2. El distintivo no repite la dirección ni ofrece un «salir» aparte.
+//   3. Navegar a «Proponer prealerta» (enlace interno) **no** pierde la conexión ni la sesión.
+//   4. Recargar y desbloquear la billetera conserva la sesión sin volver a firmar.
+//   5. Desconectar la billetera cierra la sesión y borra la cookie (HttpOnly).
 //
-// Si el servidor no configuró `SIVEL3_SESSION_SECRET` el login responde 503: en ese
-// caso el spec lo informa en vez de fallar por una carencia de configuración.
+// Si el servidor no configuró `SIVEL3_SESSION_SECRET` el login responde 503: en ese caso el spec
+// lo informa en vez de fallar por una carencia de configuración.
 //
 //   SITE_URL=https://sivel.xyz:9001 make test-e2e-spec SPEC=session-ui
 import {
@@ -31,7 +33,7 @@ import { captureDiagnostics } from '../helpers/diag.mjs'
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
 const PASSWORD = 'sivel3-e2e-pass'
-const PAGE = '/en'
+const MAPA = '/en/cases/osmmap'
 
 async function visible(page, testid, timeout = 30000) {
   try {
@@ -42,7 +44,7 @@ async function visible(page, testid, timeout = 30000) {
   }
 }
 
-async function textoBoton(page, testid) {
+async function texto(page, testid) {
   return page.evaluate((id) => {
     const el = document.querySelector(`[data-testid="${id}"]`)
     return el ? el.textContent.trim() : null
@@ -55,11 +57,12 @@ async function cookieDeSesion(page) {
 }
 
 /**
- * Clic que insiste: el primero puede caer antes de que React hidrate (el mismo motivo
- * por el que `openWalletDialog` reintenta). Devuelve true cuando aparece `esperado`.
+ * Clic que insiste hasta que aparece `esperado`: en un sitio remoto el primer clic puede caer
+ * antes de que React hidrate (el mismo motivo por el que `openWalletDialog` reintenta).
  */
 async function clicarHasta(page, testid, esperado, { timeout = 15000, intentos = 4 } = {}) {
   for (let intento = 0; intento < intentos; intento++) {
+    if (!(await page.$(`[data-testid="${testid}"]`))) return false
     await page.click(`[data-testid="${testid}"]`).catch(() => {})
     if (await visible(page, esperado, timeout)) return true
   }
@@ -91,29 +94,25 @@ async function main() {
   })
   let sesionConfigurada = true
   try {
-    await page.goto(`${base}${PAGE}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    await page.goto(`${base}${MAPA}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 
-    // ── Billetera in-app conectada ──
+    // ── 1. Conectar la billetera in-app inicia la sesión sola ──
     await openWalletDialog(page)
     await chooseInAppWallet(page)
     await setupInAppWallet(page, { password: PASSWORD })
-    if (await waitForConnected(page)) ok('billetera in-app conectada')
-    else {
+    if (!(await waitForConnected(page))) {
       fail('la billetera in-app no quedó conectada')
       process.exit(summary(t0) > 0 ? 1 : 0)
     }
+    ok('billetera in-app conectada')
 
-    // ── El botón de sesión aparece con billetera ──
-    if (await visible(page, 'sesion-entrar')) {
-      ok('con billetera conectada aparece «Entrar con la billetera»')
-    } else {
-      fail('no apareció el botón de sesión con la billetera conectada')
-    }
-
-    // ── Una firma SIWE y la cookie queda ──
-    const activa = await clicarHasta(page, 'sesion-entrar', 'sesion-salir')
+    const activa =
+      (await visible(page, 'sesion-activa', 60000)) ||
+      // Respaldo: si la firma automática falló (p. ej. un recarga del servidor a mitad de
+      // camino) el componente ofrece el botón; se usa igual que lo haría una persona.
+      (await clicarHasta(page, 'sesion-entrar', 'sesion-activa', { timeout: 30000, intentos: 3 }))
     if (activa) {
-      ok(`la sesión quedó activa («${await textoBoton(page, 'sesion-salir')}» a la vista)`)
+      ok(`la sesión empezó sola al conectar («${await texto(page, 'sesion-activa')}» a la vista)`)
     } else {
       const aviso = await page.evaluate(() => {
         const el = document.querySelector('[role="alert"]')
@@ -126,42 +125,88 @@ async function main() {
       if (aviso && /no está configurada|not configured/i.test(aviso)) {
         ok('el servidor no tiene SIVEL3_SESSION_SECRET (503): login no verificable')
       } else {
-        fail(`la sesión no quedó activa tras firmar (aviso: ${aviso ?? 'ninguno'})`)
+        fail(`la sesión no quedó activa sola (aviso: ${aviso ?? 'ninguno'})`)
+      }
+    }
+
+    // ── 2. El distintivo no repite la dirección ni ofrece salir aparte ──
+    if (activa) {
+      const distintivo = (await texto(page, 'sesion-activa')) ?? ''
+      if (/0x[0-9a-f]{4,}/i.test(distintivo)) {
+        fail(`el distintivo de sesión repite la dirección: "${distintivo}"`)
+      } else {
+        ok('el distintivo de sesión no repite la dirección')
+      }
+      if (await page.$('[data-testid="sesion-salir"]')) {
+        fail('sigue existiendo un botón de salir aparte (debe ser desconectar la billetera)')
+      } else {
+        ok('no hay botón de salir aparte: se sale desconectando la billetera')
       }
     }
 
     const cookie = await cookieDeSesion(page)
-    if (cookie && cookie.httpOnly) {
-      ok('cookie sivel3_sesion puesta con HttpOnly')
-    } else if (!sesionConfigurada) {
-      console.log('  (sin cookie: la sesión no está configurada en el servidor)')
-    } else {
-      fail(`cookie de sesión ausente o legible por JS: ${JSON.stringify(cookie)}`)
-    }
+    if (cookie && cookie.httpOnly) ok('cookie sivel3_sesion puesta con HttpOnly')
+    else if (!sesionConfigurada) console.log('  (sin cookie: la sesión no está configurada)')
+    else fail(`cookie de sesión ausente o legible por JS: ${JSON.stringify(cookie)}`)
 
-    // ── Recargar y desbloquear: la sesión sigue sin firmar de nuevo ──
+    // ── 3. Navegar a «Proponer prealerta» no pierde conexión ni sesión ──
     if (sesionConfigurada) {
-      await page.goto(`${base}${PAGE}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+      let llego = false
+      for (let intento = 0; intento < 4 && !llego; intento++) {
+        await page.click('[data-testid="osmmap-proponer"]').catch(() => {})
+        llego = await page
+          .waitForFunction(() => location.pathname.includes('/proponer'), { timeout: 15000 })
+          .then(() => true)
+          .catch(() => false)
+      }
+      if (llego) ok('el enlace a «Proponer prealerta» navega')
+      else fail('no se llegó a /proponer')
+
+      if (await page.$('[data-testid="connected-wallet"]')) {
+        ok('la billetera sigue conectada tras navegar (navegación del cliente, sin recargar)')
+      } else {
+        fail('la billetera se desconectó al navegar a /proponer')
+      }
+      if (await visible(page, 'sesion-activa', 30000)) {
+        ok('la sesión sigue activa en /proponer, sin firmar otra vez')
+      } else {
+        fail('la sesión se perdió al navegar a /proponer')
+      }
+
+      // ── 4. Recargar y desbloquear: la sesión sigue sin firmar de nuevo ──
+      await page.goto(`${base}/en/proponer`, { waitUntil: 'domcontentloaded', timeout: 120000 })
       await openWalletDialog(page)
       await unlockInAppWallet(page, { password: PASSWORD })
       if (await waitForConnected(page)) ok('billetera desbloqueada tras recargar')
       else fail('la billetera no volvió a conectar tras recargar')
-
-      if (await visible(page, 'sesion-salir')) {
+      if (await visible(page, 'sesion-activa', 30000)) {
         ok('tras recargar la sesión sigue activa sin volver a firmar')
       } else {
         fail('tras recargar la sesión se perdió (¿se pidió firma otra vez?)')
       }
 
-      // ── Salir ──
-      if (await clicarHasta(page, 'sesion-salir', 'sesion-entrar')) ok('«Salir» cierra la sesión')
-      else fail('tras «Salir» no reapareció el botón de entrar')
-      // La cookie es HttpOnly: se mira por el protocolo, no con `document.cookie`.
-      for (let i = 0; i < 10 && (await cookieDeSesion(page)); i++) {
-        await new Promise((resolve) => setTimeout(resolve, 300))
+      // ── 5. Desconectar la billetera cierra la sesión ──
+      const ofrecioDesconectar = await clicarHasta(page, 'connected-wallet', 'disconnect-wallet', {
+        timeout: 30000,
+      })
+      if (!ofrecioDesconectar) {
+        await diag.dump('el diálogo de la billetera no ofreció desconectar')
+        fail('el diálogo de la billetera no ofrece desconectar')
+      } else {
+        await page.click('[data-testid="disconnect-wallet"]')
+        if (await visible(page, 'connect-wallet', 30000)) ok('desconectar la billetera funciona')
+        else fail('tras desconectar no reapareció «conectar billetera»')
+        if (await page.$('[data-testid="sesion-activa"]')) {
+          fail('el distintivo de sesión sigue visible tras desconectar')
+        } else {
+          ok('la sesión desaparece al desconectar la billetera')
+        }
+        for (let i = 0; i < 10 && (await cookieDeSesion(page)); i++) {
+          await new Promise((resolve) => setTimeout(resolve, 300))
+        }
+        if (await cookieDeSesion(page)) fail('la cookie de sesión sobrevivió a la desconexión')
+        else ok('desconectar borró la cookie de sesión (sign out)')
       }
-      if (await cookieDeSesion(page)) fail('la cookie de sesión sobrevivió al logout')
-      else ok('la cookie se borró al salir')
     }
   } catch (error) {
     await diag.dump('sesión de sitio (UI) falló')

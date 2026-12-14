@@ -110,7 +110,8 @@ describe('dominio del mensaje SIWE (detrás del proxy)', () => {
   })
 
   it('usa x-forwarded-host y no la URL interna del proceso', async () => {
-    const { GET, olvidarNoncesDeSesion } = await import('@/app/api/session/route')
+    const { GET } = await import('@/app/api/session/route')
+    const { olvidarNoncesDeSesion } = await import('@/lib/sesionNonces')
     olvidarNoncesDeSesion()
     const res = await (GET as any)(
       new Request('http://localhost:3029/api/session?nonce=1', {
@@ -122,7 +123,8 @@ describe('dominio del mensaje SIWE (detrás del proxy)', () => {
 
   it('sin cabecera de proxy cae a la URL y SESSION_DOMAINS manda el nombre canónico', async () => {
     process.env.SESSION_DOMAINS = 'www.sivel.xyz'
-    const { GET, POST, olvidarNoncesDeSesion } = await import('@/app/api/session/route')
+    const { GET, POST } = await import('@/app/api/session/route')
+    const { olvidarNoncesDeSesion } = await import('@/lib/sesionNonces')
     olvidarNoncesDeSesion()
 
     const propio = await (GET as any)(new Request('http://localhost:4000/api/session?nonce=1'))
@@ -154,7 +156,7 @@ describe('POST /api/session (SIWE)', () => {
   beforeEach(async () => {
     process.env.SIVEL3_SESSION_SECRET = SECRETO
     process.env.NEXT_PUBLIC_NETWORK = 'celoSepolia'
-    const { olvidarNoncesDeSesion } = await import('@/app/api/session/route')
+    const { olvidarNoncesDeSesion } = await import('@/lib/sesionNonces')
     olvidarNoncesDeSesion()
   })
 

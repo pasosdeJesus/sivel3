@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation'
 
 import { useWallet } from '@/contexts/WalletContext'
+import { useSesion } from '@/hooks/useSesion'
 import { WalletConnect } from 'generated-wallet/next'
 
 /**
@@ -16,14 +17,19 @@ import { WalletConnect } from 'generated-wallet/next'
  * `WalletContext`, its i18n language and the storage namespace it configured in
  * `AppProvider`.
  *
- * `onSignIn` stays omitted: the site session is sivel3's own (`SesionBilletera`
- * next to this button, SIWE + `POST /api/session`, see
- * https://gitlab.com/pasosdeJesus/m/-/work_items/82), not the engine's.
+ * `onSignIn` stays omitted: the site session is sivel3's own (SIWE + `POST /api/session`, see
+ * https://gitlab.com/pasosdeJesus/m/-/work_items/82), not the engine's, and it starts by itself
+ * when the wallet connects.
+ *
+ * Disconnecting the wallet is also signing out: the session cookie belongs to that wallet, so
+ * closing it here avoids leaving a session for a wallet that is no longer in use.
  */
 export default function ConnectWalletButton() {
   const params = useParams()
   const lang = params?.locale === 'es' ? 'es' : 'en'
   const { isConnected, effectiveAddress, isInApp, externalAvailable, disconnect } = useWallet()
+  // Sin entrada automática desde aquí: `SesionBilletera` ya la dispara una sola vez.
+  const { salir } = useSesion({ autoEntrar: false })
 
   return (
     <WalletConnect
@@ -32,7 +38,10 @@ export default function ConnectWalletButton() {
       effectiveAddress={effectiveAddress}
       isInApp={isInApp}
       externalAvailable={externalAvailable}
-      onDisconnect={disconnect}
+      onDisconnect={() => {
+        void salir()
+        disconnect()
+      }}
       appName="sivel.xyz"
       backup={{ storageKey: 'sivel3-wallet-backup' }}
     />

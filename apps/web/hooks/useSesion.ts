@@ -4,8 +4,12 @@
 //
 // La sesión pertenece a una billetera: si la billetera efectiva no es la de la cookie, la
 // sesión no vale para esa persona (`activa` es falso) aunque el servidor la siga teniendo.
-// Desconectar la billetera no borra la cookie: se cierra con `salir()`.
-import { useCallback, useEffect, useState } from 'react'
+//
+// Con `autoEntrar` (por omisión) la sesión empieza **al conectar** la billetera: una firma SIWE
+// y listo, sin un botón extra que el usuario tenga que descubrir. Si la firma se rechaza no se
+// insiste sola (el componente ofrece el botón de entrada como respaldo); al reconectar, o al
+// desbloquear tras recargar, se vuelve a intentar.
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useWallet } from '@/contexts/WalletContext'
 import {
@@ -28,12 +32,20 @@ export interface UsoSesion {
   salir: () => Promise<void>
 }
 
-export function useSesion(): UsoSesion {
+export interface OpcionesSesion {
+  /** Intenta entrar sola al conectar la billetera (por omisión `true`). */
+  autoEntrar?: boolean
+}
+
+export function useSesion(opciones: OpcionesSesion = {}): UsoSesion {
+  const { autoEntrar = true } = opciones
   const { isConnected, effectiveAddress, provider } = useWallet()
   const [sesion, setSesion] = useState<EstadoSesion | null>(null)
   const [cargando, setCargando] = useState(true)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<MotivoFallo | null>(null)
+  /** Billetera con la que ya se intentó entrar sola, para no repetir la firma. */
+  const intentada = useRef<string | null>(null)
 
   const refrescar = useCallback(async () => {
     const estado = await estadoSesion()
@@ -43,8 +55,8 @@ export function useSesion(): UsoSesion {
   }, [])
 
   useEffect(() => {
-    // Sin billetera no hay sesión que consultar: no se gasta una petición por visita anónima.
     if (!isConnected) {
+      intentada.current = null
       setSesion(null)
       setCargando(false)
       return
@@ -83,6 +95,24 @@ export function useSesion(): UsoSesion {
     }
   }, [isConnected, effectiveAddress, provider])
 
+  const activa =
+    !!sesion?.autenticado &&
+    !!effectiveAddress &&
+    sesion.wallet === effectiveAddress.toLowerCase()
+
+  // Entrada automática al conectar: una sola firma por billetera. No se repite si el usuario la
+  // rechazó (lo deja en `error`) ni mientras hay una petición en curso.
+  useEffect(() => {
+    if (!autoEntrar) return
+    if (!isConnected || !effectiveAddress) return
+    if (cargando || ocupado || activa) return
+    if (error) return
+    const wallet = effectiveAddress.toLowerCase()
+    if (intentada.current === wallet) return
+    intentada.current = wallet
+    void entrar()
+  }, [autoEntrar, isConnected, effectiveAddress, cargando, ocupado, activa, error, entrar])
+
   const salir = useCallback(async () => {
     setOcupado(true)
     setError(null)
@@ -93,11 +123,6 @@ export function useSesion(): UsoSesion {
       setOcupado(false)
     }
   }, [refrescar])
-
-  const activa =
-    !!sesion?.autenticado &&
-    !!effectiveAddress &&
-    sesion.wallet === effectiveAddress.toLowerCase()
 
   return { sesion, activa, cargando, ocupado, error, entrar, salir }
 }

@@ -38,6 +38,12 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: (globalThis as unknown as Record<string, any>).__locale }),
 }))
 
+// Desconectar la billetera también cierra la sesión: aquí sólo se comprueba el cableado.
+const salirMock = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/hooks/useSesion', () => ({
+  useSesion: () => ({ salir: salirMock }),
+}))
+
 const estado = () => (globalThis as unknown as Record<string, any>).__walletState
 
 describe('ConnectWalletButton', () => {
@@ -64,8 +70,7 @@ describe('ConnectWalletButton', () => {
     expect(host).toHaveAttribute('data-has-render-body', 'false')
   })
 
-  it('traduce el locale desconocido a inglés y pasa el estado de conexión', async () => {
-    ;(globalThis as unknown as Record<string, any>).__locale = 'fr'
+  it('traduce el locale desconocido a inglés y pasa el estado de conexión', async () => {    ;(globalThis as unknown as Record<string, any>).__locale = 'fr'
     estado().isConnected = true
     estado().effectiveAddress = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
     estado().isInApp = true
@@ -80,6 +85,10 @@ describe('ConnectWalletButton', () => {
     expect(host).toHaveAttribute('data-in-app', 'true')
     expect(host).toHaveAttribute('data-external', 'false')
     const props = (globalThis as unknown as Record<string, any>).__walletConnectProps
-    expect(props.onDisconnect).toBe(estado().disconnect)
+    // `onDisconnect` cierra la sesión y luego desconecta la billetera.
+    expect(typeof props.onDisconnect).toBe('function')
+    props.onDisconnect()
+    expect(salirMock).toHaveBeenCalledTimes(1)
+    expect(estado().disconnect).toHaveBeenCalledTimes(1)
   })
 })

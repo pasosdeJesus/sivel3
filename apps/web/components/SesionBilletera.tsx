@@ -1,5 +1,6 @@
 'use client'
 
+import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 
 import { useWallet } from '@/contexts/WalletContext'
@@ -7,21 +8,22 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { useSesion } from '@/hooks/useSesion'
 
 /**
- * Entrada y salida de la sesión de sitio
+ * Estado de la sesión de sitio
  * (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2).
  *
- * Una sola firma SIWE al entrar; después la cookie firmada identifica la billetera al
- * navegar y en los endpoints que la usan (cuota de detalle, requisitos por acción). El
- * botón sólo aparece con billetera conectada: sin billetera no hay a quién identificar.
+ * Conectar la billetera inicia la sesión (`useSesion` firma el SIWE una vez); aquí sólo se
+ * muestra un distintivo. No se repite la dirección (ya la muestra `ConnectWalletButton`) ni hay
+ * botón de salida propio: desconectar la billetera cierra la sesión, porque la cookie se emite
+ * para esa billetera. El botón de entrada sólo aparece como respaldo cuando la firma automática
+ * falló o el usuario no tiene sesión todavía.
  */
 export default function SesionBilletera() {
   const { isConnected, effectiveAddress } = useWallet()
   const { t } = useTranslation({})
-  const { activa, cargando, ocupado, error, entrar, salir } = useSesion()
+  const { activa, cargando, ocupado, error, entrar } = useSesion()
 
   if (!isConnected || !effectiveAddress) return null
 
-  const corta = `${effectiveAddress.slice(0, 6)}…${effectiveAddress.slice(-4)}`
   const mensaje =
     error === 'rechazada'
       ? t('sessionRejected')
@@ -34,20 +36,9 @@ export default function SesionBilletera() {
   return (
     <div className="flex items-center gap-2" data-testid="sesion-billetera">
       {activa ? (
-        <>
-          <span className="hidden text-xs text-gray-600 sm:inline" title={effectiveAddress}>
-            {t('sessionActive')} · {corta}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={ocupado}
-            onClick={() => void salir()}
-            data-testid="sesion-salir"
-          >
-            {t('sessionExit')}
-          </Button>
-        </>
+        <Badge variant="secondary" data-testid="sesion-activa" title={t('sessionActive')}>
+          {t('sessionActive')}
+        </Badge>
       ) : (
         <Button
           size="sm"

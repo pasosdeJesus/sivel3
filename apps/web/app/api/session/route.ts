@@ -1,35 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { buildSiweMessage, verifySiwe } from '@pasosdejesus/m/auth/siwe'
-import { MemoryNonceStore, randomNonce } from '@pasosdejesus/m/auth/action'
+import { verifySiwe } from '@pasosdejesus/m/auth/siwe'
+import { randomNonce } from '@pasosdejesus/m/auth/action'
+import { createSignedCookie, readSignedCookie } from '@pasosdejesus/m/auth/cookie'
 
 import { reclamosDeWallet } from '@/lib/claims'
 import { NETWORK } from '@/lib/contractAddresses'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
+import { noncesUsados, VENTANA_NONCE_S } from '@/lib/sesionNonces'
 import {
   COOKIE_SESION,
-  DURACION_SESION_S,
   cabeceraCookieSesion,
   crearCookieSesion,
   leerSesion,
   asegurarReclamos,
+  secretoSesion,
 } from '@/lib/sesion'
 
-/** Nonces de SIWE emitidos por este proceso, con su caducidad; y los ya usados. */
-const emitidos = new Map<string, number>()
-const usados = new MemoryNonceStore()
-const VENTANA_NONCE_S = 5 * 60
-
-/** Sólo para pruebas: olvida nonces emitidos y usados. */
-export function olvidarNoncesDeSesion(): void {
-  emitidos.clear()
-  usados.clear()
-}
-
-function limpiarEmitidos(ahora = Date.now()): void {
-  for (const [nonce, expira] of emitidos) {
-    if (expira <= ahora) emitidos.delete(nonce)
-  }
-}
+/**
+ * El nonce de SIWE viaja **firmado** (`auth/cookie`, 5 min) y se consume una sola vez.
+ *
+ * Antes vivía sólo en un `Map` del proceso: en `next dev` la ruta se instancia más de una vez,
+ * así que el `POST` no encontraba el nonce que había emitido el `GET` (`siwe_nonce`) y el login
+ * fallaba en el sandbox local. Firmado se verifica en cualquier instancia, y el registro de
+ * usados (`lib/sesionNonces.ts`) sigue impidiendo reutilizarlo dentro de la misma.
+ */
 
 const CHAIN_IDS = NETWORK === 'celo' ? [42220] : [11142220]
 
@@ -80,11 +74,30 @@ export async function GET(req: NextRequest) {
   const sesion = leerSesion(req)
 
   if (quiereNonce) {
-    const nonce = randomNonce()
-    limpiarEmitidos()
-    emitidos.set(nonce, Date.now() + VENTANA_NONCE_S * 1000)
+    const secreto = secretoSesion()
+    if (!secreto) {
+      // Sin secreto no hay forma de firmar el nonce (ni la cookie de sesión después).
+      return NextResponse.json(
+        {
+          error: 'The session is not configured (SIVEL3_SESSION_SECRET)',
+          code: 'sesion_no_configurada',
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    const firmado = createSignedCookie({
+      secret: secreto,
+      ttlSeconds: VENTANA_NONCE_S,
+      data: { nonce: randomNonce() },
+    })
+    if (!firmado) {
+      return NextResponse.json(
+        { error: 'The session is not configured', code: 'sesion_no_configurada' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     return NextResponse.json(
-      { nonce, domain: dominiosDe(req)[0], chainId: CHAIN_IDS[0] },
+      { nonce: firmado.value, domain: dominiosDe(req)[0], chainId: CHAIN_IDS[0] },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -119,6 +132,16 @@ export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'session-login', limit: 20, windowMs: 60_000 })
   if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
 
+  if (!secretoSesion()) {
+    return NextResponse.json(
+      {
+        error: 'The session is not configured (SIVEL3_SESSION_SECRET)',
+        code: 'sesion_no_configurada',
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
   let cuerpo: { message?: unknown; signature?: unknown }
   try {
     cuerpo = await req.json()
@@ -149,15 +172,18 @@ export async function POST(req: NextRequest) {
       { status: 401 },
     )
   }
-  const expiraEmitido = emitidos.get(verificacion.nonce)
-  if (!expiraEmitido || expiraEmitido <= Date.now()) {
+  // El nonce debe ser uno que emitió este sitio (firma HMAC y 5 min) y no puede repetirse.
+  const secreto = secretoSesion()
+  const emitido = secreto
+    ? readSignedCookie<{ nonce?: string }>({ secret: secreto, value: verificacion.nonce })
+    : null
+  if (!emitido?.nonce) {
     return NextResponse.json(
       { error: 'Nonce desconocido o vencido: pide otro en GET /api/session?nonce=1', code: 'siwe_nonce' },
       { status: 401 },
     )
   }
-  emitidos.delete(verificacion.nonce)
-  if (!usados.use(verificacion.nonce, Date.now() + VENTANA_NONCE_S * 1000)) {
+  if (!noncesUsados.use(emitido.nonce, Date.now() + VENTANA_NONCE_S * 1000)) {
     return NextResponse.json(
       { error: 'Ese nonce ya se usó', code: 'siwe_nonce_usado' },
       { status: 401 },
@@ -214,5 +240,3 @@ export async function DELETE() {
   )
   return respuesta
 }
-
-export { DURACION_SESION_S, buildSiweMessage }
