@@ -90,7 +90,7 @@ async function main() {
   if (!caseId) {
     fail('GET /api/cases/datos-osm → no case id to probe the detail endpoint')
   } else {
-    // R-#22: el detalle aplica la cuota de R-#17 (1/día por IP en anónimo). El runner y
+    // R-#22: el detalle aplica la cuota de R-#17 (3/día por IP en anónimo). El runner y
     // los usuarios detrás de la misma IP comparten cupo, así que un 402 es la respuesta
     // correcta cuando ya se gastó; el cuerpo sólo se comprueba cuando hay 200.
     const detail = await get(`${SITE}/api/cases/${caseId}`)

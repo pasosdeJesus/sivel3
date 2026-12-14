@@ -17,8 +17,9 @@ import {
 
 describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
   it('la tabla de gas es la de la visión', () => {
-    expect(GAS_VERSION).toBe(1)
+    expect(GAS_VERSION).toBe(2)
     expect(GAS.mapa).toBe(0)
+    expect(GAS.filtro).toBe(2)
     expect(GAS.ficha).toBe(4)
     expect(GAS.caso).toBe(10)
     expect(GAS.exportacion).toBe(50)
@@ -33,7 +34,7 @@ describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
     expect(precioPrealerta()).toEqual({
       creditos: 100,
       regla: 'prealerta:base',
-      gasVersion: 1,
+      gasVersion: 2,
     })
     expect(precioPrealerta({ rol: 'victima' })).toMatchObject({
       creditos: 0,

@@ -223,7 +223,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/review` | GET | Documenter-signed queue of `converted`/`published` documenter alerts |
 | `/api/pre-alerts/[id]/publish` | POST | Documenter-signed publish (`converted` → `published`, records who/when) |
 | `/api/pre-alerts/[id]/unpublish` | POST | Documenter-signed rollback (`published` → `converted`) |
-| `/api/wallet-pass` | POST | EIP-191 `pase:{address}:{ts}` → HttpOnly signed cookie (12 h) that raises the detail quota |
+| `/api/cases/filtro` | POST | Counts/charges one map **filter change** (`VISION.md` §5, R-#17): anonymous 5/day per IP, then `402 cuota_filtro` with `requiere_billetera: true`; with a session wallet it charges `GAS.filtro` (2 credits) with the monthly free allowance first (`402 creditos_insuficientes`). The client calls it once per applied filter (the «Filtrar» button), never per keystroke, pan or zoom; if the quota table fails it fails open (`degradado: true`) |
 | `/api/cases/[id]/estructurado` | GET | Structured case (10 credits, charged once per case as `caso:<id>`): facts, victims aggregate, acts with category, alleged perpetrators, contexts and sources. Victim names never leave the server (PRINCIPLES.md §2) |
 | `/api/cases/[id]/exportar` | GET | Case export (50 credits, `exportacion:<id>:<formato>`): `formato=json` returns `{relatos:[relato]}` with the `doc/relato.schema.json` keys, `formato=xrlat` returns the DTD `relatos-099` XML; `402` without credits |
 | `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at` |
@@ -327,14 +327,14 @@ del documentador (hay prueba que falla si aparecen). Publicar y despublicar exig
 firma del documentador (`publicar:{id}:{ts}:{nonce}` / `despublicar:…`) y dejan
 `published_by`/`published_at` para auditar.
 
-`GET /api/cases/:id` aplica la cuota de detalle de R-#17: 1/día anónimo por IP, 16/mes con
-el pase de billetera y 24/mes si learn.tg la considera verificada. Al agotarse responde
-`402` con `code: cuota_detalle` (o `creditos_insuficientes`) y el mapa ofrece activar el
-pase o comprar créditos. La cuota se cuenta por la billetera de la **sesión**
-(`sivel3_sesion`, ver `/api/session`) y, si no hay sesión, por la del pase: el pase es una
-cookie firmada con `SIVEL3_PASS_SECRET` que sólo sube la cuota y no identifica a nadie
-(está en retirada, https://gitlab.com/pasosdeJesus/sivel3/-/issues/73); si la tabla de
-cuota no está disponible, la lectura sigue (falla abierto y se registra el incidente).
+`GET /api/cases/:id` aplica la cuota de detalle de R-#17: 3/día anónimo por IP (decisión
+2026-12-13), 16/mes con la sesión de billetera y 24/mes si learn.tg la considera
+verificada. Al agotarse responde `402` con `code: cuota_detalle` (o
+`creditos_insuficientes`) y el mapa pide conectar la billetera o comprar créditos. La cuota
+se cuenta por la billetera de la **sesión** (`sivel3_sesion`, ver `/api/session`); el
+antiguo pase de cuota (`/api/wallet-pass`, cookie `sivel3_pase`) se retiró el 2026-12-14;
+si la tabla de cuota no está disponible, la lectura sigue (falla abierto y se registra el
+incidente).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
 ficha de caso fuera de cuota 4, caso estructurado 10, exportación 50, día de consulta 300,

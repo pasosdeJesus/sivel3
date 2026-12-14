@@ -38,9 +38,9 @@ export interface DatosSesion {
 }
 
 /**
- * Secreto de la cookie: `SIVEL3_SESSION_SECRET` y, mientras exista el pase de cuota,
- * `SIVEL3_PASS_SECRET` como respaldo. Cachea `auth/cookie` la misma idea: menos de 32
- * caracteres no firma nada.
+ * Secreto de la cookie: `SIVEL3_SESSION_SECRET` y, como respaldo **legado**, el viejo
+ * `SIVEL3_PASS_SECRET` del pase de cuota (retirado el 2026-12-14; se conserva para no
+ * romper un servidor que sólo tenga el nombre viejo). Menos de 32 caracteres no firma nada.
  */
 export function secretoSesion(): string | null {
   for (const nombre of ['SIVEL3_SESSION_SECRET', 'SIVEL3_PASS_SECRET'] as const) {

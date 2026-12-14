@@ -50,10 +50,13 @@ remembering that we do not share the sources of information.
 
 ### 3.1 Community roles
 
-- **General public (no wallet)**: explores the map with the fixed filter that comes by
-  default. It cannot move the filter or see case details. Minimal access, no credits.
-- **General public (with a wallet)**: can move the filter, see case details and use the
-  free monthly credit allowance. Full access with credits.
+- **General public (no wallet)**: explores the map freely (zoom and pan are never
+  limited). Without a wallet it has daily allowances while it stays anonymous: up to **5
+  filter changes** and up to **3 case details per day**; when either limit is spent, the
+  site asks for a wallet. No credits.
+- **General public (with a wallet)**: the whole map (filter changes cost 2 credits each),
+  case details (16/month, then 4 credits each) and the **100 free credits per month**
+  allowance. Full access with credits.
 - **Citizens (reporters)**: browse the available pre-alerts, buy access to a pre-alert
   with credits, investigate the event with their own sources, improve the pre-alert with
   verified information (photos, exact location, testimonies) and submit it as a
@@ -132,10 +135,9 @@ USDT, received for free every month (allowance) and earned through contributions
 | :---- | :---- | :---- | :---- |
 | **Accredited victim** | Full access to their cases, no quota, no credits | $0 |
 Victims and verified relatives |
-| **General public (no wallet)** | Map with the fixed default filter | $0 |
+| **General public (no wallet)** | Map (zoom and pan libre) with **3 case details/day** and **5 filter changes/day**; past those limits it asks for a wallet | $0 |
 Occasional visitors |
-| **General public (with wallet)** | Map with a movable filter + free monthly credit
-allowance | $0 until the allowance runs out | Users registered with a wallet |
+| **General public (with wallet)** | Map with filter changes at **2 credits** each + free monthly allowance of **100 credits** (not accumulable) | $0 until the allowance runs out | Users registered with a wallet |
 | **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits |
 Academics, journalists |
 | **Professional** (verified wallet) | Expanded professional fee + full API |
@@ -153,6 +155,12 @@ priority support) | Purchased credits | Governments, universities |
 - **The free monthly allowance** exists because the service costs money. It is not an
   economic barrier to basic access; it is a way of sustaining it.
 - **Victims are exempt** from the allowance and from credits.
+- **What is never limited is the map**: zoom, pan, counts and aggregates are free and
+  rate-capped only; the anonymous daily limits are on filter **changes** (5) and case
+  **details** (3), each counted once, not per tile or per request.
+- **When the anonymous limits are spent** the site asks for a wallet: from there the
+  operations spend the 100 free credits per month (which do not accumulate: without
+  purchases the balance never goes above 100) or purchased credits.
 
 ### How credits are spent (gas per operation)
 
@@ -161,8 +169,9 @@ it is paid in advance and **it is only charged if the operation succeeds**.
 
 | Operation | Credits | What it includes |
 | --- | --- | --- |
-| Map with filters and aggregates | **0** (rate capped) | public shop window |
-| Case sheet | **4** | date, location, facts, alleged perpetrators, number of victims, acts with category and sources |
+| Map with filters and aggregates | **0** (rate capped) | public shop window; zoom and pan free |
+| Filter change (wallet) | **2** | after the 5 free changes/day without a wallet; only when the filter changes, not on pan or zoom |
+| Case sheet | **4** | date, location, facts, alleged perpetrators, number of victims, acts with category and sources; after the monthly free quota of the wallet (16, or 24 verified) |
 | Structured case | **10** | the above plus the victim records (affiliation, social sector, profession, age range, sex, sexual orientation, ethnicity, church, organization, armed organization, state link, children, notes), collective victims, acts with alleged perpetrator, context and observations. Names only if the victim did not ask for anonymity; the document is not published |
 | Export (JSON or XRLAT) | **50** | the structured case, serialized |
 | Consultation day | **300** | 24 h without counting per case (reference: CINEP press archive, COP 12,000/day) |
@@ -172,11 +181,12 @@ it is paid in advance and **it is only charged if the operation succeeds**.
 | Human review + pre-alert | **100** | non-refundable; if accepted, the pre-alert is bought by whoever paid |
 | Reward for a verified alert | **200–500** | score 2–5; incentive, not income |
 
-**Gas rules.** Every wallet receives **100 free credits per month** (not accumulable);
-accredited victims are exempt; the debit happens when the operation completes, with an
-idempotent reference; every debit stores the rule applied and the **version of the table**
-(like an EVM *gas schedule*); country and role multiply the gas, not the unit; there are
-no refunds.
+**Gas rules.** Every wallet receives **100 free credits per month** (not accumulable), and
+without purchases its balance never exceeds 100; accredited victims are exempt; the debit
+happens when the operation completes, with an idempotent reference; every debit stores the
+rule applied and the **version of the table** (like an EVM *gas schedule*); country and role
+multiply the gas, not the unit; there are no refunds. Anonymous visitors have their own
+daily limits without credits: **3 case details** and **5 filter changes per day**.
 
 **Country and role.** learn.tg already returns `countryId` (passport nationality) in its
 verification; SIVeL 3 can receive the country and the multiplier from there. Today SIVeL

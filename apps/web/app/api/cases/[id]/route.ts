@@ -11,7 +11,6 @@ import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { consultaDe } from '@/lib/consulta'
 import { leerSesion } from '@/lib/sesion'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
-import { leerPase } from '@/lib/walletPass'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
 
 /**
@@ -29,7 +28,7 @@ async function aplicarCuota(
 > {
   // La billetera de la sesión manda sobre el pase antiguo (m/REQ/82 §4.2): así la cuota se
   // cuenta por la identidad con la que se navega y el pase queda como transición.
-  const wallet = leerSesion(request)?.wallet ?? leerPase(request)
+  const wallet = leerSesion(request)?.wallet ?? null
   try {
     // Día de consulta (300 créditos, R-#72): con el pase activo no hay cuota ni cobro.
     if (wallet && (await consultaDe(db, wallet)).activa) {
@@ -127,12 +126,12 @@ export async function GET(
 
     const cuota = await aplicarCuota(db, request, casoId)
     if (!cuota.permitido) {
-      const wallet = leerSesion(request)?.wallet ?? leerPase(request)
+      const wallet = leerSesion(request)?.wallet ?? null
       return NextResponse.json(
         {
           error:
             cuota.code === 'cuota_detalle'
-              ? 'Alcanzaste la cuota gratuita de detalles por hoy. Conecta tu billetera (sube la cuota) o compra créditos.'
+              ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera (16 al mes) para ver más o compra créditos.'
               : 'No te quedan créditos para más detalles. Compra créditos o espera el próximo periodo.',
           code: cuota.code,
           limite: cuota.code === 'cuota_detalle' ? LIMITES.anonimo : LIMITES.billetera,

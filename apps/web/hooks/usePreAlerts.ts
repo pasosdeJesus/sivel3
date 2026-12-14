@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import type { Eip1193Like } from '@/lib/walletPassClient'
+import type { Eip1193Like } from '@/lib/sesionClient'
 
 export interface PreAlertSummary {
   id: number

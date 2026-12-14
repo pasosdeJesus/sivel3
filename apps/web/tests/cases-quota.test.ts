@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiDbMocks } from '@pasosdejesus/m/test-utils/kysely-mocks'
 import { resetRateLimits } from '@/lib/rateLimit'
 
-// El detalle de caso aplica la cuota de R-#17 y, si el pase de billetera existe y la
-// cuota se agotó, cobra 4 créditos. Aquí se aíslan cuota, pase y créditos para probar
-// las tres respuestas sin base ni cadena.
+// El detalle de caso aplica la cuota de R-#17 y, si hay sesión de billetera y la cuota
+// se agotó, cobra 4 créditos. Aquí se aíslan cuota, sesión y créditos para probar las
+// tres respuestas sin base ni cadena.
 const control = {
   cuota: { permitido: true, restantes: 3 } as { permitido: boolean; restantes: number },
   wallet: null as string | null,
@@ -14,12 +14,15 @@ const control = {
 }
 
 vi.mock('@/lib/quota', () => ({
-  LIMITES: { anonimo: 1, billetera: 16, verificada: 24 },
+  LIMITES: { anonimo: 3, billetera: 16, verificada: 24 },
   periodoDe: () => '2026-11-26',
   sujetoDe: () => ({ sujeto: 'ip:203.0.113.9', tipo: 'anonimo' }),
   consumirVista: async () => control.cuota,
 }))
-vi.mock('@/lib/walletPass', () => ({ leerPase: () => control.wallet }))
+vi.mock('@/lib/sesion', async (real) => ({
+  ...(await real<typeof import('@/lib/sesion')>()),
+  leerSesion: () => (control.wallet ? { wallet: control.wallet } : null),
+}))
 vi.mock('@/lib/learnTgPartner', () => ({ verificarEnLearnTg: async () => control.aprender }))
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
@@ -75,7 +78,7 @@ describe('cuota y créditos en el detalle de caso', () => {
     const { res, cuerpo } = await pedir()
     expect(res.status).toBe(402)
     expect(cuerpo.code).toBe('cuota_detalle')
-    expect(cuerpo.limite).toBe(1)
+    expect(cuerpo.limite).toBe(3)
     expect(res.headers.get('X-Cuota-Restante')).toBeNull()
   })
 

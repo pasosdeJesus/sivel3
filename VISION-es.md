@@ -57,12 +57,13 @@ información.
 
 ### 3.1 Roles comunitarios
 
-- **Público general (sin billetera)**: explora el mapa con el filtro fijo que
-  viene por omisión. No puede mover el filtro ni ver detalles de casos. Acceso
-mínimo, sin créditos.
-- **Público general (con billetera)**: puede mover el filtro, ver detalles de
-  casos y usar la cuota gratuita mensual de créditos. Acceso completo con
-créditos.
+- **Público general (sin billetera)**: explora el mapa libremente (el zoom y el
+  desplazamiento nunca se limitan). Sin billetera tiene cupos diarios mientras siga
+  anónimo: hasta **5 cambios de filtro** y hasta **3 detalles de caso por día**; al
+  agotarse cualquiera de los dos, el sitio pide una billetera. Sin créditos.
+- **Público general (con billetera)**: todo el mapa (cada cambio de filtro cuesta 2
+  créditos), los detalles de caso (16 al mes y luego 4 créditos cada uno) y la cuota
+  gratuita de **100 créditos al mes**. Acceso completo con créditos.
 - **Ciudadanos (denunciantes)**: navegan por las pre-alertas disponibles,
   compran acceso a una pre-alerta con créditos, investigan el evento con sus
 propias fuentes, mejoran la pre-alerta con información verificada (fotos,
@@ -148,10 +149,9 @@ contribuciones (recompensas).
 | :---- | :---- | :---- | :---- |
 | **Víctima acreditada** | Completo a sus casos, sin cuota, sin créditos | $0 |
 Víctimas y familiares verificados |
-| **Público general (sin billetera)** | Mapa con filtro fijo por omisión | $0 |
+| **Público general (sin billetera)** | Mapa (zoom y desplazamiento libres) con **3 detalles de caso/día** y **5 cambios de filtro/día**; al pasar esos límites pide billetera | $0 |
 Visitantes ocasionales |
-| **Público general (con billetera)** | Mapa con filtro móvil + cuota gratuita
-mensual de créditos | $0 hasta agotar cuota | Registrados con billetera |
+| **Público general (con billetera)** | Mapa con cambios de filtro a **2 créditos** cada uno + cuota gratuita mensual de **100 créditos** (no acumulables) | $0 hasta agotar cuota | Registrados con billetera |
 | **Investigador básico** (billetera verificada) | Cuota profesional + API |
 Créditos comprados | Académicos, periodistas |
 | **Profesional** (billetera verificada) | Cuota profesional ampliada + API
@@ -171,6 +171,13 @@ agregados y exportación.
 - **La cuota gratuita mensual** existe porque el servicio cuesta. No es una
   barrera económica para el acceso básico; es una forma de sostenerlo.
 - **Las víctimas están exentas** de la cuota y de los créditos.
+- **Lo que nunca se limita es el mapa**: el zoom, el desplazamiento, los conteos y los
+  agregados son gratuitos y sólo tienen tope de tasa; los límites diarios del anónimo son
+  sobre **cambios de filtro** (5) y **detalles de caso** (3), contados una vez cada uno, no
+  por loseta ni por petición.
+- **Al agotarse los límites del anónimo** el sitio pide una billetera: desde ahí las
+  operaciones gastan los 100 créditos gratuitos del mes (que no se acumulan: sin compras
+  el saldo nunca supera 100) o créditos comprados.
 
 ### Cómo se gastan los créditos (gas por operación)
 
@@ -179,8 +186,9 @@ consume, se paga por adelantado y **sólo se cobra si la operación prospera**.
 
 | Operación | Créditos | Qué incluye |
 | --- | --- | --- |
-| Mapa con filtros y agregados | **0** (tope de tasa) | vitrina pública |
-| Ficha de caso | **4** | fecha, ubicación, hechos, presuntos responsables, número de víctimas, actos con categoría y fuentes |
+| Mapa con filtros y agregados | **0** (tope de tasa) | vitrina pública; zoom y desplazamiento libres |
+| Cambio de filtro (billetera) | **2** | después de los 5 cambios gratis al día sin billetera; sólo cuando cambia el filtro, no al desplazar ni al hacer zoom |
+| Ficha de caso | **4** | fecha, ubicación, hechos, presuntos responsables, número de víctimas, actos con categoría y fuentes; después de la cuota gratuita mensual de la billetera (16, o 24 verificada) |
 | Caso estructurado | **10** | lo anterior más los registros de víctima (filiación, sector social, profesión, rango de edad, sexo, orientación sexual, etnia, iglesia, organización, organización armada, vínculo de estado, hijos, anotaciones), víctimas colectivas, actos con presunto responsable, contexto y observaciones. Nombres sólo si la víctima no pidió anonimato; el documento no se publica |
 | Exportar (JSON o XRLAT) | **50** | el caso estructurado serializado |
 | Día de consulta | **300** | 24 h sin contar por caso (referencia: archivo de prensa del CINEP, COP 12.000/día) |
@@ -190,11 +198,13 @@ consume, se paga por adelantado y **sólo se cobra si la operación prospera**.
 | Revisión humana + prealerta | **100** | no reembolsable; si acepta, la prealerta queda comprada por quien pagó |
 | Recompensa por alerta verificada | **200–500** | score 2–5; incentivo, no ingreso |
 
-**Reglas del gas.** Cada billetera recibe **100 créditos gratis al mes** (no acumulables);
-víctimas acreditadas exentas; el débito se hace al completar la operación y con una
-referencia idempotente; cada débito guarda la regla aplicada y la **versión de la tabla**
-(como un *gas schedule* de la EVM); país y rol multiplican el gas, no la unidad; no hay
-devoluciones.
+**Reglas del gas.** Cada billetera recibe **100 créditos gratis al mes** (no acumulables) y
+sin compras su saldo nunca supera 100; víctimas acreditadas exentas; el débito se hace al
+completar la operación y con una referencia idempotente; cada débito guarda la regla
+aplicada y la **versión de la tabla** (como un *gas schedule* de la EVM); país y rol
+multiplican el gas, no la unidad; no hay devoluciones. Los visitantes anónimos tienen sus
+propios límites diarios sin créditos: **3 detalles de caso** y **5 cambios de filtro al
+día**.
 
 **País y rol.** learn.tg ya devuelve `countryId` (nacionalidad del pasaporte) en su
 verificación; SIVeL 3 puede recibir el país y el multiplicador desde ahí. Hoy

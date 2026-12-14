@@ -7,10 +7,11 @@
 // anterior. Un precio de 0 créditos es válido (beca o víctima acreditada) y también
 // queda justificado por su `regla`.
 
-export const GAS_VERSION = 1
+export const GAS_VERSION = 2
 
 export const GAS = {
   mapa: 0,
+  filtro: 2,
   ficha: 4,
   caso: 10,
   exportacion: 50,

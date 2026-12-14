@@ -25,6 +25,7 @@ export type MotivoCredito =
   | 'recompensa'
   | 'exportacion'
   | 'consulta'
+  | 'filtro'
   | 'api'
 
 export interface Asiento {

@@ -52,7 +52,6 @@ interface MapComponentProps {
   }>
   onPreAlertClick?: (id: number) => void
   /** Pide el pase de cuota con la billetera (`personal_sign`) y devuelve si quedó activo. */
-  onActivarCuota?: () => Promise<boolean>
   /** Ventana pública del corpus (R-#22); los filtros se inicializan con ella. */
   ventana?: { desde: string | null; hasta: string | null; activa: boolean } | null
 }
@@ -86,7 +85,6 @@ export default function MapComponent({
   isVerified = false,
   preAlerts = [],
   onPreAlertClick,
-  onActivarCuota,
   ventana = null,
 }: MapComponentProps) {
   const mapRef = useRef<HTMLDivElement>(null)
@@ -629,24 +627,11 @@ export default function MapComponent({
             más del tope de <strong>{avisoAcceso.tope.toLocaleString('es-CO')}</strong> filas
             previsto para tu acceso.
           </p>
-          {wallet ? (
-            onActivarCuota && (
-              <div className="mt-2">
-                <button
-                  type="button"
-                  className="rounded-md border border-amber-400 bg-white px-3 py-1 text-xs"
-                  data-testid="mapa-aviso-activar-cuota"
-                  onClick={() => void onActivarCuota()}
-                >
-                  Activar cuota con mi billetera
-                </button>
-              </div>
-            )
-          ) : (
-            <p className="mt-1 text-xs">
-              Conecta tu billetera (arriba) para ampliar tu cuota.
-            </p>
-          )}
+          <p className="mt-1 text-xs">
+            {wallet
+              ? 'Amplía tu cuota con los 16 detalles al mes de la billetera o compra créditos.'
+              : 'Conecta tu billetera (arriba) para ampliar tu cuota.'}
+          </p>
         </div>
       )}
 
@@ -684,19 +669,6 @@ export default function MapComponent({
              {avisoCuota ? (
                 <div className="space-y-3 p-2" role="alert">
                   <p className="text-sm text-gray-700">{avisoCuota}</p>
-                  {wallet && onActivarCuota && codigoSeleccionado && (
-                    <button
-                      type="button"
-                      className="w-full rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"
-                      data-testid="mapa-activar-cuota"
-                      onClick={async () => {
-                        const activado = await onActivarCuota()
-                        if (activado) await cargarDetalleCaso(codigoSeleccionado)
-                      }}
-                    >
-                      Activar cuota con mi billetera
-                    </button>
-                  )}
                 </div>
              ) : !casoSeleccionado ? (
                 <div className="space-y-4 p-2">

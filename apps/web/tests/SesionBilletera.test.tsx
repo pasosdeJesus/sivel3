@@ -13,6 +13,10 @@ vi.mock('@/hooks/useSesion', () => ({
   useSesion: () => (globalThis as unknown as Record<string, any>).__sesionState,
 }))
 
+vi.mock('@/hooks/useCreditos', () => ({
+  useCreditos: () => (globalThis as unknown as Record<string, any>).__creditosState,
+}))
+
 vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: (globalThis as unknown as Record<string, any>).__locale }),
 }))
@@ -23,6 +27,11 @@ const billetera = () => (globalThis as unknown as Record<string, any>).__walletS
 describe('SesionBilletera', () => {
   beforeEach(() => {
     ;(globalThis as unknown as Record<string, any>).__locale = 'es'
+    ;(globalThis as unknown as Record<string, any>).__creditosState = {
+      creditos: 100,
+      cargando: false,
+      refrescar: vi.fn(),
+    }
     ;(globalThis as unknown as Record<string, any>).__walletState = {
       isConnected: true,
       effectiveAddress: WALLET,
@@ -47,27 +56,31 @@ describe('SesionBilletera', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('con sesión activa muestra sólo el distintivo, sin repetir la dirección ni ofrecer salir', async () => {
-    estado().sesion = { autenticado: true, wallet: WALLET.toLowerCase() }
+  it('con sesión activa muestra los créditos, no un distintivo de sesión ni la dirección', async () => {
     estado().activa = true
+    estado().sesion = { autenticado: true, wallet: WALLET.toLowerCase() }
 
     const { default: SesionBilletera } = await import('@/components/SesionBilletera')
     render(<SesionBilletera />)
 
-    expect(screen.getByTestId('sesion-activa')).toHaveTextContent('Sesión activa')
-    // La dirección ya la muestra el botón de la billetera: aquí no se repite.
+    expect(screen.getByTestId('sesion-billetera')).toHaveAttribute('data-sesion', 'activa')
+    expect(screen.getByTestId('wallet-credits')).toHaveTextContent('100 créditos')
+    // La dirección ya la muestra la píldora de la billetera: aquí no se repite.
     expect(screen.queryByText(/0x8427/i)).toBeNull()
-    // La salida es desconectar la billetera, no un botón aparte.
-    expect(screen.queryByText(/Salir/)).toBeNull()
+    // Ni botón de entrar ni de salir aparte.
     expect(screen.queryByTestId('sesion-entrar')).toBeNull()
+    expect(screen.queryByText(/Sesión activa/i)).toBeNull()
+    expect(screen.queryByText(/Salir/)).toBeNull()
   })
 
   it('mientras la entrada automática no ha terminado ofrece el respaldo y lo llama', async () => {
     const { default: SesionBilletera } = await import('@/components/SesionBilletera')
     render(<SesionBilletera />)
 
+    expect(screen.getByTestId('sesion-billetera')).toHaveAttribute('data-sesion', 'anonima')
     const boton = screen.getByTestId('sesion-entrar')
     expect(boton).toHaveTextContent('Entrar con la billetera')
+    expect(screen.queryByTestId('wallet-credits')).toBeNull()
     fireEvent.click(boton)
     expect(estado().entrar).toHaveBeenCalledTimes(1)
   })

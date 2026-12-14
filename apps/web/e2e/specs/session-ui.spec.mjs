@@ -44,6 +44,21 @@ async function visible(page, testid, timeout = 30000) {
   }
 }
 
+/**
+ * La sesión activa ya no tiene distintivo propio (era redundante con la píldora de la
+ * billetera): se lee del `data-sesion` del bloque de sesión del encabezado.
+ */
+async function sesionActiva(page, timeout = 30000) {
+  try {
+    await page.waitForSelector('[data-testid="sesion-billetera"][data-sesion="activa"]', {
+      timeout,
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function texto(page, testid) {
   return page.evaluate((id) => {
     const el = document.querySelector(`[data-testid="${id}"]`)
@@ -107,12 +122,12 @@ async function main() {
     ok('billetera in-app conectada')
 
     const activa =
-      (await visible(page, 'sesion-activa', 60000)) ||
+      (await sesionActiva(page, 60000)) ||
       // Respaldo: si la firma automática falló (p. ej. un recarga del servidor a mitad de
       // camino) el componente ofrece el botón; se usa igual que lo haría una persona.
-      (await clicarHasta(page, 'sesion-entrar', 'sesion-activa', { timeout: 30000, intentos: 3 }))
+      (await clicarHasta(page, 'sesion-entrar', 'wallet-credits', { timeout: 30000, intentos: 3 }))
     if (activa) {
-      ok(`la sesión empezó sola al conectar («${await texto(page, 'sesion-activa')}» a la vista)`)
+      ok('la sesión empezó sola al conectar (data-sesion=activa en el encabezado)')
     } else {
       const aviso = await page.evaluate(() => {
         const el = document.querySelector('[role="alert"]')
@@ -129,19 +144,53 @@ async function main() {
       }
     }
 
-    // ── 2. El distintivo no repite la dirección ni ofrece salir aparte ──
+    // ── 2. Un solo botón/distintivo y sin firmas de más ──
     if (activa) {
-      const distintivo = (await texto(page, 'sesion-activa')) ?? ''
-      if (/0x[0-9a-f]{4,}/i.test(distintivo)) {
-        fail(`el distintivo de sesión repite la dirección: "${distintivo}"`)
+      // En su lugar se muestran los créditos de la billetera, sin repetir la dirección.
+      const creditos = await visible(page, 'wallet-credits', 30000)
+      if (creditos) ok('el encabezado muestra los créditos de la billetera')
+      else fail('no apareció el contador de créditos en el encabezado')
+      const textoCreditos = (await texto(page, 'wallet-credits')) ?? ''
+      if (/0x[0-9a-f]{4,}/i.test(textoCreditos)) {
+        fail(`el saldo de créditos repite la dirección: "${textoCreditos}"`)
+      } else if (!/\d/.test(textoCreditos)) {
+        fail(`el saldo de créditos no trae un número: "${textoCreditos}"`)
       } else {
-        ok('el distintivo de sesión no repite la dirección')
+        ok(`el saldo de créditos no repite la dirección ("${textoCreditos}")`)
       }
-      if (await page.$('[data-testid="sesion-salir"]')) {
-        fail('sigue existiendo un botón de salir aparte (debe ser desconectar la billetera)')
+
+      // «Doble botón»: con sesión activa no puede quedar ningún botón de entrada ni de salida
+      // aparte ni un distintivo de «sesión activa»; la única salida es desconectar la billetera.
+      const conteo = await page.evaluate(() => ({
+        entrar: document.querySelectorAll('[data-testid="sesion-entrar"]').length,
+        salir: document.querySelectorAll('[data-testid="sesion-salir"]').length,
+        billetera: document.querySelectorAll('[data-testid="sesion-billetera"]').length,
+        chip: document.querySelectorAll('[data-testid="connected-wallet"]').length,
+        conectar: document.querySelectorAll('[data-testid="connect-wallet"]').length,
+        texto: document.querySelector('[data-testid="sesion-billetera"]')?.textContent || '',
+      }))
+      if (conteo.entrar === 0 && conteo.salir === 0) {
+        ok('con sesión activa no hay botón de entrar ni de salir aparte')
       } else {
-        ok('no hay botón de salir aparte: se sale desconectando la billetera')
+        fail(`botones de sesión sobrantes: entrar=${conteo.entrar} salir=${conteo.salir}`)
       }
+      if (/sesi[oó]n activa|session active/i.test(conteo.texto)) {
+        fail('sigue apareciendo el distintivo redundante de «sesión activa»')
+      } else {
+        ok('sin distintivo redundante de «sesión activa»')
+      }
+      if (conteo.billetera === 1 && conteo.chip === 1 && conteo.conectar === 0) {
+        ok('un solo control de billetera en el encabezado')
+      } else {
+        fail(
+          `controles de billetera inesperados: sesion=${conteo.billetera} connected=${conteo.chip} connect=${conteo.conectar}`,
+        )
+      }
+
+      // Una sola firma: un único `POST /api/session` con 200 en todo el flujo.
+      const entradas = llamadas.filter((l) => l.startsWith('POST 200')).length
+      if (entradas === 1) ok('una sola petición de entrada (una firma, no dos)')
+      else fail(`se esperaba 1 entrada, hubo ${entradas}: ${llamadas.join(' | ')}`)
     }
 
     const cookie = await cookieDeSesion(page)
@@ -167,7 +216,7 @@ async function main() {
       } else {
         fail('la billetera se desconectó al navegar a /proponer')
       }
-      if (await visible(page, 'sesion-activa', 30000)) {
+      if (await sesionActiva(page, 30000)) {
         ok('la sesión sigue activa en /proponer, sin firmar otra vez')
       } else {
         fail('la sesión se perdió al navegar a /proponer')
@@ -179,7 +228,7 @@ async function main() {
       await unlockInAppWallet(page, { password: PASSWORD })
       if (await waitForConnected(page)) ok('billetera desbloqueada tras recargar')
       else fail('la billetera no volvió a conectar tras recargar')
-      if (await visible(page, 'sesion-activa', 30000)) {
+      if (await sesionActiva(page, 30000)) {
         ok('tras recargar la sesión sigue activa sin volver a firmar')
       } else {
         fail('tras recargar la sesión se perdió (¿se pidió firma otra vez?)')
@@ -196,10 +245,15 @@ async function main() {
         await page.click('[data-testid="disconnect-wallet"]')
         if (await visible(page, 'connect-wallet', 30000)) ok('desconectar la billetera funciona')
         else fail('tras desconectar no reapareció «conectar billetera»')
-        if (await page.$('[data-testid="sesion-activa"]')) {
-          fail('el distintivo de sesión sigue visible tras desconectar')
+        if (await page.$('[data-testid="sesion-billetera"][data-sesion="activa"]')) {
+          fail('la sesión sigue marcada como activa tras desconectar')
         } else {
           ok('la sesión desaparece al desconectar la billetera')
+        }
+        if (await page.$('[data-testid="sesion-billetera"]')) {
+          fail('el bloque de sesión del encabezado quedó visible sin billetera')
+        } else {
+          ok('el encabezado no deja rastro de sesión sin billetera')
         }
         for (let i = 0; i < 10 && (await cookieDeSesion(page)); i++) {
           await new Promise((resolve) => setTimeout(resolve, 300))

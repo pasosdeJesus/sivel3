@@ -103,10 +103,7 @@ async function main() {
   await rechazaPost('/api/credits/stipend', [503, 401])
   await rechazaPost('/api/credits/purchase', [503, 400], { wallet: billetera, txHash: '0x' + '0'.repeat(64) })
 
-  // Pase: sin firma válida no se emite (503 si el servidor no tiene SIVEL3_PASS_SECRET).
-  await rechazaPost('/api/wallet-pass', [400, 401, 503], { address: billetera, timestamp: 0, signature: '0x' })
-
-  // Detalle de caso: tolerante con la cuota (1/día por IP en anónimo).
+  // Detalle de caso: tolerante con la cuota (3/día por IP en anónimo).
   const osm = await get(`${SITE}/api/cases/datos-osm?zoom=14&bbox=-76.65,2.40,-76.55,2.50`)
   const ids =
     osm.json && osm.json.modo === 'marcadores' && typeof osm.json.respuesta === 'object'

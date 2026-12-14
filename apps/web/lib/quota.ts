@@ -2,14 +2,21 @@ import { sql, type Kysely } from 'kysely'
 
 // Cuota de detalle de caso (R-#22 P1) con los números de R-#17.
 //
-// Anónimo: 1 por día y por IP. Billetera: 16 por mes. Billetera verificada en learn.tg:
-// 24 por mes. El mapa, los filtros, los conteos y la lista de casos siguen libres: lo
-// que se cuenta es el detalle (`/api/cases/:id`), que es lo que R-#17 declara facturable
-// más allá de la cuota.
+// Anónimo: 3 por día y por IP (decisión del operador, 2026-12-13; antes 1). Billetera: 16
+// por mes. Billetera verificada en learn.tg: 24 por mes. Lo que se cuenta es el detalle
+// (`/api/cases/:id`), que es lo que R-#17 declara facturable más allá de la cuota.
+//
+// El filtro del mapa tiene su propia cuota anónima diaria (`LIMITES_FILTRO`): pasada, el
+// sitio pide billetera y la billetera paga `GAS.filtro` por cambio (VISION.md §5). El zoom
+// y el desplazamiento no se limitan.
 export const LIMITES = {
-  anonimo: 1,
+  anonimo: 3,
   billetera: 16,
   verificada: 24,
+} as const
+
+export const LIMITES_FILTRO = {
+  anonimo: 5,
 } as const
 
 export type TipoCuota = keyof typeof LIMITES

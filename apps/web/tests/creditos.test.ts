@@ -90,7 +90,7 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     expect(db.__capturado.asientos[0]).toMatchObject({
       delta: 100,
       reason: 'compra',
-      gas_version: 1,
+      gas_version: 2,
       rule: null,
     })
 

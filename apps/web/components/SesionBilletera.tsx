@@ -1,21 +1,22 @@
 'use client'
 
-import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 
+import CreditosBilletera from '@/components/CreditosBilletera'
 import { useWallet } from '@/contexts/WalletContext'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useSesion } from '@/hooks/useSesion'
 
 /**
  * Estado de la sesión de sitio
- * (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2).
+ * (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2) en el encabezado.
  *
- * Conectar la billetera inicia la sesión (`useSesion` firma el SIWE una vez); aquí sólo se
- * muestra un distintivo. No se repite la dirección (ya la muestra `ConnectWalletButton`) ni hay
- * botón de salida propio: desconectar la billetera cierra la sesión, porque la cookie se emite
- * para esa billetera. El botón de entrada sólo aparece como respaldo cuando la firma automática
- * falló o el usuario no tiene sesión todavía.
+ * Conectar la billetera inicia la sesión (`useSesion` firma el SIWE una vez). El
+ * encabezado ya tiene la píldora de la billetera con su dirección, así que aquí no se repite
+ * ni se pone un distintivo de «sesión activa»: lo que se muestra son los **créditos** de la
+ * billetera (VISION.md §5, R-#17). No hay botón de salida aparte: desconectar la billetera
+ * cierra la sesión (`ConnectWalletButton`). El botón de entrada queda como respaldo cuando
+ * la firma automática falló; el atributo `data-sesion` dice si hay sesión activa.
  */
 export default function SesionBilletera() {
   const { isConnected, effectiveAddress } = useWallet()
@@ -34,11 +35,13 @@ export default function SesionBilletera() {
           : null
 
   return (
-    <div className="flex items-center gap-2" data-testid="sesion-billetera">
+    <div
+      className="flex items-center gap-2"
+      data-testid="sesion-billetera"
+      data-sesion={activa ? 'activa' : 'anonima'}
+    >
       {activa ? (
-        <Badge variant="secondary" data-testid="sesion-activa" title={t('sessionActive')}>
-          {t('sessionActive')}
-        </Badge>
+        <CreditosBilletera wallet={effectiveAddress} />
       ) : (
         <Button
           size="sm"
