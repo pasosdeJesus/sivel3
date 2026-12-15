@@ -44,6 +44,20 @@ describe('useCreditos', () => {
     expect(result.current.creditos).toBeNull()
   })
 
+  it('se refresca cuando una operación avisa un cambio de créditos', async () => {
+    mockFetch
+      .mockResolvedValueOnce(respuesta({ credits: 100 }))
+      .mockResolvedValueOnce(respuesta({ credits: 96 }))
+    const { avisarCreditos } = await import('@/lib/creditosEventos')
+    const { useCreditos } = await import('@/hooks/useCreditos')
+    const { result } = renderHook(() => useCreditos(WALLET))
+    await waitFor(() => expect(result.current.creditos).toBe(100))
+
+    avisarCreditos()
+    await waitFor(() => expect(result.current.creditos).toBe(96))
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
   it('un 500 deja el saldo en null en vez de inventarlo', async () => {
     mockFetch.mockResolvedValueOnce(respuesta({ error: 'x' }, 500))
     const { useCreditos } = await import('@/hooks/useCreditos')

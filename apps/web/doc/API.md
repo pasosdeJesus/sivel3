@@ -229,7 +229,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at` |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
 | `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5) |
-| `/api/credits/purchase` | POST | Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
+| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` get past the gate; any other answers `404 compra_no_disponible`. Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
 
@@ -330,11 +330,13 @@ firma del documentador (`publicar:{id}:{ts}:{nonce}` / `despublicar:…`) y deja
 `GET /api/cases/:id` aplica la cuota de detalle de R-#17: 3/día anónimo por IP (decisión
 2026-12-13), 16/mes con la sesión de billetera y 24/mes si learn.tg la considera
 verificada. Al agotarse responde `402` con `code: cuota_detalle` (o
-`creditos_insuficientes`) y el mapa pide conectar la billetera o comprar créditos. La cuota
-se cuenta por la billetera de la **sesión** (`sivel3_sesion`, ver `/api/session`); el
-antiguo pase de cuota (`/api/wallet-pass`, cookie `sivel3_pase`) se retiró el 2026-12-14;
-si la tabla de cuota no está disponible, la lectura sigue (falla abierto y se registra el
-incidente).
+`creditos_insuficientes`) y el mapa pide conectar la billetera. La cuota se cuenta por la
+billetera de la **sesión** (`sivel3_sesion`, ver `/api/session`); el antiguo pase de cuota
+(`/api/wallet-pass`, cookie `sivel3_pase`) se retiró el 2026-12-14; si la tabla de cuota no
+está disponible, la lectura sigue (falla abierto y se registra el incidente). Con sesión, la
+respuesta incluye `victimas: [{nombre, categorias}]` (categorías de violencia de los actos
+de esa persona en el caso, decisión 2026-12-14); el anónimo sigue recibiendo sólo
+`victimas_count` (R-#69).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
 ficha de caso fuera de cuota 4, caso estructurado 10, exportación 50, día de consulta 300,
@@ -345,9 +347,10 @@ y `rule`. **El estipendio de documentadores es en créditos, no en cripto**: `ma
 credits-stipend` acredita 4.000 al mes a cada billetera de `DOCUMENTER_WALLETS` con
 referencia `stipend:YYYY-MM:<wallet>`, y `POST /api/credits/grant` permite al operador
 acreditar o ajustar una billetera concreta con `x-credits-secret` (sin token, sin cadena).
-La compra con USDT (`POST /api/credits/purchase`) sigue a 100 créditos por USDT hasta que
-learn.tg publique la banda de ingreso; está desactivada hasta definir
-`CREDITS_TREASURY_ADDRESS`: sin esa variable responde `503` en vez de inventar un destino.
+La compra con USDT (`POST /api/credits/purchase`) **está oculta** (decisión 2026-12-14):
+sólo la habilitan las billeteras de `TEST_BUY_CREDITS`; las demás reciben `404
+compra_no_disponible`. Para las habilitadas sigue el precio de banda de learn.tg y exige
+`CREDITS_TREASURY_ADDRESS` (sin ella responde `503` en vez de inventar un destino).
 
 ### Partner verification (`/api/verify`)
 

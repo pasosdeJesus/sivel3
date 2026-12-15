@@ -131,8 +131,8 @@ export async function GET(
         {
           error:
             cuota.code === 'cuota_detalle'
-              ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera (16 al mes) para ver más o compra créditos.'
-              : 'No te quedan créditos para más detalles. Compra créditos o espera el próximo periodo.',
+              ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera (16 al mes) para ver más.'
+              : 'No te quedan créditos para más detalles. Vuelve el próximo periodo.',
           code: cuota.code,
           limite: cuota.code === 'cuota_detalle' ? LIMITES.anonimo : LIMITES.billetera,
           billetera: wallet ?? undefined,
@@ -142,14 +142,45 @@ export async function GET(
       )
     }
 
-    // Victim names are personal data (PRINCIPLES.md §2, confidentiality of the
-    // sources). The public read is anonymous, so it only gets the count; a
-    // role-gated endpoint for names is a separate requirement.
+    // Victim names are personal data (PRINCIPLES.md §2): the **anonymous** read only gets
+    // the count (R-#69, REQ/17). With a session wallet the names and each victim's violence
+    // categories are returned (decisión del operador, 2026-12-14): the categories come from
+    // the acts of that person in this case.
     const victimasCountRow = await db
       .selectFrom('sivel2_gen_victima as v')
       .select(sql<string>`count(*)`.as('count'))
       .where('v.caso_id', '=', casoId)
       .executeTakeFirst()
+
+    const wallet = leerSesion(request)?.wallet ?? null
+    let victimas: { nombre: string; categorias: string[] }[] | undefined
+    if (wallet) {
+      const filas = await db
+        .selectFrom('sivel2_gen_victima as v')
+        .innerJoin('msip_persona as p', 'p.id', 'v.persona_id')
+        .leftJoin('sivel2_gen_acto as a', (join) =>
+          join.onRef('a.caso_id', '=', 'v.caso_id').onRef('a.persona_id', '=', 'v.persona_id'),
+        )
+        .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'a.categoria_id')
+        .select([
+          sql<string>`trim(both ' ' from p.apellidos || ' ' || p.nombres)`.as('nombre'),
+          sql<string>`coalesce(string_agg(distinct cat.nombre, ', ' order by cat.nombre), '')`.as(
+            'categorias',
+          ),
+        ])
+        .where('v.caso_id', '=', casoId)
+        .groupBy(['p.id', 'p.nombres', 'p.apellidos'])
+        .orderBy('p.apellidos')
+        .orderBy('p.nombres')
+        .execute()
+      victimas = filas.map((f) => ({
+        nombre: f.nombre ?? '',
+        categorias: String(f.categorias || '')
+          .split(', ')
+          .map((c) => c.trim())
+          .filter(Boolean),
+      }))
+    }
 
     const presponsablesRows = await db
       .selectFrom('sivel2_gen_caso_presponsable as cp')
@@ -179,6 +210,7 @@ export async function GET(
           // Rails only exposed "lugar" for "otro sitio" (tsitio_id == 3)
           lugar: caso.tsitio_id === 3 ? (caso.lugar ?? undefined) : undefined,
           victimas_count,
+          ...(victimas ? { victimas } : {}),
           presponsables,
         },
       },

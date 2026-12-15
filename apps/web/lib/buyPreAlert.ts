@@ -5,6 +5,7 @@
 // compradora, guarda `price_credits`/`price_rule` y responde 402 cuando no alcanza.
 // La compra en USDT de 1 USDT queda como legado en el API (requiere `tx_hash`).
 
+import { avisarCreditos } from '@/lib/creditosEventos'
 import { debugLog, logger } from '@/lib/debug'
 
 const tS = {
@@ -12,7 +13,7 @@ const tS = {
     verifying: 'Charging credits…',
     success: 'Pre-alert purchased! You have 7 days to convert it.',
     error: 'Purchase failed',
-    insufficientCredits: 'Not enough credits. Buy credits to continue.',
+    insufficientCredits: 'Not enough credits for this operation.',
     needsPassport: 'Verify your identity on learn.tg to buy pre-alerts.',
     otherWallet: 'The session belongs to another wallet. Sign in with the buying wallet.',
     network: 'Network error',
@@ -21,7 +22,7 @@ const tS = {
     verifying: 'Cobrando créditos…',
     success: '¡Pre-alerta comprada! Tienes 7 días para convertirla.',
     error: 'Compra fallida',
-    insufficientCredits: 'No te quedan créditos. Compra créditos para continuar.',
+    insufficientCredits: 'No te quedan créditos para esta operación.',
     needsPassport: 'Verifica tu identidad en learn.tg para comprar prealertas.',
     otherWallet: 'La sesión es de otra billetera. Entra con la billetera que compra.',
     network: 'Error de red',
@@ -78,6 +79,7 @@ export async function buyPreAlert(
     throw new Error(String((body as any).error || t('error')))
   }
 
+  avisarCreditos()
   const priceCredits = Number((body as any).price_credits ?? 0)
   const saldo = Number((body as any).saldo ?? 0)
   logger.info(

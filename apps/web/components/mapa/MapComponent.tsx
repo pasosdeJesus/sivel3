@@ -17,6 +17,7 @@ import { useToast } from '@pasosdejesus/m/shadcn-components/ui/use-toast'
 import { useTranslation } from '@/hooks/useTranslation'
 import { requiereAvisoAcceso, topeDeFilas } from '@/lib/accesoPublico'
 import { casosDeCluster } from '@/lib/mapData'
+import { avisarCreditos } from '@/lib/creditosEventos'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
 import { Separator } from '@pasosdejesus/m/shadcn-components/ui/separator'
 import { ScrollArea } from '@pasosdejesus/m/shadcn-components/ui/scroll-area'
@@ -67,6 +68,7 @@ interface CasoDetalle {
   centro_poblado: string
   lugar: string
   victimas_count?: number
+  victimas?: { nombre: string; categorias: string[] }[]
   presponsables: string[]
 }
 
@@ -144,6 +146,8 @@ export default function MapComponent({
       try {
         const datos = JSON.parse(text);
         setCasoSeleccionado(datos.caso);
+        // El detalle pudo cobrar 4 créditos (o consumir cuota): el encabezado se refresca.
+        avisarCreditos();
         // Track case view and wait for it to be recorded
         await fetch('/api/web-analytics/event', {
           method: 'POST',
@@ -629,7 +633,7 @@ export default function MapComponent({
           </p>
           <p className="mt-1 text-xs">
             {wallet
-              ? 'Amplía tu cuota con los 16 detalles al mes de la billetera o compra créditos.'
+              ? 'Amplía tu cuota con los 16 detalles al mes de la billetera.'
               : 'Conecta tu billetera (arriba) para ampliar tu cuota.'}
           </p>
         </div>
@@ -715,7 +719,23 @@ export default function MapComponent({
                           <Users className="h-4 w-4" />
                           Víctimas
                         </h4>
-                        <p className="text-sm text-gray-700">{casoSeleccionado.victimas_count}</p>
+                        {casoSeleccionado.victimas && casoSeleccionado.victimas.length > 0 ? (
+                          <ul className="text-sm space-y-1 list-disc pl-5">
+                            {casoSeleccionado.victimas.map((v, i) => (
+                              <li key={i}>
+                                {v.nombre}
+                                {v.categorias.length > 0 && (
+                                  <span className="text-xs text-gray-500">
+                                    {' '}
+                                    ({v.categorias.join(', ')})
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-gray-700">{casoSeleccionado.victimas_count}</p>
+                        )}
                       </div>
                     </>
                   )}

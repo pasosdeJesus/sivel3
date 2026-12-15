@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { compraDeCreditosHabilitada } from '@/lib/compraCreditos'
 import { acreditar } from '@/lib/creditos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
@@ -49,6 +50,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'Faltan la billetera o el hash de la transacción', code: 'datos_invalidos' },
       { status: 400 },
+    )
+  }
+
+  if (!compraDeCreditosHabilitada(wallet)) {
+    // Compra oculta (decisión 2026-12-14): sólo billeteras de prueba en TEST_BUY_CREDITS.
+    return NextResponse.json(
+      { error: 'La compra de créditos no está disponible.', code: 'compra_no_disponible' },
+      { status: 404 },
     )
   }
 

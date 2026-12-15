@@ -240,7 +240,6 @@ export async function POST(
               code: 'creditos_insuficientes',
               creditos: priceCredits,
               saldo: consumo.saldo,
-              comprar_creditos: '/api/credits/purchase',
             },
             { status: 402 },
           )

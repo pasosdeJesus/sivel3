@@ -5,6 +5,13 @@ import { resetRateLimits } from '@/lib/rateLimit'
 // Mock web-analytics (uses server-only modules not available in tests)
 vi.mock('@/lib/web-analytics', () => ({ recordEvent: vi.fn() }))
 
+const sesionControl = vi.hoisted(() => ({ wallet: null as string | null }))
+vi.mock('@/lib/sesion', async (real) => ({
+  ...(await real<typeof import('@/lib/sesion')>()),
+  leerSesion: () => (sesionControl.wallet ? { wallet: sesionControl.wallet } : null),
+}))
+vi.mock('@/lib/learnTgPartner', () => ({ verificarEnLearnTg: async () => false }))
+
 // A5: the Kysely mock comes from `@pasosdejesus/m/test-utils` (the global
 // `tests/setup.ts` already mocks `kysely` with this same singleton). The factory
 // is async because `vi.mock` is hoisted and cannot reference the import binding
@@ -289,5 +296,81 @@ describe('GET /api/cases/[id]', () => {
     expect(res.status).toBe(500)
     const body = await res.json()
     expect(body.error).toBeDefined()
+  })
+})
+
+describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', () => {
+  beforeAll(async () => {
+    const mod = await import('@/app/api/cases/[id]/route')
+    casoGET = mod.GET as unknown as (
+      request: Request,
+      ctx: { params: Promise<{ id: string }> },
+    ) => Promise<Response>
+  })
+
+  beforeEach(() => {
+    apiDbMocks.resetMocks()
+    resetRateLimits()
+    sesionControl.wallet = null
+  })
+
+  it('con billetera en sesión devuelve nombres y categorías de violencia de cada víctima', async () => {
+    sesionControl.wallet = '0x84272a6dd0d5fe9ea2ab28cf96e72f4f7da00c5c'
+    apiDbMocks.mockExecuteTakeFirst
+      .mockResolvedValueOnce({
+        id: 42,
+        titulo: 'Caso',
+        hechos: 'Hechos',
+        fecha: new Date(2024, 0, 15),
+        hora: null,
+        lugar: null,
+        tsitio_id: 1,
+        departamento: 'Cauca',
+        municipio: 'Popayán',
+        centro_poblado: null,
+      })
+      // consultaDe(wallet): sin día de consulta comprado
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ count: '2' })
+    apiDbMocks.mockExecute
+      .mockResolvedValueOnce([
+        { nombre: 'Pérez Ana', categorias: 'Amenaza, Homicidio' },
+        { nombre: 'Ruiz Luis', categorias: '' },
+      ])
+      .mockResolvedValueOnce([])
+
+    const req = new Request('http://localhost/api/cases/42')
+    const res = await casoGET(req, { params: Promise.resolve({ id: '42' }) })
+
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.caso.victimas_count).toBe(2)
+    expect(body.caso.victimas).toEqual([
+      { nombre: 'Pérez Ana', categorias: ['Amenaza', 'Homicidio'] },
+      { nombre: 'Ruiz Luis', categorias: [] },
+    ])
+  })
+
+  it('sin sesión sigue sin nombres (sólo el conteo)', async () => {
+    apiDbMocks.mockExecuteTakeFirst
+      .mockResolvedValueOnce({
+        id: 42,
+        titulo: 'Caso',
+        hechos: 'Hechos',
+        fecha: new Date(2024, 0, 15),
+        hora: null,
+        lugar: null,
+        tsitio_id: 1,
+        departamento: null,
+        municipio: null,
+        centro_poblado: null,
+      })
+      .mockResolvedValueOnce({ count: '2' })
+    apiDbMocks.mockExecute.mockResolvedValueOnce([])
+
+    const res = await casoGET(new Request('http://localhost/api/cases/42'), { params: Promise.resolve({ id: '42' }) })
+    const body = await res.json()
+    expect(body.caso.victimas).toBeUndefined()
+    expect(body.caso.victimas_count).toBe(2)
   })
 })

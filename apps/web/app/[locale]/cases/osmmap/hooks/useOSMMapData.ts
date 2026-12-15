@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { avisarCreditos } from '@/lib/creditosEventos';
 import { logger } from '@/lib/logger';
 import { useToast } from '@pasosdejesus/m/shadcn-components/ui/use-toast';
 
@@ -68,8 +69,8 @@ export function useOSMMapData(currentLocale: string) {
     }
     if (code === 'creditos_insuficientes') {
       return es
-        ? 'No te quedan créditos para cambiar el filtro. Compra créditos para continuar.'
-        : 'Not enough credits to change the filter. Buy credits to continue.';
+        ? 'No te quedan créditos para cambiar el filtro.'
+        : 'Not enough credits to change the filter.';
     }
     return es
       ? 'No se pudo aplicar el filtro. Inténtalo de nuevo.'
@@ -98,6 +99,7 @@ export function useOSMMapData(currentLocale: string) {
         return false;
       }
       setAppliedFilters(filters);
+      avisarCreditos();
       logger.info('Filtros aplicados', 'Filters');
       return true;
     } catch (error) {

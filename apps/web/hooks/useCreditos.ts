@@ -8,6 +8,8 @@
 // consumen o lo acreditan en otra pantalla.
 import { useCallback, useEffect, useState } from 'react'
 
+import { alCambiarCreditos } from '@/lib/creditosEventos'
+
 export interface UsoCreditos {
   creditos: number | null
   cargando: boolean
@@ -54,7 +56,12 @@ export function useCreditos(wallet: string | null | undefined): UsoCreditos {
       void refrescar()
     }
     window.addEventListener('focus', alVolver)
-    return () => window.removeEventListener('focus', alVolver)
+    // Quien cobra (detalle, filtro, prealerta) avisa con este evento: el número baja al instante.
+    const dejarDeEscuchar = alCambiarCreditos(alVolver)
+    return () => {
+      window.removeEventListener('focus', alVolver)
+      dejarDeEscuchar()
+    }
   }, [refrescar])
 
   return { creditos, cargando, refrescar }

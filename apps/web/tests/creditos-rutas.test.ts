@@ -43,6 +43,7 @@ async function comprar(cuerpo: unknown) {
 describe('compra de créditos con USDT', () => {
   beforeEach(() => {
     resetRateLimits()
+    process.env.TEST_BUY_CREDITS = WALLET
     control.pago = { ok: true, monto: 2 }
     control.acreditacion = { ok: true, duplicada: false, saldo: 200 }
     control.identidad = { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null }
@@ -50,6 +51,15 @@ describe('compra de créditos con USDT', () => {
 
   afterEach(() => {
     delete process.env.CREDITS_TREASURY_ADDRESS
+    delete process.env.TEST_BUY_CREDITS
+  })
+
+  it('está oculta: otra billetera recibe 404 compra_no_disponible', async () => {
+    process.env.CREDITS_TREASURY_ADDRESS = '0x00000000000000000000000000000000000000aa'
+    delete process.env.TEST_BUY_CREDITS
+    const { res, body } = await comprar({ wallet: WALLET, txHash: TX })
+    expect(res.status).toBe(404)
+    expect(body.code).toBe('compra_no_disponible')
   })
 
   it('responde 503 mientras no haya tesorería configurada', async () => {

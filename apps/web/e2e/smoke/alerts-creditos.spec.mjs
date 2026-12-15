@@ -101,7 +101,7 @@ async function main() {
   // Administración de créditos: nunca abierta. 503 = el secreto no está configurado.
   await rechazaPost('/api/credits/grant', [503, 401], { wallet: billetera, credits: 10 })
   await rechazaPost('/api/credits/stipend', [503, 401])
-  await rechazaPost('/api/credits/purchase', [503, 400], { wallet: billetera, txHash: '0x' + '0'.repeat(64) })
+  await rechazaPost('/api/credits/purchase', [503, 400, 404], { wallet: billetera, txHash: '0x' + '0'.repeat(64) })
 
   // Detalle de caso: tolerante con la cuota (3/día por IP en anónimo).
   const osm = await get(`${SITE}/api/cases/datos-osm?zoom=14&bbox=-76.65,2.40,-76.55,2.50`)

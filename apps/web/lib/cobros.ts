@@ -46,6 +46,5 @@ export function respuestaSinCreditos(codigo: 'creditos_insuficientes', creditos:
     code: codigo,
     creditos,
     saldo,
-    comprar_creditos: '/api/credits/purchase',
   }
 }
