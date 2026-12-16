@@ -470,6 +470,20 @@ describe('Pre-Alerts API', () => {
   // POST /api/pre-alerts/[id]/buy
   // ==========================================================
   describe('POST /api/pre-alerts/[id]/buy', () => {
+    function compraFirmada(cuerpo: Record<string, unknown>, wallet = BUYER_WALLET) {
+      return new Request('http://localhost/api/pre-alerts/1/buy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-buyer-address': wallet,
+          'x-buyer-signature': '0xfirma',
+          'x-buyer-timestamp': String(Math.floor(Date.now() / 1000)),
+          'x-buyer-nonce': `nonce-${Math.random().toString(16).slice(2)}00000000`,
+        },
+        body: JSON.stringify(cuerpo),
+      })
+    }
+
     it('returns 400 when buyer_wallet is missing', async () => {
       const req = new Request('http://localhost/api/pre-alerts/1/buy', {
         method: 'POST',
@@ -527,7 +541,7 @@ describe('Pre-Alerts API', () => {
       expect((await res.json()).code).toBe('missing_claim:passport_consistent')
     })
 
-    it('compra con créditos: cobra 100 y guarda la regla', async () => {
+    it('compra en mercado con créditos: cobra 60 y guarda la regla', async () => {
       mockExecuteTakeFirst
         .mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
         // cuota mensual: asiento nuevo, saldo tras acreditarla
@@ -535,23 +549,72 @@ describe('Pre-Alerts API', () => {
         .mockResolvedValueOnce({ credits: 100 })
         // gasto: sin asiento previo, débito con saldo suficiente
         .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce({ credits: 0 })
+        .mockResolvedValueOnce({ credits: 40 })
         // saldo final
-        .mockResolvedValueOnce({ credits: 0 })
+        .mockResolvedValueOnce({ credits: 40 })
       mockExecute.mockResolvedValue(undefined)
 
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.status).toBe('reserved')
+      expect(body.price_credits).toBe(60)
+      expect(body.price_rule).toBe('prealerta:mercado:60')
+      expect(body.tx_hash).toBeNull()
+    })
+
+    it('el autor adquiere su prealerta dentro de 24 h por 20 créditos', async () => {
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({
+          id: 1,
+          status: 'draft',
+          publisher_wallet: BUYER_WALLET,
+          created_at: new Date(),
+          priority_until: new Date(Date.now() + 3600_000),
+        })
+        .mockResolvedValueOnce({ id: 11 })
+        .mockResolvedValueOnce({ credits: 100 })
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({ credits: 80 })
+        .mockResolvedValueOnce({ credits: 80 })
+      mockExecute.mockResolvedValue(undefined)
+
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.price_credits).toBe(20)
+      expect(body.price_rule).toBe('prealerta:autor:20')
+    })
+
+    it('rechaza la compra con créditos sin firma del comprador', async () => {
       const req = new Request('http://localhost/api/pre-alerts/1/buy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
       })
       const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(401)
+      expect((await res.json()).code).toBe('sin_firma')
+    })
+
+    it('cobra 60 aunque el cliente se declare víctima', async () => {
+      mockExecuteTakeFirst
+        .mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
+        .mockResolvedValueOnce({ id: 11 })
+        .mockResolvedValueOnce({ credits: 100 })
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({ credits: 40 })
+        .mockResolvedValueOnce({ credits: 40 })
+      mockExecute.mockResolvedValue(undefined)
+
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET, rol: 'victima' })
+      const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.status).toBe('reserved')
-      expect(body.price_credits).toBe(100)
-      expect(body.price_rule).toBe('prealerta:base')
-      expect(body.tx_hash).toBeNull()
+      expect(body.price_credits).toBe(60)
+      expect(body.price_rule).toBe('prealerta:mercado:60')
     })
 
     it('responde 402 cuando no hay créditos', async () => {
@@ -564,16 +627,12 @@ describe('Pre-Alerts API', () => {
         .mockResolvedValueOnce({ credits: 0 })
       mockExecute.mockResolvedValue(undefined)
 
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(402)
       const body = await res.json()
       expect(body.code).toBe('creditos_insuficientes')
-      expect(body.creditos).toBe(100)
+      expect(body.creditos).toBe(60)
     })
 
     it('returns 404 when pre-alert not found', async () => {

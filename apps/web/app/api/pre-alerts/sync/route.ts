@@ -3,6 +3,13 @@ import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
+import { GAS } from '@/lib/precios'
+import {
+  PRECIO_AUTOR_REGLA,
+  PRECIO_MERCADO_REGLA,
+  fechaFinPrioridad,
+  liberarDraftsVencidos,
+} from '@/lib/prealerts'
 import type { JsonValue } from '@/db/db.d.ts'
 
 const AGENT_WALLET_ADDRESS =
@@ -119,10 +126,11 @@ export async function POST(req: NextRequest) {
 
     // Dos caminos por el mismo canal firmado por el agente:
     //  - sin `citizen_wallet` es una prealerta automática: nace `pending` y entra
-    //    al mercado (R-#46: visible a toda billetera; se compra con 1 USDT o la
+    //    al mercado (R-#46: visible a toda billetera; se compra con 60 créditos o la
     //    toma un documentador cuando lleva 30 días sin comprador);
     //  - con `citizen_wallet` es una propuesta de ciudadano: nace `draft`,
-    //    invisible hasta que su dueño pague, con cuota de 5 al día por billetera.
+    //    invisible hasta que su dueño la adquiera por 20 créditos dentro de 24 h
+    //    (o pase al mercado por 60), con cuota de 5 al día por billetera.
     const esBorrador = Boolean(body.citizen_wallet)
     const estado = esBorrador ? 'draft' : 'pending'
     const BORRADORES_POR_DIA = 5
@@ -131,7 +139,7 @@ export async function POST(req: NextRequest) {
         .selectFrom('pre_alert')
         .select(sql<string>`count(*)`.as('total'))
         .where('publisher_wallet', '=', publicador)
-        .where('status', '=', 'draft')
+        .where('origin', '=', 'citizen')
         .where(sql<boolean>`created_at >= current_date`)
         .executeTakeFirst()
       if (Number(delDia?.total ?? 0) >= BORRADORES_POR_DIA) {
@@ -145,9 +153,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Las 24 h son la ventana exclusiva de compra, no una caducidad (VISION.md §5,
-    // R-#72): al vencer el borrador **entra al mercado** en vez de borrarse, y lo puede
-    // comprar cualquiera. `liberarBorradoresVencidos` hace el cambio de estado.
+    // Los borradores cuya ventana de 24 h venció pasan al mercado (ya no se borran).
+    await liberarDraftsVencidos(db)
     await liberarBorradoresVencidos(db)
 
     // Insert (json_data and source_urls stored as jsonb.
@@ -160,13 +167,17 @@ export async function POST(req: NextRequest) {
         event_hash: body.event_hash,
         json_data: JSON.stringify(body.json_data) as unknown as JsonValue,
         status: estado,
+        origin: esBorrador ? 'citizen' : 'agent',
         publisher_wallet: publicador,
         source_urls: JSON.stringify(body.source_urls) as unknown as JsonValue,
         source_summary: body.source_summary || null,
         exclusive_until: esBorrador
-          ? (new Date(Date.now() + 24 * 60 * 60 * 1000) as unknown as string)
+          ? (fechaFinPrioridad() as unknown as string)
           : null,
-      })
+        price_credits: esBorrador ? GAS.prealerta_autor : GAS.prealerta_mercado,
+        price_rule: esBorrador ? PRECIO_AUTOR_REGLA : PRECIO_MERCADO_REGLA,
+        priority_until: (esBorrador ? fechaFinPrioridad() : null) as any,
+      } as any)
       .returning('id')
       .executeTakeFirst()
 

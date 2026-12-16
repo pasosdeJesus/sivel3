@@ -12,6 +12,9 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/cases/geojson` | GET | GeoJSON of cases for the map | Hardcoded (placeholder) |
 | `/api/cases/datos-osm` | GET | OSM data for interactive map | Kysely → PostgreSQL |
 | `/api/cases/[id]` | GET | Case detail by ID (case, victims, alleged perpetrators) | Kysely → PostgreSQL |
+| `/api/cases/[id]/structured` | GET | Structured case (10 credits; victims exempt) | Kysely → PostgreSQL + credits |
+| `/api/cases/[id]/export` | GET | Case export JSON or XRLAT (50 credits; victims exempt) | Kysely → PostgreSQL + credits |
+| `/api/v1/cases` | GET | Paginated API listing (max 1,000 rows) with API key | Kysely → PostgreSQL + API pack |
 | `/api/categories` | GET | Enabled violence categories | Kysely → PostgreSQL |
 | `/api/departments` | GET | Enabled Colombian departments | Kysely → PostgreSQL |
 | `/api/regions` | GET | Donation regions (supports `?locale=es`) | Kysely → PostgreSQL |
@@ -20,6 +23,14 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/donations/assign` | POST | Assign donation: verifies tx on-chain, calls the V2 contract, mints donation SBTs, and increments Learning Points on learn.tg | Viem + Kysely + HTTP |
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Documenter-only, EIP-191 signed proxy to `sivel3agent` (nonce per action; `Retry-After`/`Location` propagated): ingestion, status, extraction, XRLAT, candidates, deletion. The browser never talks to the agent | HTTP (signed) |
 | `/api/pre-alerts` | POST | Documenter alert from the assistant (`converted`, `origin='documenter'`, dedup by `event_hash`; never in the market) | Kysely → PostgreSQL |
+| `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (60 credits) before the 24 h priority expires | Kysely → PostgreSQL |
+| `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification | Kysely → PostgreSQL |
+| `/api/notifications` | GET | Operator notifications (requires `x-credits-secret`) | Kysely → PostgreSQL |
+| `/api/credits/history` | GET | Ledger movements with `rule`/`gas_version` | Kysely → PostgreSQL |
+| `/api/credits/use` | POST | Generic gas debit fixed by `GAS`; victims exempt | Kysely → PostgreSQL |
+| `/api/credits/day-pass` | GET/POST | 300-credit day pass (24 h without per-case quota) | Kysely → PostgreSQL |
+| `/api/credits/api-pack` | GET/POST | 500-credit API pack (1,000 calls, one key per wallet) | Kysely → PostgreSQL |
+| `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator/documenter accreditation and revocation | Kysely → PostgreSQL |
 || `/api/credential/breakdown` | GET | SBT counts by type (JOIN `credential_emission` + `credential_metadata`) | Kysely → PostgreSQL |
 || `/api/credential/leaderboard` | GET | Top donors with SBT counts (`?limit=10`) | Kysely → PostgreSQL |
 || `/api/credential/wallet/[wallet]` | GET | SBTs + donation summary for a specific wallet | Kysely → PostgreSQL |

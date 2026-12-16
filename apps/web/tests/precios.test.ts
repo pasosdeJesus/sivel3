@@ -25,20 +25,23 @@ describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
     expect(GAS.exportacion).toBe(50)
     expect(GAS.dia_consulta).toBe(300)
     expect(GAS.api_por_mil_llamadas).toBe(500)
-    expect(GAS.prealerta).toBe(100)
+    expect(GAS.propuesta_analisis).toBe(20)
+    expect(GAS.prealerta_autor).toBe(20)
+    expect(GAS.prealerta_mercado).toBe(60)
     expect(CUOTA_MENSUAL).toBe(100)
     expect(BANDAS_CORTES_VERSION).toBe(1)
   })
 
-  it('una prealerta cuesta 100 créditos y las víctimas están exentas', () => {
+  it('una prealerta cuesta 60 en el mercado y 20 para el autor prioritario', () => {
     expect(precioPrealerta()).toEqual({
-      creditos: 100,
-      regla: 'prealerta:base',
+      creditos: 60,
+      regla: 'prealerta:mercado:60',
       gasVersion: 2,
     })
-    expect(precioPrealerta({ rol: 'victima' })).toMatchObject({
-      creditos: 0,
-      regla: 'prealerta:victima_exenta',
+    expect(precioPrealerta({ ambito: 'autor' })).toEqual({
+      creditos: 20,
+      regla: 'prealerta:autor:20',
+      gasVersion: 2,
     })
   })
 
@@ -55,6 +58,14 @@ describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
     expect(usdtPorCreditos(100, 5)).toBe(2.75)
     expect(usdtPorCreditos(100, null)).toBe(3.05)
     expect(usdtPorCreditos(400, 5)).toBe(11)
+  })
+
+  it('convierte USDT a créditos según la banda y aplica 3,05 sin verificar', () => {
+    expect(creditosPorUsdt(2, 3, 1)).toBe(571)
+    expect(creditosPorUsdt(1, 1, 1)).toBe(1000)
+    expect(creditosPorUsdt(2, null, null)).toBe(65)
+    expect(creditosPorUsdt(0, 1, 1)).toBe(0)
+    expect(creditosPorUsdt(-1, 1, 1)).toBe(0)
   })
 
   it('la recompensa es score × 100 y sólo entre 2 y 5', () => {
@@ -83,7 +94,7 @@ describe('precio del crédito por banda publicada por learn.tg (R-#72, learn.tg 
   })
 
   it('acredita créditos hacia abajo para no regalar saldo', () => {
-    // 2 USDT: 181 créditos en la banda 4 (1,10 por 100) y 61 sin verificar (3,25).
+    // 2 USDT: 200 créditos en la banda 4 (1,00 por 100) y 65 sin verificar (3,05).
     expect(creditosPorUsdt(2, 4, 1)).toBe(200)
     expect(creditosPorUsdt(2, null, null)).toBe(65)
     expect(creditosPorUsdt(0.005, 4, 1)).toBe(0)

@@ -6,11 +6,12 @@ import { sql } from 'kysely'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { recordEvent } from '@/lib/web-analytics'
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
-import { CREDITO_DETALLE, gastar, saldoDe } from '@/lib/creditos'
+import { CREDITO_DETALLE, gastar, saldoDe, tienePaseDia } from '@/lib/creditos'
 import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { consultaDe } from '@/lib/consulta'
 import { leerSesion } from '@/lib/sesion'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
+import { esVictimaDeCaso } from '@/lib/victimas'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
 
 /**
@@ -24,14 +25,24 @@ async function aplicarCuota(
   casoId: number,
 ): Promise<
   | { permitido: true; restantes: number | null; creditos: number | null }
-  | { permitido: false; code: 'cuota_detalle' | 'creditos_insuficientes' }
+  | {
+      permitido: false
+      code: 'cuota_detalle' | 'creditos_insuficientes'
+    }
 > {
   // La billetera de la sesión manda sobre el pase antiguo (m/REQ/82 §4.2): así la cuota se
   // cuenta por la identidad con la que se navega y el pase queda como transición.
   const wallet = leerSesion(request)?.wallet ?? null
   try {
+    // La víctima acreditada ve gratis el detalle de todo caso donde figure su person_id (R-#74).
+    if (wallet && (await esVictimaDeCaso(db, wallet, casoId))) {
+      return { permitido: true, restantes: null, creditos: null }
+    }
     // Día de consulta (300 créditos, R-#72): con el pase activo no hay cuota ni cobro.
     if (wallet && (await consultaDe(db, wallet)).activa) {
+      return { permitido: true, restantes: null, creditos: null }
+    }
+    if (wallet && (await tienePaseDia(db, wallet))) {
       return { permitido: true, restantes: null, creditos: null }
     }
     const tipo = wallet
@@ -49,7 +60,8 @@ async function aplicarCuota(
       wallet,
       creditos: CREDITO_DETALLE,
       motivo: 'detalle',
-      referencia: `detalle:${casoId}:${Date.now()}`,
+      referencia: `detalle:${casoId}:${request.headers.get('idempotency-key') || Date.now()}`,
+      regla: 'ficha:base',
     })
     if (!consumo.ok) return { permitido: false, code: 'creditos_insuficientes' }
     return { permitido: true, restantes: 0, creditos: consumo.saldo }

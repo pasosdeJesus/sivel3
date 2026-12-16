@@ -38,7 +38,7 @@ const localT = {
     proposeTitle: 'Know about an event of political violence?',
     propose: 'Propose a pre-alert (URL or notes)',
     myDrafts: 'My pre-alert drafts (private until paid)',
-    payDraft: 'Pay 1 USDT',
+    payDraft: 'Pay with credits',
   },
   es: {
     thanksTitle: '🙏 ¡Gracias por tu donación!',
@@ -54,7 +54,7 @@ const localT = {
     proposeTitle: '¿Conoces un hecho de violencia política?',
     propose: 'Propón una prealerta (URL o notas)',
     myDrafts: 'Mis borradores de prealerta (privados hasta pagar)',
-    payDraft: 'Pagar 1 USDT',
+    payDraft: 'Pagar con créditos',
   },
 }
 
@@ -130,11 +130,12 @@ export default function OSMMapPage() {
   }
 
   const handleBuy = async (id: number) => {
-    // La compra se cobra en créditos (VISION.md §5, R-#72): basta la billetera.
+    // La compra se cobra en créditos (VISION.md §5, R-#72): la firma del comprador
+    // prueba la intención de pago y el libro mayor hace el débito.
     if (!effectiveAddress) return
     logger.info(`[handleBuy #${id}] Starting purchase — wallet: ${effectiveAddress.slice(0, 8)}…`, 'PreAlertBuy')
     try {
-      await buyPreAlertOnChain(id, effectiveAddress, currentLocale)
+      await buyPreAlertOnChain(id, effectiveAddress, currentLocale, provider ?? undefined)
       logger.info(`[handleBuy #${id}] Purchase confirmed`, 'PreAlertBuy')
       toast({ title: '✅ Purchase confirmed', duration: 3000 })
     } catch (e: any) {

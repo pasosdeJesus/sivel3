@@ -1,7 +1,9 @@
-// Pre-alert ON-CHAIN purchase spec: buys a pending pre-alert with a real USDT
+// Pre-alert LEGACY ON-CHAIN purchase spec: buys a pending pre-alert with a real USDT
 // transfer to the PreAlertMarket (1 USDT + preAlertId appended to the calldata,
-// mirroring `lib/buyPreAlert.ts`), asks the backend to verify it (`tx_hash`),
-// converts it, and (opt-in) scores 2 → payout.
+// mirroring the legacy `lib/buyPreAlert.ts`), asks the backend to verify it
+// (`tx_hash`), converts it, and (opt-in) scores 2 → payout. The normal purchase
+// since R-#72 is in credits (`prealert-buy.spec.mjs`); this spec keeps covering the
+// legacy USDT path (`prealerta:legacy_usdt`), still accepted by the API.
 //
 // Needs USDT + gas in the test wallet. Addresses come from the deployment files
 // the target server was built with (`apps/contracts/deployments/...`), overridable

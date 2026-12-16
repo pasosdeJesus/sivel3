@@ -232,3 +232,6 @@ export async function verificarEnLearnTg(
 ): Promise<boolean> {
   return (await identidadEnLearnTg(wallet, consultar)).verificado
 }
+
+/** Alias de compatibilidad para consumidores que pedían el detalle de la verificación. */
+export const verificarEnLearnTgDetallado = identidadEnLearnTg

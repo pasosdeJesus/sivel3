@@ -3,7 +3,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MemoryNonceStore, verifyAction } from '@pasosdejesus/m/auth/action'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { PREALERT_MARKET_ADDRESS } from '@/lib/contractAddresses'
+import {
+  CREDITO_PROPUESTA_ANALISIS,
+  acreditar,
+  cuotaMensual,
+  gastar,
+} from '@/lib/creditos'
+import { GAS, GAS_VERSION } from '@/lib/precios'
+import { PRECIO_AUTOR_REGLA, fechaFinPrioridad } from '@/lib/prealerts'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   AgenteNoConfigurado,
@@ -14,9 +21,11 @@ import {
 } from '@/lib/sivel3agent'
 
 /**
- * `POST /api/propuestas` — propuesta de ciudadano (R-#20/R-#22): un URL de
- * noticia o notas propias se convierten en un **borrador** de prealerta que sólo
- * ve su autor hasta que pague 1 USDT en el mapa.
+ * `POST /api/propuestas` — propuesta de ciudadano (R-#72): un URL de noticia o
+ * notas propias se cobran 20 créditos por el análisis automático con el agente
+ * (si el agente falla se devuelven; si resulta `sin_caso` no se devuelven) y se
+ * convierten en un **borrador** de prealerta que sólo ve su autor, con 24 h de
+ * prioridad para adquirirlo por 20 créditos adicionales.
  *
  * El ciudadano firma `propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}` con su
  * billetera (cabeceras `X-Citizen-*`); el sitio verifica la firma, pide el texto y
@@ -136,11 +145,63 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     .selectFrom('pre_alert')
     .select(sql<string>`count(*)`.as('total'))
     .where('publisher_wallet', '=', wallet)
-    .where('status', '=', 'draft')
+    .where('origin', '=', 'citizen')
     .where(sql<boolean>`created_at >= current_date`)
     .executeTakeFirst()
   if (Number(delDia?.total ?? 0) >= BORRADORES_POR_DIA) {
     return errorJson(429, 'cuota_borradores', `Máximo ${BORRADORES_POR_DIA} propuestas por día`)
+  }
+
+  // El análisis tiene costo desde el envío (R-#72): se cobra antes de llamar al
+  // modelo. Si el agente falla se devuelve; si el modelo dice `sin_caso` no se
+  // devuelve (el cómputo ya se hizo) y se ofrece apelación al operador.
+  await cuotaMensual(db, wallet)
+  const referenciaAnalisis = `propuesta:analisis:${wallet}:${timestamp}:${nonce}`
+  const consumo = await gastar(db, {
+    wallet,
+    creditos: CREDITO_PROPUESTA_ANALISIS,
+    motivo: 'propuesta_analisis',
+    referencia: referenciaAnalisis,
+    regla: `propuesta:analisis:${CREDITO_PROPUESTA_ANALISIS}`,
+    gasVersion: GAS_VERSION,
+  })
+  if (!consumo.ok) {
+    return NextResponse.json(
+      {
+        error: `Necesitas ${CREDITO_PROPUESTA_ANALISIS} créditos para el análisis automático`,
+        code: 'creditos_insuficientes',
+        creditos: CREDITO_PROPUESTA_ANALISIS,
+        saldo: consumo.saldo,
+      },
+      { status: 402, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
+  async function reembolsarAnalisis(): Promise<void> {
+    try {
+      await acreditar(db, {
+        wallet,
+        creditos: CREDITO_PROPUESTA_ANALISIS,
+        motivo: 'devolucion',
+        referencia: `propuesta:devolucion:${wallet}:${timestamp}:${nonce}`,
+        regla: 'propuesta:devolucion',
+      })
+    } catch (error) {
+      console.error('[propuestas] no se pudo devolver el análisis:', error)
+    }
+  }
+
+  function respuestaSinCaso(mensaje: string): NextResponse {
+    return NextResponse.json(
+      {
+        error: mensaje,
+        code: 'sin_caso',
+        no_reembolsable: true,
+        creditos: CREDITO_PROPUESTA_ANALISIS,
+        apelacion: '/api/propuestas/apelacion',
+      },
+      { status: 422, headers: { 'Cache-Control': 'no-store' } },
+    )
   }
 
   let ingestaId: number | null = null
@@ -154,10 +215,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         cuerpo: JSON.stringify({ url }),
         usuario: wallet,
       })
-      if (ingesta.status !== 200 && ingesta.status !== 202) return errorAgente(ingesta.status, ingesta.body)
+      if (ingesta.status !== 200 && ingesta.status !== 202) {
+        await reembolsarAnalisis()
+        return errorAgente(ingesta.status, ingesta.body)
+      }
       const cuerpoIngesta = leerJson(ingesta.body)
       ingestaId = Number(cuerpoIngesta?.ingesta_id) || null
-      if (!ingestaId) return errorJson(502, 'agente_error', 'El asistente no devolvió la ingesta')
+      if (!ingestaId) {
+        await reembolsarAnalisis()
+        return errorJson(502, 'agente_error', 'El asistente no devolvió la ingesta')
+      }
 
       let estado = cuerpoIngesta?.estado
       let dto = cuerpoIngesta
@@ -170,12 +237,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           ruta: `/api/revision/ingesta/${ingestaId}`,
           usuario: wallet,
         })
-        if (sondeo.status !== 200) return errorAgente(sondeo.status, sondeo.body)
+        if (sondeo.status !== 200) {
+          await reembolsarAnalisis()
+          return errorAgente(sondeo.status, sondeo.body)
+        }
         dto = leerJson(sondeo.body)
         estado = dto?.estado
         espera = Number(sondeo.headers['retry-after'] || 2)
       }
       if (estado !== 'listo') {
+        await reembolsarAnalisis()
         return errorJson(
           422,
           'sin_texto',
@@ -195,16 +266,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ),
       usuario: wallet,
     })
-    if (extraccion.status !== 200) return errorAgente(extraccion.status, extraccion.body)
+    if (extraccion.status !== 200) {
+      if (extraccion.status === 422) {
+        const code = codigoDeError(extraccion.status, extraccion.body)
+        if (code === 'sin_caso' || code === 'error') {
+          return respuestaSinCaso('El texto no describe un caso de violencia política que se pueda documentar')
+        }
+      }
+      await reembolsarAnalisis()
+      return errorAgente(extraccion.status, extraccion.body)
+    }
 
     const resultado = leerJson(extraccion.body)
     const relatos = Array.isArray(resultado?.relatos) ? resultado.relatos : []
     if (relatos.length === 0) {
-      return errorJson(
-        422,
-        'sin_caso',
-        'El texto no describe un caso de violencia política que se pueda documentar',
-      )
+      return respuestaSinCaso('El texto no describe un caso de violencia política que se pueda documentar')
     }
 
     const relato = (relatos[0] || {}) as Record<string, unknown>
@@ -226,46 +302,57 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       .where('event_hash', '=', eventHash)
       .executeTakeFirst()
     if (existente) {
+      await reembolsarAnalisis()
       return NextResponse.json(
         { error: 'Ese caso ya tiene una prealerta', code: 'duplicada', pre_alert_id: existente.id },
         { status: 409, headers: { 'Cache-Control': 'no-store' } },
       )
     }
 
+    const prioridadHasta = fechaFinPrioridad()
     const insertada = await db
       .insertInto('pre_alert')
       .values({
         event_hash: eventHash,
         json_data: JSON.stringify(jsonData) as any,
         status: 'draft',
+        origin: 'citizen',
         publisher_wallet: wallet,
         source_urls: JSON.stringify(url ? [url] : []) as any,
         source_summary: url ? 'Propuesta del ciudadano (URL)' : 'Propuesta del ciudadano (notas)',
-      })
+        price_credits: GAS.prealerta_autor,
+        price_rule: PRECIO_AUTOR_REGLA,
+        priority_until: prioridadHasta as any,
+      } as any)
       .returning(['id', 'status'])
       .executeTakeFirst()
 
-    if (!insertada) return errorJson(500, 'error_guardado', 'No se pudo guardar la propuesta')
+    if (!insertada) {
+      await reembolsarAnalisis()
+      return errorJson(500, 'error_guardado', 'No se pudo guardar la propuesta')
+    }
 
     return NextResponse.json(
       {
         pre_alert_id: insertada.id,
         status: insertada.status,
         event_hash: eventHash,
-        payment: {
-          contract: PREALERT_MARKET_ADDRESS,
-          amount: '1000000',
-          currency: 'USDT',
-        },
+        price_credits: GAS.prealerta_autor,
+        price_rule: PRECIO_AUTOR_REGLA,
+        priority_until: prioridadHasta.toISOString(),
+        analysis_cost: CREDITO_PROPUESTA_ANALISIS,
+        saldo: consumo.saldo,
       },
       { status: 201, headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {
     if (error instanceof AgenteNoConfigurado) {
+      await reembolsarAnalisis()
       return errorJson(503, 'agente_no_configurado', 'El asistente no está configurado en este sitio')
     }
     const esTiempo = error instanceof Error && /timeout|abort/i.test(error.message)
     console.error('[propuestas] fallo:', error instanceof Error ? error.message.slice(0, 160) : 'desconocido')
+    await reembolsarAnalisis()
     return errorJson(esTiempo ? 504 : 502, esTiempo ? 'agente_tiempo' : 'agente_caido', 'El asistente no respondió')
   }
 }

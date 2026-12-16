@@ -5,6 +5,7 @@ import { compraDeCreditosHabilitada } from '@/lib/compraCreditos'
 import { acreditar } from '@/lib/creditos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
+import { compraHabilitadaPara, cuerpoCompraBloqueada } from '@/lib/purchaseGate'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
 
@@ -19,7 +20,7 @@ import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
  * El precio del crédito depende de la **banda de ingreso** que publica learn.tg
  * (learn.tg R-#312/R-#313, VISION.md §7): el servidor consulta `/api/verify` con su llave
  * de socio y no recibe la banda del cliente. Sin verificar se aplica la tarifa mayor
- * (3,25 USDT por 100 créditos) y una versión de cortes desconocida tampoco habilita una
+ * (3,05 USDT por 100 créditos) y una versión de cortes desconocida tampoco habilita una
  * banda vieja. El asiento guarda la regla y `gas_version`.
  */
 export async function POST(req: NextRequest) {
@@ -53,8 +54,14 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!compraDeCreditosHabilitada(wallet)) {
-    // Compra oculta (decisión 2026-12-14): sólo billeteras de prueba en TEST_BUY_CREDITS.
+  const habilitada =
+    compraDeCreditosHabilitada(wallet) || compraHabilitadaPara(wallet)
+  if (!habilitada) {
+    // Compra oculta (decisión 2026-12-14): sólo billeteras de prueba en TEST_BUY_CREDITS
+    // (o en la lista blanca opcional SIVEL3_PURCHASE_WALLETS).
+    if (process.env.SIVEL3_PURCHASE_WALLETS !== undefined) {
+      return NextResponse.json(cuerpoCompraBloqueada(), { status: 403 })
+    }
     return NextResponse.json(
       { error: 'La compra de créditos no está disponible.', code: 'compra_no_disponible' },
       { status: 404 },

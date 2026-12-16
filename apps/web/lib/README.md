@@ -27,9 +27,15 @@ Directory of logic modules shared between components and API routes.
 | `ventanaPrealerta.ts` | 24 h exclusive window of a citizen draft; when it expires the pre-alert goes back to the market (`pending`), lazily on the next read or purchase. |
 | `filtros.ts` | Map filter changes (`VISION.md` §5, R-#17): anonymous 5/day per IP (`LIMITES_FILTRO`), then a wallet pays `GAS.filtro` (2 credits) through `cobrarOperacion` with an idempotent reference; `POST /api/cases/filtro`. Zoom and pan are never counted. |
 | `quota.ts` | Detail quota of R-#17 (1/day anonymous, 16/24 per month) with an atomic `ON CONFLICT` counter. |
-| `creditos.ts` | Credit ledger of R-#17 and R-#72: idempotent credit/debit by `reference`, no negative balance, every row carries `gas_version` and `rule`; `cuotaMensual()` grants the 100 free credits of the month. |
+| `creditos.ts` | Credit ledger of R-#17 and R-#72: idempotent credit/debit by `reference`, no negative balance, every row carries `gas_version` and `rule`; `cuotaMensual()`, `historialDe()`, day pass and API packs. |
+| `victimas.ts` | Victim accreditation (R-#74): `esVictimaAcreditada`, `esVictimaDeCaso` (all cases where the accredited `person_id` is a victim are free), `acreditarVictima`, `revocarVictima`, minimal status query. |
+| `casoEstructurado.ts` | Structured case loader (victims, collective victims, acts, contexts, observations) and JSON/XRLAT serializers; never includes identity documents (alias of `exportacion.ts`). |
+| `walletRequest.ts` | Resolves the paying wallet from `x-wallet`, `x-buyer-address`, `wallet` query or signed pass; idempotency key helper. |
+| `purchaseGate.ts` | Optional temporary whitelist for buying credits only (`SIVEL3_PURCHASE_WALLETS` on `/api/credits/purchase`, in addition to the hidden `TEST_BUY_CREDITS` list): empty = credit purchase closed; spending free/earned/granted credits is not gated. |
+| `prealerts.ts` | 24 h author priority (`priority_until`), draft-expiry release to the market (`liberarDraftsVencidos`), immediate release helper. |
+| `notifications.ts` | Minimal operator notifications (`notifications` table) for `sin_caso` appeals. |
 | `precios.ts` | Price table (gas schedule, `GAS_VERSION`) of `VISION.md` §5 and §7: credits per operation, GNI-PPP band → USDT per 100 credits (`precioCredito100`, `creditosPorUsdt`, with a fail-closed fallback to the unverified tariff when `bandCutsVersion` is unknown), `precioPrealerta()` and `recompensaCreditos()` (`score × 100`). |
-| `buyPreAlert.ts` | Buys a pre-alert with credits: a single `POST /api/pre-alerts/:id/buy`, no transaction and no gas (the $1 USDT transfer is legacy at the API). |
+| `buyPreAlert.ts` | Buys a pre-alert with credits: a single signed `POST /api/pre-alerts/:id/buy` (`comprar:{id}:{sha256}:{ts}:{nonce}`), no transaction and no gas (the $1 USDT transfer is legacy at the API). |
 | `ventanaPublica.ts` | Public corpus window (R-#22) from `PUBLIC_CASES_FROM`/`PUBLIC_CASES_TO`: validates the dates, decides `fueraDeVentana` and formats the text for the UI. |
 | `accesoPublico.ts` | Row caps of the public map (2,000 anonymous, 10,000 with the wallet) and whether the access notice applies: only when the query widens the window and exceeds the cap. |
 | `usdtTransfer.ts` | Verifies a USDT `Transfer` receipt to a given address (credits purchase). |

@@ -1,6 +1,7 @@
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { liberarDraftsVencidos } from '@/lib/prealerts'
 
 export async function GET(
   req: NextRequest,
@@ -17,6 +18,7 @@ export async function GET(
     const wallet = url.searchParams.get('wallet')?.toLowerCase()
 
     const db = newKyselyPostgresql()
+    await liberarDraftsVencidos(db)
 
     const preAlert = await db
       .selectFrom('pre_alert')
@@ -50,6 +52,8 @@ export async function GET(
         departamento: jsonData?.departamento,
         municipio: jsonData?.municipio,
         price_credits: preAlert.price_credits,
+        price_rule: (preAlert as any).price_rule ?? null,
+        priority_until: (preAlert as any).priority_until ?? null,
         can_purchase: preAlert.status === 'pending' || preAlert.status === 'draft',
       })
     }
@@ -66,7 +70,8 @@ export async function GET(
       feedback: preAlert.feedback,
       // Qué se cobró y con qué regla (auditoría de R-#72).
       price_credits: preAlert.price_credits,
-      price_rule: preAlert.price_rule,
+      price_rule: (preAlert as any).price_rule,
+      priority_until: (preAlert as any).priority_until ?? null,
     })
   } catch (error) {
     console.error('GET /api/pre-alerts/[id] error:', error)

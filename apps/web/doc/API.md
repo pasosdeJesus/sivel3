@@ -90,6 +90,33 @@ tracked in https://gitlab.com/pasosdeJesus/sivel3/-/issues/17.
 
 ---
 
+### `GET /api/cases/[id]/structured`
+
+Case structured payload (10 credits, `VISION.md` §5): victims, collective victims, acts
+with perpetrator, contexts and observations. Requires a wallet (`?wallet=`, `x-wallet`
+header or session); spending free or earned credits is not gated (only buying credits is
+restricted). Victims do not get this operation free (R-#74 grants only the
+detail of the cases where their `person_id` is a victim).
+
+---
+
+### `GET /api/cases/[id]/export`
+
+Exports the structured case (50 credits) as `format=json` (default) or `format=xrlat`.
+Requires a wallet; returns `Content-Disposition` and
+`X-Credito-Costo`/`X-Credito-Saldo` headers.
+
+---
+
+### `GET /api/v1/cases`
+
+Paginated automated access (`limit` max 1,000, `offset`). Requires an API key bought
+with `POST /api/credits/api-pack` (`Authorization: Bearer …` or `x-api-key`; it charges
+the 500 credits of the pack, spending free/earned credits without any whitelist); each call
+consumes one of the 1,000 prepaid calls and answers `402 sin_llamadas_api` when exhausted.
+
+---
+
 ## Credentials (SBTs)
 
 All credential endpoints read from `credential_emission` + `credential_metadata` cache tables
@@ -211,10 +238,13 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/web-analytics/event` | POST | Records a client-side analytics event |
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Signed proxy to the documentation assistant (`sivel3agent`): ingestion, status, extraction, XRLAT, candidates, deletion |
 | `/api/pre-alerts` | POST | Documenter's pre-alert draft from the assistant |
-| `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 5 per wallet/day (`cuota_borradores`) and expired after 24 h |
-| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging its **credits** (`price_credits`, 100 by default): debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. Applies the requirement matrix (`lib/requisitos.ts`, `m` work item 78 §2.5): a session of another wallet answers `403 wallet_ajena`, and a session whose claims deny the passport answers `403 missing_claim:passport_consistent`; without a session the old `/api/verify` channel is consulted and, if it cannot confirm, the check degrades instead of blocking (no change in who can buy). A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt`; a draft with a known owner only accepts that wallet (`borrador_ajeno`) |
+| `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market, 60 credits); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 24 h priority (`priority_until`/`exclusive_until`), 5 per wallet/day (`cuota_borradores`); expired drafts pass to the market |
+| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging credits: 60 in the general market, or 20 for the author acquiring their own citizen draft within its 24 h priority window. Debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. Credit purchases require the buyer EIP-191 signature (`comprar:{id}:{sha256(body)}:{ts}:{nonce}`); applies the requirement matrix (`lib/requisitos.ts`, `m` work item 78 §2.5): a session of another wallet answers `403 wallet_ajena`, and a session whose claims deny the passport answers `403 missing_claim:passport_consistent`; without a session the old `/api/verify` channel is consulted and, if it cannot confirm, the check degrades instead of blocking (no change in who can buy). A draft with a known owner only accepts that wallet (`borrador_ajeno`). Victims are not exempt. A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt` |
+| `/api/pre-alerts/[id]/release` | POST | Author-signed (`liberar:{id}:{ts}:{nonce}`) immediate release of the author's draft to the market at 60 credits (`no_autor`, `no_disponible`) |
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
-| `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes → the agent extracts the case → private `draft` owned by that wallet (`sin_caso`, `duplicada`, `cuota_borradores`, `texto_corto`) |
+| `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes. Costs 20 credits for the automatic AI analysis (refunded if the agent fails; non-refundable on `sin_caso`, which offers appeal). If a case is found, creates a private `draft` owned by the wallet with 24 h priority to acquire it for 20 credits (`price_credits`, `price_rule`, `priority_until`) |
+| `/api/propuestas/apelacion` | POST | Citizen-signed (`apelacion:{sha256(cuerpo)}:{ts}:{nonce}`) appeal after `sin_caso`; creates an internal notification for the operator with the URL or notes |
+| `/api/notifications` | GET | Operator notifications (`x-credits-secret`), e.g. `propuesta_apelacion`; optional `unread=1` and `limit` |
 | `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
 | `/api/verify` | GET | Is this wallet verified on learn.tg, and in which income band? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns `{verified, gniBand, bandCutsVersion}` (no personal data, no country, no exact GNI) |
 | `/api/session` | GET/POST/DELETE | Site session (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2): `GET ?nonce=1` issues a single-use SIWE nonce, `POST {message, signature}` verifies it with `auth/siwe` (site domain + allowed chain), asks learn.tg for the claims server-side and sets the signed `sivel3_sesion` cookie (HttpOnly, Secure, SameSite=Lax, 12 h) with `wallet`, `sub`, `epoch`, `claims`, `gniBand` and `claimsAt`; `DELETE` clears it. The SIWE domain is the first entry of `SESSION_DOMAINS`, else `x-forwarded-host`, else `Host`, else the internal URL (behind a proxy that rewrites the host, without `SESSION_DOMAINS` the wallet prompt shows `localhost:PORT` although the login still verifies); the browser signs the `domain` the endpoint returns. `503 sesion_no_configurada` without `SIVEL3_SESSION_SECRET` |
@@ -229,9 +259,14 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at` |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
 | `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5) |
-| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` get past the gate; any other answers `404 compra_no_disponible`. Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
+| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
+| `/api/credits/history` | GET | Ledger movements for a wallet with `rule` and `gas_version` (limit ≤ 200) |
+| `/api/credits/use` | POST | Generic gas debit: `{wallet, operation, reference?}` with the amount fixed by `GAS` on the server |
+| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge) |
+| `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet) |
+| `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation |
 
 ### Assistant proxy (`/api/asistente/[...ruta]`)
 
@@ -287,15 +322,17 @@ export, and the AI surface runs on `sivel3agent`'s local model, never a paid rem
 **Prealertas: mercado y propuestas.** `POST /api/pre-alerts/sync` (firmado por el
 agente) distingue dos caminos. Sin `citizen_wallet` es una **prealerta automática**:
 entra al mercado como `pending`, la ve cualquier billetera conectada (R-#46) y se
-compra con **100 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
+compra con **60 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
 (30 por defecto) sin comprador). Con `citizen_wallet` es una **propuesta de
-ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y abre una **ventana exclusiva de 24 h**; el dueño es esa billetera y **sólo ella** puede
-pagarla (`403
-borrador_ajeno`), con cuota de 5 borradores por día (`429 cuota_borradores`) contada
-por billetera. La compra (`POST /:id/buy`) debita los créditos, guarda `price_credits`
-y `price_rule` y la pasa a `reserved`; desde ahí sigue el flujo normal: conversión
-firmada por el comprador y calificación 2–5 del documentador, que **acredita
-`score × 100` créditos** al `buyer_wallet` (sin transacción en cadena).
+ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y tiene 24 h
+de prioridad para adquirirla por **20 créditos** (o liberarla antes con `POST /:id/release`);
+el dueño es esa billetera y **sólo ella** puede pagarla (`403 borrador_ajeno`), con cuota
+de 5 borradores por día (`429 cuota_borradores`) contada por billetera. La compra
+(`POST /:id/buy`) debita los créditos, guarda `price_credits` y `price_rule` y la pasa a
+`reserved`; desde ahí sigue el flujo normal: conversión firmada por el comprador y
+calificación 2–5 del documentador, que **acredita `score × 100` créditos** al
+`buyer_wallet` (sin transacción en cadena). Si no se adquiere en 24 h, pasa al mercado
+como `pending` por **60 créditos**.
 
 **Toma del documentador.** `POST /api/pre-alerts/:id/take` permite a un
 documentador tomar sin pagar una prealerta que ya cumplió el plazo de mercado:
@@ -311,14 +348,16 @@ documentador desde el asistente no pasan por este camino: nacen `converted` con
 **Propuesta de ciudadano (borrador).** `POST /api/propuestas` recibe un URL de
 noticia o las notas propias del ciudadano, firmadas con su billetera
 (`propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}`, cabeceras `X-Citizen-*`). El
-sitio pide el texto y el caso al agente por el canal de servicio (las notas no se
-persisten allí) y guarda un `draft` con `publisher_wallet` = ciudadano: sólo él lo
-ve, caduca a las 24 h y se paga con **100 créditos** (`POST /:id/buy`). Cuota: 5 por
-billetera y día; la UI vive en `/[locale]/proponer` y el mapa enlaza allí. En el
-mapa los borradores llevan su propio icono (📝, distinto del resto del mercado) y
-una lista «Mis borradores» con el botón de pago. La información que el ciudadano
-suministre se supone **de dominio público y de autoría anónima** (la UI lo
-advierte antes de enviar).
+envío cuesta **20 créditos** por el análisis automático: se devuelven si el agente
+falla o el caso ya estaba duplicado; si el resultado es `sin_caso` no se devuelven y la UI
+ofrece una apelación al operador (`POST /api/propuestas/apelacion`, que crea una
+notificación). Si el modelo
+encuentra un caso, el sitio guarda un `draft` con `publisher_wallet` = ciudadano:
+sólo él lo ve durante 24 h, puede adquirirlo por **20 créditos** (`POST /:id/buy`) o
+liberarlo antes (`POST /:id/release`); si no lo adquiere, pasa al mercado por **60
+créditos**. Cuota: 5 por billetera y día; la UI vive en `/[locale]/proponer` y el
+mapa enlaza allí. La información que el ciudadano suministre se supone **de dominio
+público y de autoría anónima** (la UI lo advierte antes de enviar).
 
 `GET /api/alerts` y `GET /api/alerts/:id` son públicas y sólo devuelven alertas
 `published`: el caso propuesto, la fuente y las fechas. La proyección vive en
@@ -339,17 +378,28 @@ de esa persona en el caso, decisión 2026-12-14); el anónimo sigue recibiendo s
 `victimas_count` (R-#69).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
-ficha de caso fuera de cuota 4, caso estructurado 10, exportación 50, día de consulta 300,
-comprar una prealerta 100, recompensa `score × 100` y API 0,5 por llamada. Cada billetera
-recibe **100 créditos gratis al mes** (no acumulables) y las víctimas acreditadas están
-exentas; el libro mayor es idempotente por `referencia` y cada asiento guarda `gas_version`
-y `rule`. **El estipendio de documentadores es en créditos, no en cripto**: `make
-credits-stipend` acredita 4.000 al mes a cada billetera de `DOCUMENTER_WALLETS` con
-referencia `stipend:YYYY-MM:<wallet>`, y `POST /api/credits/grant` permite al operador
-acreditar o ajustar una billetera concreta con `x-credits-secret` (sin token, sin cadena).
-La compra con USDT (`POST /api/credits/purchase`) **está oculta** (decisión 2026-12-14):
-sólo la habilitan las billeteras de `TEST_BUY_CREDITS`; las demás reciben `404
-compra_no_disponible`. Para las habilitadas sigue el precio de banda de learn.tg y exige
+ficha de caso fuera de cuota 4, caso estructurado 10 (`/api/cases/:id/estructurado` and
+`/api/cases/:id/structured`), exportación 50 (`/api/cases/:id/exportar` and
+`/api/cases/:id/export`, JSON or XRLAT), día de consulta 300 (`/api/credits/consulta` and
+`/api/credits/day-pass`), API 500 por 1.000 llamadas (`/api/credits/api-pack` and
+`/api/v1/cases`), análisis de propuesta 20, adquirir prealerta del autor en 24 h 20,
+prealerta en mercado 60, recompensa `score × 100` y débito genérico `/api/credits/use`.
+Cada billetera recibe **100 créditos gratis al mes** (no acumulables). Una víctima
+acreditada (R-#74, con `person_id` obligatorio de `msip_persona`) ve gratis el detalle de
+**todos los casos donde figure como víctima su `person_id`** en `GET /api/cases/:id`; no
+tiene compras ni operaciones gratis: las demás operaciones se cobran con créditos.
+**Todas las operaciones de gasto funcionan con los créditos gratuitos o ganados sin lista
+blanca.** El libro mayor es idempotente por `referencia`, cada asiento guarda `gas_version`
+y `rule`, y el historial se consulta en `GET /api/credits/history`. **El estipendio de
+documentadores es en créditos, no en cripto**: `make credits-stipend` acredita 4.000 al mes
+a cada billetera de `DOCUMENTER_WALLETS` con referencia `stipend:YYYY-MM:<wallet>`, y
+`POST /api/credits/grant` permite al operador acreditar o ajustar una billetera concreta
+con `x-credits-secret` (sin token, sin cadena). La compra con USDT
+(`POST /api/credits/purchase`) **está oculta** (decisión 2026-12-14): sólo la habilitan
+las billeteras de `TEST_BUY_CREDITS` (o la lista temporal `SIVEL3_PURCHASE_WALLETS` si
+está definida); las demás reciben `404 compra_no_disponible` (o `403
+compras_no_habilitadas`). Para las habilitadas sigue el precio de banda de learn.tg
+(`gniBandAverage ÷ 25.541,21`, 3,05 USDT/100 créditos sin verificar) y exige
 `CREDITS_TREASURY_ADDRESS` (sin ella responde `503` en vez de inventar un destino).
 
 ### Partner verification (`/api/verify`)

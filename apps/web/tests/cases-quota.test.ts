@@ -11,6 +11,8 @@ const control = {
   wallet: null as string | null,
   gasto: { ok: true, motivo: 'ok', saldo: 8 } as { ok: boolean; motivo: string; saldo: number },
   aprender: false,
+  victimaDelCaso: false,
+  pase: false,
 }
 
 vi.mock('@/lib/quota', () => ({
@@ -26,8 +28,14 @@ vi.mock('@/lib/sesion', async (real) => ({
 vi.mock('@/lib/learnTgPartner', () => ({ verificarEnLearnTg: async () => control.aprender }))
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
-  return { ...real, gastar: async () => control.gasto, saldoDe: async () => control.gasto.saldo }
+  return {
+    ...real,
+    gastar: async () => control.gasto,
+    saldoDe: async () => control.gasto.saldo,
+    tienePaseDia: async () => control.pase,
+  }
 })
+vi.mock('@/lib/victimas', () => ({ esVictimaDeCaso: async () => control.victimaDelCaso }))
 vi.mock('@/app/api/cases/[id]/route', async (original) => original())
 vi.mock('@/lib/web-analytics', () => ({ recordEvent: () => undefined }))
 
@@ -60,6 +68,8 @@ describe('cuota y créditos en el detalle de caso', () => {
     control.cuota = { permitido: true, restantes: 3 }
     control.wallet = null
     control.gasto = { ok: true, motivo: 'ok', saldo: 8 }
+    control.victimaDelCaso = false
+    control.pase = false
     apiDbMocks.mockExecuteTakeFirst.mockResolvedValue(CASO)
     apiDbMocks.mockExecuteTakeFirst.mockResolvedValueOnce(CASO).mockResolvedValueOnce({ count: '2' })
     apiDbMocks.mockExecute.mockResolvedValue([{ nombre: 'Ejército Nacional' }])
@@ -94,11 +104,39 @@ describe('cuota y créditos en el detalle de caso', () => {
 
   it('con billetera sin créditos responde 402 con el saldo', async () => {
     control.cuota = { permitido: false, restantes: 0 }
-    control.wallet = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+    control.wallet = '0x84272a6DD0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
     control.gasto = { ok: false, motivo: 'sin_saldo', saldo: 2 }
     const { res, cuerpo } = await pedir()
     expect(res.status).toBe(402)
     expect(cuerpo.code).toBe('creditos_insuficientes')
     expect(cuerpo.saldo).toBe(2)
+  })
+
+  it('la víctima acreditada de ese caso no consume cuota ni créditos', async () => {
+    control.cuota = { permitido: false, restantes: 0 }
+    control.wallet = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+    control.victimaDelCaso = true
+    const victima = await pedir()
+    expect(victima.res.status).toBe(200)
+    expect(victima.cuerpo.cuota).toEqual({ restantes: null, creditos: null })
+  })
+
+  it('el pase de día no consume cuota ni créditos', async () => {
+    control.cuota = { permitido: false, restantes: 0 }
+    control.wallet = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+    control.pase = true
+    const pase = await pedir()
+    expect(pase.res.status).toBe(200)
+    expect(pase.cuerpo.cuota).toEqual({ restantes: null, creditos: null })
+  })
+
+  it('cobra el detalle con créditos sin depender de la lista blanca de compra', async () => {
+    control.cuota = { permitido: false, restantes: 0 }
+    control.wallet = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+    control.gasto = { ok: true, motivo: 'ok', saldo: 8 }
+    process.env.SIVEL3_PURCHASE_WALLETS = ''
+    const cobrada = await pedir()
+    expect(cobrada.res.status).toBe(200)
+    expect(cobrada.cuerpo.cuota.creditos).toBe(8)
   })
 })

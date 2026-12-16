@@ -63,16 +63,23 @@ remembering that we do not share the sources of information.
   **citizen alert**. If it is verified, they receive a reward in credits from the alerts
   and documenters fund (subject to availability). They can also submit direct alerts
   without going through a pre-alert if they have first-hand information about a case the
-  AI agent has not found.
+  AI agent has not found. A proposal (URL or notes) pays 20 credits for the automatic
+  analysis; if the agent fails or the case is already duplicated the credits are
+  refunded, if the result is `sin_caso` they are not refunded and an operator appeal is
+  offered. When a case is found, the author has 24 h to acquire it for 20 more credits;
+  afterwards it goes to the market for 60 credits.
 - **Victims or relatives**: can **register** and **claim a case** that already exists
   (already published by the Data Bank) and meet a documenter or validator to have it
-  verified. By doing so they receive **credits** and, if the victims fund allows it, up
-  to **5 USDT**; if the fund is short at the moment of crediting, they wait in a queue
-  until there is availability. Their wallets are recorded for possible donations to
-  their case, and for future reparations or assistance without having to keep their
-  personal information online. If security or privacy so requires, they can ask for the
-  victim's name to be anonymized on sivel.xyz (permanently or temporarily). **Accredited
-  victims have full access to their cases at no cost, with no quota and no credits.**
+  verified. Accreditation is keyed by the `msip_persona.id` (`person_id`) the victim
+  appears with in `sivel2_gen_victima`. By doing so they receive **credits** and, if the
+  victims fund allows it, up to **5 USDT**; if the fund is short at the moment of
+  crediting, they wait in a queue until there is availability. Their wallets are recorded
+  for possible donations to their case, and for future reparations or assistance without
+  having to keep their personal information online. If security or privacy so requires,
+  they can ask for the victim's name to be anonymized on sivel.xyz (permanently or
+  temporarily). **Accredited victims have free access to the detail of every case where
+  that `person_id` is a victim, with no quota and no credits; purchases and other credit
+  operations are charged normally.**
 
 ### 3.2 Operational roles
 
@@ -116,9 +123,10 @@ The AI agent is a central innovation of SIVeL 3:
    pre-alerts are not published.
 
 **Pre-alert market (prices in credits):** the full spending table is in section 5. In the
-market: **buying/publishing a pre-alert 100 credits** and **reward for a verified alert
-200–500 credits** (always an incentive, never income: every purchase pays more than it
-charges).
+market: **send a proposal 20 credits** (AI analysis), **acquire the author's pre-alert in
+its first 24 h 20 credits**, **buy a pre-alert in the general market 60 credits** and
+**reward for a verified alert 200–500 credits** (always an incentive, never income: every
+purchase pays more than it charges).
 
 Citizens browse the available pre-alerts on an interactive map. To access the full
 details they pay in credits. After the purchase they investigate, improve and submit the
@@ -133,7 +141,7 @@ USDT, received for free every month (allowance) and earned through contributions
 
 | Tier | Access | Cost | Audience |
 | :---- | :---- | :---- | :---- |
-| **Accredited victim** | Full access to their cases, no quota, no credits | $0 |
+| **Accredited victim** | Free detail of every case where their `person_id` is a victim, no quota, no credits; other operations charged | $0 |
 Victims and verified relatives |
 | **General public (no wallet)** | Map (zoom and pan libre) with **3 case details/day** and **5 filter changes/day**; past those limits it asks for a wallet | $0 |
 Occasional visitors |
@@ -154,7 +162,9 @@ priority support) | Purchased credits | Governments, universities |
   never revealed**, not even to whoever buys credits or exports.
 - **The free monthly allowance** exists because the service costs money. It is not an
   economic barrier to basic access; it is a way of sustaining it.
-- **Victims are exempt** from the allowance and from credits.
+- **Accredited victims are exempt** from the allowance and from credits only for the
+  detail of every case where their `person_id` is a victim; purchases and other credit
+  operations are charged normally.
 - **What is never limited is the map**: zoom, pan, counts and aggregates are free and
   rate-capped only; the anonymous daily limits are on filter **changes** (5) and case
   **details** (3), each counted once, not per tile or per request.
@@ -176,26 +186,32 @@ it is paid in advance and **it is only charged if the operation succeeds**.
 | Export (JSON or XRLAT) | **50** | the structured case, serialized |
 | Consultation day | **300** | 24 h without counting per case (reference: CINEP press archive, COP 12,000/day) |
 | API | **0.5 per call; 500 per 1,000** | automated access |
-| Buying a pre-alert | **100** | full view of the proposed case |
-| AI extraction + pre-alert | **100** | computation and registration of the pre-alert |
+| Send proposal (URL or notes) | **20** | automatic AI analysis; refunded if the agent fails (or the case is already duplicated), not refunded on `sin_caso` (which offers an operator appeal) |
+| Acquire the author's pre-alert (24 h) | **20** | additional to the 20 of the analysis (40 total versus 60 in the market); 24 h priority |
+| Buying a pre-alert in the market | **60** | full view of the proposed case |
 | Human review + pre-alert | **100** | non-refundable; if accepted, the pre-alert is bought by whoever paid |
 | Reward for a verified alert | **200–500** | score 2–5; incentive, not income |
 
 **Gas rules.** Every wallet receives **100 free credits per month** (not accumulable), and
-without purchases its balance never exceeds 100; accredited victims are exempt; the debit
-happens when the operation completes, with an idempotent reference; every debit stores the
-rule applied and the **version of the table** (like an EVM *gas schedule*); country and role
-multiply the gas, not the unit; there are no refunds. Anonymous visitors have their own
-daily limits without credits: **3 case details** and **5 filter changes per day**.
+without purchases its balance never exceeds 100; accredited victims are exempt only from
+the detail of cases where their `person_id` is a victim; the debit happens when the
+operation completes, with an idempotent reference; every debit stores the rule applied and
+the **version of the table** (like an EVM *gas schedule*); country and role multiply the
+gas, not the unit; there are no refunds, except the proposal analysis when the agent fails
+or the case is already duplicated. Anonymous visitors have their own daily limits without
+credits: **3 case details** and **5 filter changes per day**.
 
 **Country and role.** learn.tg already returns `countryId` (passport nationality) in its
 verification; SIVeL 3 can receive the country and the multiplier from there. Today SIVeL
 3's `/api/verify` discards the country on purpose (data minimization), so it would have
 to be extended for professional users.
 
-**Buying credits.** For now with USDT (`/api/credits/purchase`, pending
-`CREDITS_TREASURY_ADDRESS`); later, acquiring USDT with Nequi-Bancolombia through an
-outsourced service.
+**Buying credits.** For now with USDT (`/api/credits/purchase`, requires
+`CREDITS_TREASURY_ADDRESS`); purchase is **hidden** (2026-12-14) and enabled only for
+wallets in `TEST_BUY_CREDITS`, or in the temporary test whitelist
+`SIVEL3_PURCHASE_WALLETS` when defined. Free, earned or granted credits can be spent
+without any whitelist. Later, acquiring USDT with Nequi-Bancolombia through an outsourced
+service.
 
 **Export and license.** **Cases** are CC BY and therefore can be exported and copied
 (with the request that the license not be changed); what does not allow copying is the

@@ -5,6 +5,7 @@ import { MemoryNonceStore, sha256Hex, verifyAction } from '@pasosdejesus/m/auth/
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { diasParaTomar, isDocumenterWallet } from '@/lib/documenter'
 import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
+import { liberarDraftsVencidos } from '@/lib/prealerts'
 
 /** Nonces de las acciones firmadas por el documentador. */
 const nonces = new MemoryNonceStore()
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
     const offset = (page - 1) * limit
 
     const db = newKyselyPostgresql()
+    await liberarDraftsVencidos(db)
 
     // Un borrador cuya ventana exclusiva venció ya está en el mercado (R-#72).
     await liberarBorradoresVencidos(db)
@@ -91,6 +93,9 @@ export async function GET(req: NextRequest) {
         'source_summary',
         'created_at',
         'price_credits',
+        'price_rule',
+        sql<string>`priority_until`.as('priority_until'),
+        'origin',
         sql<string>`json_data->>'titulo'`.as('titulo'),
         sql<string>`json_data->>'fecha'`.as('fecha'),
         sql<string>`json_data->>'departamento'`.as('departamento'),

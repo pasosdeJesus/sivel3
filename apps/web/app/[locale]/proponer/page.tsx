@@ -5,12 +5,15 @@ import { useParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { useWallet } from '@/contexts/WalletContext'
+import { buyPreAlert } from '@/lib/buyPreAlert'
 
 const tS = {
   en: {
     title: 'Propose a pre-alert',
     intro:
-      'Paste the URL of a news story or your own notes describing an event of political violence. The documentation assistant reads it and creates a private pre-alert: only you see it until you pay 1 USDT on the map.',
+      'Paste the URL of a news story or your own notes describing an event of political violence. The documentation assistant reads it and creates a private pre-alert: only you see it until you decide to acquire it.',
+    costNote:
+      'Sending costs 20 credits for the automatic analysis. If the agent fails, they are returned; if the result is “no case”, the 20 credits are non-refundable. If the model finds a case, you can acquire the pre-alert for 20 more credits during 24 hours; after that it goes to the market for 60 credits.',
     modeUrl: 'News URL',
     modeNotas: 'My notes',
     urlLabel: 'URL of the news story',
@@ -20,10 +23,22 @@ const tS = {
     needWallet: 'Connect your wallet to propose a pre-alert.',
     submit: 'Propose',
     submitting: 'Analyzing… (this can take up to a minute)',
-    success: 'Pre-alert created',
-    payHint:
-      'It is private until you pay 1 USDT on the map: you will not see the case the model proposes until then. Open the map, select your pre-alert and pay; then you can complete it.',
-    openMap: 'Open the map to pay',
+    success: 'Pre-alert ready',
+    priorityHint:
+      'You have 24 h of priority to acquire it for 20 credits (only you see the case until then). If you do not acquire it, it moves to the market for 60 credits.',
+    acquire: 'Acquire pre-alert for 20 credits',
+    acquiring: 'Charging credits…',
+    acquired: 'Pre-alert acquired. You can see and complete it in your dashboard.',
+    release: 'No, move it to the market',
+    releasing: 'Releasing…',
+    released: 'Pre-alert moved to the market (60 credits).',
+    noCaseTitle: 'No case was identified',
+    noCase:
+      'The analysis used your 20 credits and is non-refundable. If you believe it is a case, send an appeal to the operator.',
+    appeal: 'Appeal to the operator',
+    appealing: 'Sending appeal…',
+    appealed: 'Appeal sent to the operator.',
+    openMap: 'Open the map',
     openDashboard: 'See my pre-alerts',
     another: 'Propose another',
     error: 'Could not create the pre-alert',
@@ -34,7 +49,9 @@ const tS = {
   es: {
     title: 'Propón una prealerta',
     intro:
-      'Pega el URL de una noticia o tus propios apuntes sobre un hecho de violencia política. El asistente de documentación lo lee y crea una prealerta privada: sólo tú la ves hasta que pagues 1 USDT en el mapa.',
+      'Pega el URL de una noticia o tus propios apuntes sobre un hecho de violencia política. El asistente de documentación lo lee y crea una prealerta privada: sólo tú la ves hasta que decidas adquirirla.',
+    costNote:
+      'El envío cuesta 20 créditos por el análisis automático. Si el agente falla, se devuelven; si el resultado es «sin caso», los 20 créditos no son reembolsables. Si el modelo encuentra un caso, puedes adquirir la prealerta por 20 créditos más durante 24 horas; después pasa al mercado por 60 créditos.',
     modeUrl: 'URL de noticia',
     modeNotas: 'Mis notas',
     urlLabel: 'URL de la noticia',
@@ -44,10 +61,22 @@ const tS = {
     needWallet: 'Conecta tu billetera para proponer una prealerta.',
     submit: 'Proponer',
     submitting: 'Analizando… (puede tardar hasta un minuto)',
-    success: 'Prealerta creada',
-    payHint:
-      'Queda privada hasta que pagues 1 USDT en el mapa: no verás el caso que propone el modelo hasta entonces. Abre el mapa, selecciona tu prealerta y paga; después podrás completarla.',
-    openMap: 'Abrir el mapa para pagar',
+    success: 'Prealerta lista',
+    priorityHint:
+      'Tienes 24 h de prioridad para adquirirla por 20 créditos (sólo tú ves el caso hasta entonces). Si no la adquieres, pasa al mercado por 60 créditos.',
+    acquire: 'Adquirir prealerta por 20 créditos',
+    acquiring: 'Cobrando créditos…',
+    acquired: 'Prealerta adquirida. Puedes verla y completarla en tu tablero.',
+    release: 'No, pasarla al mercado',
+    releasing: 'Liberando…',
+    released: 'Prealerta pasada al mercado (60 créditos).',
+    noCaseTitle: 'No se identificó un caso',
+    noCase:
+      'El análisis consumió tus 20 créditos y no es reembolsable. Si crees que sí es un caso, envía una apelación al operador.',
+    appeal: 'Enviar apelación al operador',
+    appealing: 'Enviando apelación…',
+    appealed: 'Apelación enviada al operador.',
+    openMap: 'Abrir el mapa',
     openDashboard: 'Ver mis prealertas',
     another: 'Proponer otra',
     error: 'No se pudo crear la prealerta',
@@ -77,12 +106,30 @@ export default function ProponerPage() {
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [creada, setCreada] = useState<number | null>(null)
+  const [prioridadHasta, setPrioridadHasta] = useState<string | null>(null)
+  const [saldo, setSaldo] = useState<number | null>(null)
+  const [sinCaso, setSinCaso] = useState(false)
+  const [apelada, setApelada] = useState(false)
+  const [apelando, setApelando] = useState(false)
+  const [adquiriendo, setAdquiriendo] = useState(false)
+  const [adquirida, setAdquirida] = useState(false)
+  const [liberando, setLiberando] = useState(false)
+  const [liberada, setLiberada] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
 
   const puedeEnviar =
     modo === 'url' ? /^https?:\/\/\S+$/i.test(url.trim()) : notas.trim().length >= 150
 
+  const cuerpoPropuesta = () =>
+    JSON.stringify(modo === 'url' ? { url: url.trim() } : { texto: notas.trim() })
+
   const proponer = async () => {
     setError(null)
+    setAviso(null)
+    setSinCaso(false)
+    setApelada(false)
+    setAdquirida(false)
+    setLiberada(false)
     if (!provider || !effectiveAddress) {
       setError(t('needWallet'))
       return
@@ -93,9 +140,7 @@ export default function ProponerPage() {
     }
     setEnviando(true)
     try {
-      const cuerpo = JSON.stringify(
-        modo === 'url' ? { url: url.trim() } : { texto: notas.trim() },
-      )
+      const cuerpo = cuerpoPropuesta()
       const timestamp = Math.floor(Date.now() / 1000)
       const nonce = crypto.randomUUID()
       const mensaje = `propuesta:${await sha256Hex(cuerpo)}:${timestamp}:${nonce}`
@@ -116,15 +161,123 @@ export default function ProponerPage() {
         body: cuerpo,
       })
       const datos = await res.json().catch(() => null)
+      if (res.status === 422 && datos?.code === 'sin_caso') {
+        setSinCaso(true)
+        setError(datos.error || t('noCase'))
+        return
+      }
       if (!res.ok || !datos?.pre_alert_id) {
-        throw new Error(datos?.error || datos?.code || `HTTP ${res.status}`)
+        const sufijo = res.status >= 500 ? ' (créditos devueltos)' : ''
+        throw new Error(`${datos?.error || datos?.code || `HTTP ${res.status}`}${sufijo}`)
       }
       setCreada(Number(datos.pre_alert_id))
+      setPrioridadHasta(datos.priority_until || null)
+      setSaldo(datos.saldo ?? null)
     } catch (e: any) {
       setError(e?.message || t('error'))
     } finally {
       setEnviando(false)
     }
+  }
+
+  const adquirir = async () => {
+    if (!creada || !effectiveAddress || !provider) return
+    setError(null)
+    setAviso(null)
+    setAdquiriendo(true)
+    try {
+      const r = await buyPreAlert(creada, effectiveAddress, locale, provider)
+      setAdquirida(true)
+      setAviso(`${t('acquired')} (${r.priceCredits} créditos, saldo ${r.saldo})`)
+    } catch (e: any) {
+      setError(e?.message || t('error'))
+    } finally {
+      setAdquiriendo(false)
+    }
+  }
+
+  const liberar = async () => {
+    if (!creada || !effectiveAddress || !provider) return
+    setError(null)
+    setAviso(null)
+    setLiberando(true)
+    try {
+      const timestamp = Math.floor(Date.now() / 1000)
+      const nonce = crypto.randomUUID().replace(/-/g, '')
+      const mensaje = `liberar:${creada}:${timestamp}:${nonce}`
+      const signature = (await provider.request({
+        method: 'personal_sign',
+        params: [mensaje, effectiveAddress],
+      })) as string
+      const res = await fetch(`/api/pre-alerts/${creada}/release`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-buyer-address': effectiveAddress,
+          'x-buyer-signature': signature,
+          'x-buyer-timestamp': String(timestamp),
+          'x-buyer-nonce': nonce,
+        },
+        body: JSON.stringify({}),
+      })
+      const datos = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(datos?.error || `HTTP ${res.status}`)
+      setLiberada(true)
+      setAviso(t('released'))
+    } catch (e: any) {
+      setError(e?.message || t('error'))
+    } finally {
+      setLiberando(false)
+    }
+  }
+
+  const apelar = async () => {
+    if (!effectiveAddress || !provider) return
+    setError(null)
+    setApelando(true)
+    try {
+      const cuerpo = cuerpoPropuesta()
+      const timestamp = Math.floor(Date.now() / 1000)
+      const nonce = crypto.randomUUID()
+      const mensaje = `apelacion:${await sha256Hex(cuerpo)}:${timestamp}:${nonce}`
+      const signature = (await provider.request({
+        method: 'personal_sign',
+        params: [mensaje, effectiveAddress],
+      })) as string
+      const res = await fetch('/api/propuestas/apelacion', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Citizen-Address': effectiveAddress,
+          'X-Citizen-Signature': signature,
+          'X-Citizen-Timestamp': String(timestamp),
+          'X-Citizen-Nonce': nonce,
+        },
+        body: cuerpo,
+      })
+      const datos = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(datos?.error || `HTTP ${res.status}`)
+      setApelada(true)
+      setAviso(t('appealed'))
+    } catch (e: any) {
+      setError(e?.message || t('error'))
+    } finally {
+      setApelando(false)
+    }
+  }
+
+  const reiniciar = () => {
+    setCreada(null)
+    setPrioridadHasta(null)
+    setSaldo(null)
+    setSinCaso(false)
+    setApelada(false)
+    setAdquirida(false)
+    setLiberada(false)
+    setAviso(null)
+    setError(null)
+    setUrl('')
+    setNotas('')
   }
 
   if (!isConnected) {
@@ -143,9 +296,33 @@ export default function ProponerPage() {
         <div>
           <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-sm text-gray-600 mt-2">{t('intro')}</p>
+          <p className="text-xs text-amber-700 mt-2">{t('costNote')}</p>
         </div>
 
-        {creada ? (
+        {sinCaso ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t('noCaseTitle')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-gray-700">{t('noCase')}</p>
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              {aviso && <p className="text-sm text-green-700">{aviso}</p>}
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  onClick={apelar}
+                  disabled={apelando || apelada}
+                  data-testid="propuesta-apelar"
+                >
+                  {apelando ? t('appealing') : apelada ? t('appealed') : t('appeal')}
+                </Button>
+                <Button variant="outline" onClick={reiniciar}>
+                  {t('another')}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : creada ? (
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
@@ -153,32 +330,55 @@ export default function ProponerPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-sm text-gray-700">{t('payHint')}</p>
-              <div className="flex flex-wrap gap-3">
-                <a
-                  className="inline-block bg-blue-600 text-white px-4 py-2 rounded font-medium hover:bg-blue-700 transition-colors"
-                  href={`/${locale}/cases/osmmap`}
-                  data-testid="propuesta-pagar"
-                >
-                  {t('openMap')}
-                </a>
-                <a
-                  className="inline-block border border-blue-600 text-blue-700 px-4 py-2 rounded font-medium hover:bg-blue-50 transition-colors"
-                  href={`/${locale}/dashboard`}
-                >
-                  {t('openDashboard')}
-                </a>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setCreada(null)
-                    setUrl('')
-                    setNotas('')
-                  }}
-                >
-                  {t('another')}
-                </Button>
-              </div>
+              {!adquirida && !liberada && (
+                <p className="text-sm text-gray-700">{t('priorityHint')}</p>
+              )}
+              {prioridadHasta && !adquirida && !liberada && (
+                <p className="text-xs text-gray-500">
+                  {new Date(prioridadHasta).toLocaleString()}
+                  {saldo !== null ? ` · ${saldo}` : ''}
+                </p>
+              )}
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              {aviso && <p className="text-sm text-green-700">{aviso}</p>}
+              {!adquirida && !liberada && (
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    onClick={adquirir}
+                    disabled={adquiriendo}
+                    data-testid="propuesta-adquirir"
+                  >
+                    {adquiriendo ? t('acquiring') : t('acquire')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={liberar}
+                    disabled={liberando}
+                    data-testid="propuesta-liberar"
+                  >
+                    {liberando ? t('releasing') : t('release')}
+                  </Button>
+                </div>
+              )}
+              {(adquirida || liberada) && (
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    className="inline-block border border-blue-600 text-blue-700 px-4 py-2 rounded font-medium hover:bg-blue-50 transition-colors"
+                    href={`/${locale}/dashboard`}
+                  >
+                    {t('openDashboard')}
+                  </a>
+                  <a
+                    className="inline-block border border-blue-600 text-blue-700 px-4 py-2 rounded font-medium hover:bg-blue-50 transition-colors"
+                    href={`/${locale}/cases/osmmap`}
+                  >
+                    {t('openMap')}
+                  </a>
+                  <Button variant="outline" onClick={reiniciar}>
+                    {t('another')}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -230,6 +430,7 @@ export default function ProponerPage() {
               <p className="text-xs text-gray-500">{t('privacy')}</p>
 
               {error && <p className="text-sm text-red-600">{error}</p>}
+              {aviso && <p className="text-sm text-green-700">{aviso}</p>}
 
               <Button
                 className="w-full"

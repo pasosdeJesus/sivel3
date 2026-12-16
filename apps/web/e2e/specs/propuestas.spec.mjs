@@ -1,15 +1,16 @@
 // Propuesta de ciudadano (R-#20/R-#22): URL de noticia o notas propias →
-// borrador privado que se paga en el mapa.
+// borrador privado con 24 h de prioridad para el autor (análisis IA: 20 créditos).
 //
 // La billetera que firma puede ser cualquiera (la del spec):
 //
 //   SITE_URL=https://sivel.xyz:9001 TEST_PRIVATE_KEY="$(cat ~/.config/sivel3-e2e/documenter.key)" \
 //     bin/m test:e2e propuestas
 //
-// CONSUME hasta 2 borradores por corrida (el límite es 5 por billetera y día) y
-// usa el agente real (descarga + modelo) a través del sitio. El mismo caso ya
-// propuesto responde `409 duplicada`, así que repetir la corrida no duplica.
-// `PROPUESTA_URL` cambia el URL de prueba; se descarga una vez y luego se
+// CONSUME hasta 2 análisis (20 créditos cada uno, de los 100 gratis del mes), 2
+// borradores (el límite es 5 por billetera y día) y usa el agente real (descarga
+// + modelo) a través del sitio. El mismo caso ya propuesto responde `409
+// duplicada` (con devolución de los 20 créditos), así que repetir la corrida no
+// duplica. `PROPUESTA_URL` cambia el URL de prueba; se descarga una vez y luego se
 // reutiliza el texto guardado.
 import { createHash, randomUUID } from 'node:crypto'
 import { initTestEnv } from '@pasosdejesus/m/e2e'
@@ -124,8 +125,17 @@ async function main() {
   if (notas.status === 201 && notas.json?.pre_alert_id && notas.json?.status === 'draft') {
     idNotas = notas.json.pre_alert_id
     ok(`notas → borrador #${idNotas}`)
-    if (notas.json.payment?.amount === '1000000') ok('pago indicado: 1 USDT')
-    else fail('la respuesta no indica el pago de 1 USDT')
+    const cobrado =
+      Number(notas.json.analysis_cost) === 20 &&
+      Number(notas.json.price_credits) === 20 &&
+      notas.json.price_rule === 'prealerta:autor:20' &&
+      Boolean(notas.json.priority_until)
+    if (cobrado) ok('análisis cobrado: 20 créditos; prioridad del autor 20 créditos por 24 h')
+    else fail(`la respuesta no indica el cobro de 20 créditos y la prioridad: ${JSON.stringify(notas.json)}`)
+    if (notas.json.payment === undefined) ok('sin pago en USDT')
+    else fail('la respuesta todavía indica un pago USDT')
+  } else if (notas.status === 402 && notas.json?.code === 'creditos_insuficientes') {
+    fail('sin créditos para el análisis: 20 créditos requeridos')
   } else if (notas.status === 409 && notas.json?.code === 'duplicada' && notas.json?.pre_alert_id) {
     idNotas = notas.json.pre_alert_id
     ok(`notas → caso ya propuesto (#${idNotas}), sin duplicar`)
@@ -139,6 +149,8 @@ async function main() {
   if (url.status === 201 && url.json?.pre_alert_id && url.json?.status === 'draft') {
     idUrl = url.json.pre_alert_id
     ok(`URL → borrador #${idUrl}`)
+  } else if (url.status === 402 && url.json?.code === 'creditos_insuficientes') {
+    fail('sin créditos para el análisis: 20 créditos requeridos')
   } else if (url.status === 409 && url.json?.code === 'duplicada' && url.json?.pre_alert_id) {
     idUrl = url.json.pre_alert_id
     ok(`URL → caso ya propuesto (#${idUrl}), sin duplicar`)

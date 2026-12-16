@@ -135,6 +135,21 @@ describe('canal de socio con learn.tg', () => {
     expect(Object.keys({ verificado })).toEqual(['verificado'])
   })
 
+  it('conserva gniBand y bandCutsVersion sin el nombre ni el país', async () => {
+    process.env.LEARNTG_AUTHPARTNER_PRIVATE_KEY = LLAVE_SOCIO
+    const m = await modulo()
+    const info = await m.verificarEnLearnTgDetallado(WALLET, async () =>
+      respuesta({
+        verified: true,
+        name: 'Nombre Real',
+        countryId: 170,
+        gniBand: 3,
+        bandCutsVersion: 2,
+      }),
+    )
+    expect(info).toEqual({ verificado: true, banda: 3, promedioBanda: null, bandCutsVersion: 2 })
+  })
+
   it('cachea el booleano 5 minutos y no repite la llamada', async () => {
     process.env.LEARNTG_AUTHPARTNER_PRIVATE_KEY = LLAVE_SOCIO
     const m = await modulo()

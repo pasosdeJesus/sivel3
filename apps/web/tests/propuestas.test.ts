@@ -7,6 +7,12 @@ const LLAVE_CIUDADANO = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f46
 const CIUDADANO = privateKeyToAccount(LLAVE_CIUDADANO)
 
 const mockLlamarAgente = vi.fn()
+const creditosControl = {
+  gastoOk: true,
+  saldo: 100,
+  gastos: [] as any[],
+  devoluciones: [] as any[],
+}
 
 vi.mock('@/lib/sivel3agent', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/sivel3agent')>()
@@ -14,6 +20,27 @@ vi.mock('@/lib/sivel3agent', async (importOriginal) => {
     ...real,
     agenteConfigurado: () => true,
     llamarAgente: (...args: unknown[]) => mockLlamarAgente(...args),
+  }
+})
+
+vi.mock('@/lib/creditos', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/creditos')>()
+  return {
+    ...real,
+    cuotaMensual: async () => ({ ok: true, duplicada: false, saldo: creditosControl.saldo, periodo: '2026-12', monto: 100 }),
+    gastar: async (_db: unknown, opciones: any) => {
+      creditosControl.gastos.push(opciones)
+      if (!creditosControl.gastoOk) {
+        return { ok: false, motivo: 'sin_saldo', saldo: creditosControl.saldo }
+      }
+      creditosControl.saldo -= opciones.creditos
+      return { ok: true, motivo: 'ok', saldo: creditosControl.saldo }
+    },
+    acreditar: async (_db: unknown, opciones: any) => {
+      creditosControl.devoluciones.push(opciones)
+      creditosControl.saldo += opciones.creditos
+      return { ok: true, duplicada: false, saldo: creditosControl.saldo }
+    },
   }
 })
 
@@ -122,6 +149,10 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
   beforeEach(async () => {
     vi.resetModules()
     mockLlamarAgente.mockReset()
+    creditosControl.gastoOk = true
+    creditosControl.saldo = 100
+    creditosControl.gastos = []
+    creditosControl.devoluciones = []
     const { resetRateLimits } = await import('@/lib/rateLimit')
     resetRateLimits()
   })
@@ -148,12 +179,27 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(res.status).toBe(201)
     expect(json.pre_alert_id).toBe(21)
     expect(json.status).toBe('draft')
-    expect(json.payment.amount).toBe('1000000')
+    expect(json.price_credits).toBe(20)
+    expect(json.price_rule).toBe('prealerta:autor:20')
+    expect(json.analysis_cost).toBe(20)
+    expect(json.priority_until).toBeTruthy()
+    expect(json.payment).toBeUndefined()
+    expect(creditosControl.gastos).toHaveLength(1)
+    expect(creditosControl.gastos[0]).toMatchObject({
+      creditos: 20,
+      motivo: 'propuesta_analisis',
+      regla: 'propuesta:analisis:20',
+      gasVersion: 2,
+    })
     expect(fake.capturado.tabla).toBe('pre_alert')
     expect(fake.capturado.valores.status).toBe('draft')
+    expect(fake.capturado.valores.origin).toBe('citizen')
     expect(fake.capturado.valores.publisher_wallet).toBe(CIUDADANO.address.toLowerCase())
     expect(fake.capturado.valores.source_urls).toBe('["https://ejemplo.test/nota"]')
     expect(fake.capturado.valores.event_hash).toMatch(/^0x[0-9a-f]{64}$/)
+    expect(fake.capturado.valores.price_credits).toBe(20)
+    expect(fake.capturado.valores.price_rule).toBe('prealerta:autor:20')
+    expect(fake.capturado.valores.priority_until).toBeInstanceOf(Date)
 
     const extraer = mockLlamarAgente.mock.calls[2][0]
     expect(extraer.ruta).toBe('/api/revision/extraer')
@@ -182,7 +228,7 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(JSON.parse(extraer.cuerpo)).toMatchObject({ origen: 'notas' })
   })
 
-  it('responde 422 sin_caso si el modelo no propone un caso', async () => {
+  it('responde 422 sin_caso no reembolsable y ofrece apelación', async () => {
     const fake = crearDb({})
     estado.db = fake.db
     for (const respuesta of agenteNotas([])) mockLlamarAgente.mockResolvedValueOnce(respuesta)
@@ -195,8 +241,65 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
       body: cuerpo,
     })
     const res = await (POST as Ruta['POST'])(req)
+    const body = await res.json()
     expect(res.status).toBe(422)
-    expect((await res.json()).code).toBe('sin_caso')
+    expect(body).toMatchObject({
+      code: 'sin_caso',
+      no_reembolsable: true,
+      creditos: 20,
+      apelacion: '/api/propuestas/apelacion',
+    })
+    expect(creditosControl.gastos).toHaveLength(1)
+    expect(creditosControl.devoluciones).toHaveLength(0)
+  })
+
+  it('devuelve los 20 créditos si el agente falla', async () => {
+    const fake = crearDb({})
+    estado.db = fake.db
+    mockLlamarAgente.mockResolvedValueOnce({
+      status: 500,
+      contentType: 'application/json',
+      headers: {},
+      body: JSON.stringify({ error: 'caido' }),
+    })
+
+    const { POST } = await import('@/app/api/propuestas/route')
+    const cuerpo = JSON.stringify({ texto: 'x'.repeat(200) })
+    const req = new NextRequest('http://localhost/api/propuestas', {
+      method: 'POST',
+      headers: await firmar(cuerpo),
+      body: cuerpo,
+    })
+    const res = await (POST as Ruta['POST'])(req)
+    expect(res.status).toBe(502)
+    expect(creditosControl.gastos).toHaveLength(1)
+    expect(creditosControl.devoluciones).toHaveLength(1)
+    expect(creditosControl.devoluciones[0]).toMatchObject({
+      creditos: 20,
+      motivo: 'devolucion',
+      regla: 'propuesta:devolucion',
+    })
+  })
+
+  it('responde 402 creditos_insuficientes sin llamar al agente', async () => {
+    const fake = crearDb({})
+    estado.db = fake.db
+    creditosControl.gastoOk = false
+    creditosControl.saldo = 5
+
+    const { POST } = await import('@/app/api/propuestas/route')
+    const cuerpo = JSON.stringify({ texto: 'x'.repeat(200) })
+    const req = new NextRequest('http://localhost/api/propuestas', {
+      method: 'POST',
+      headers: await firmar(cuerpo),
+      body: cuerpo,
+    })
+    const res = await (POST as Ruta['POST'])(req)
+    const body = await res.json()
+    expect(res.status).toBe(402)
+    expect(body.code).toBe('creditos_insuficientes')
+    expect(body.creditos).toBe(20)
+    expect(mockLlamarAgente).not.toHaveBeenCalled()
   })
 
   it('responde 409 si el caso ya tiene una prealerta', async () => {
@@ -216,6 +319,11 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(res.status).toBe(409)
     expect(json.code).toBe('duplicada')
     expect(json.pre_alert_id).toBe(33)
+    expect(creditosControl.devoluciones).toHaveLength(1)
+    expect(creditosControl.devoluciones[0]).toMatchObject({
+      creditos: 20,
+      motivo: 'devolucion',
+    })
   })
 
   it('aplica la cuota de 5 borradores por día', async () => {
@@ -233,6 +341,7 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(res.status).toBe(429)
     expect((await res.json()).code).toBe('cuota_borradores')
     expect(mockLlamarAgente).not.toHaveBeenCalled()
+    expect(creditosControl.gastos).toHaveLength(0)
   })
 
   it('rechaza url y notas en la misma propuesta', async () => {

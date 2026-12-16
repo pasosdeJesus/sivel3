@@ -81,8 +81,9 @@ quedan registradas para posibles donaciones a su caso, y futuras reparaciones o
 asistencia sin necesidad de mantener su información personal en línea. Si por
 seguridad o privacidad lo prefieren, pueden solicitar que el nombre de la
 víctima sea anonimizado en sivel.xyz (permanente o temporalmente). **Las
-víctimas acreditadas tienen acceso completo a sus casos sin pago alguno, sin
-cuota y sin créditos.**
+víctimas acreditadas tienen gratis el detalle de todos los casos donde figure
+como víctima su `person_id`, sin cuota y sin créditos; las compras y demás
+operaciones se cobran normalmente.**
 
 ### 3.2 Roles operativos
 
@@ -130,9 +131,11 @@ la sección correspondiente de sivel.xyz con certificación blockchain.
    que no se publiquen pre-alertas redundantes.
 
 **Mercado de pre-alertas (precios en créditos):** la tabla completa de gasto está en
-la sección 5. En el mercado: **comprar/publicar una pre-alerta 100 créditos** y
-**recompensa por alerta verificada 200–500 créditos** (siempre incentivo, nunca ingreso:
-cada compra paga más de lo que cobra).
+la sección 5. En el mercado: **enviar una propuesta 20 créditos** (análisis IA),
+**adquirir la prealerta del autor en sus primeras 24 h 20 créditos** y **comprar una
+prealerta en el mercado general 60 créditos**; **recompensa por alerta verificada
+200–500 créditos** (siempre incentivo, nunca ingreso: cada compra paga más de lo que
+cobra).
 
 Los ciudadanos navegan por las pre-alertas disponibles en un mapa interactivo.
 Para acceder a los detalles completos, pagan en créditos. Tras la compra,
@@ -170,7 +173,9 @@ agregados y exportación.
   directos) **nunca se revela**, ni siquiera a quien compra créditos o exporta.
 - **La cuota gratuita mensual** existe porque el servicio cuesta. No es una
   barrera económica para el acceso básico; es una forma de sostenerlo.
-- **Las víctimas están exentas** de la cuota y de los créditos.
+- **Las víctimas acreditadas están exentas** de la cuota y de los créditos sólo en el
+  detalle de los casos donde figure su `person_id`; las compras y demás operaciones se
+  cobran normalmente.
 - **Lo que nunca se limita es el mapa**: el zoom, el desplazamiento, los conteos y los
   agregados son gratuitos y sólo tienen tope de tasa; los límites diarios del anónimo son
   sobre **cambios de filtro** (5) y **detalles de caso** (3), contados una vez cada uno, no
@@ -193,16 +198,19 @@ consume, se paga por adelantado y **sólo se cobra si la operación prospera**.
 | Exportar (JSON o XRLAT) | **50** | el caso estructurado serializado |
 | Día de consulta | **300** | 24 h sin contar por caso (referencia: archivo de prensa del CINEP, COP 12.000/día) |
 | API | **0,5 por llamada; 500 por 1.000** | acceso automatizado |
-| Comprar una pre-alerta | **100** | vista completa del caso propuesto |
-| Extracción IA + prealerta | **100** | cómputo y alta de la prealerta |
+| Enviar propuesta (URL o notas) | **20** | análisis automático con el modelo de IA; se devuelve si el agente falla o el caso ya está duplicado, no se devuelve si sale `sin_caso` (que ofrece apelación al operador) |
+| Adquirir prealerta del autor (24 h) | **20** | adicional a los 20 del análisis (40 total frente a 60 del mercado); prioridad de 24 h |
+| Comprar una pre-alerta en el mercado | **60** | vista completa del caso propuesto |
 | Revisión humana + prealerta | **100** | no reembolsable; si acepta, la prealerta queda comprada por quien pagó |
 | Recompensa por alerta verificada | **200–500** | score 2–5; incentivo, no ingreso |
 
 **Reglas del gas.** Cada billetera recibe **100 créditos gratis al mes** (no acumulables) y
-sin compras su saldo nunca supera 100; víctimas acreditadas exentas; el débito se hace al
+sin compras su saldo nunca supera 100; las víctimas acreditadas están exentas sólo del
+detalle de los casos donde figure su `person_id`; el débito se hace al
 completar la operación y con una referencia idempotente; cada débito guarda la regla
 aplicada y la **versión de la tabla** (como un *gas schedule* de la EVM); país y rol
-multiplican el gas, no la unidad; no hay devoluciones. Los visitantes anónimos tienen sus
+multiplican el gas, no la unidad; no hay devoluciones, salvo el análisis de una propuesta
+cuando falla el agente o el caso ya está duplicado. Los visitantes anónimos tienen sus
 propios límites diarios sin créditos: **3 detalles de caso** y **5 cambios de filtro al
 día**.
 
@@ -211,9 +219,11 @@ verificación; SIVeL 3 puede recibir el país y el multiplicador desde ahí. Hoy
 `/api/verify` de SIVeL 3 descarta el país a propósito (minimización de datos), así que
 habría que ampliarlo para los usuarios profesionales.
 
-**Compra de créditos.** Por ahora con USDT (`/api/credits/purchase`, pendiente
-`CREDITS_TREASURY_ADDRESS`); más adelante, adquisición de USDT con Nequi-Bancolombia a
-través de un servicio tercerizado.
+**Compra de créditos.** Por ahora con USDT (`/api/credits/purchase`, requiere
+`CREDITS_TREASURY_ADDRESS`); está oculta (2026-12-14) y sólo la habilitan las billeteras
+de `TEST_BUY_CREDITS` o la lista temporal `SIVEL3_PURCHASE_WALLETS` cuando está definida.
+Los créditos gratuitos, ganados o aprobados se pueden gastar sin lista blanca. Más
+adelante, adquisición de USDT con Nequi-Bancolombia a través de un servicio tercerizado.
 
 **Exportación y licencia.** Los **casos** son CC BY y por eso se pueden exportar y copiar
 (con la oración de que no cambie la licencia); el que no permite copiar es el **archivo de

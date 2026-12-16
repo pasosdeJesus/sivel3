@@ -1,24 +1,33 @@
+import { createHash, randomBytes } from 'node:crypto'
 import { sql, type Kysely } from 'kysely'
 
-import { CUOTA_MENSUAL, GAS_VERSION } from '@/lib/precios'
+import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 
 // Créditos de uso (R-#17, R-#72): el libro mayor es la fuente de verdad.
 //
-// - 100 créditos por USDT al comprar; el precio en USDT depende de la banda de
-//   ingreso de quien compra (ver `lib/precios.ts`).
-// - Ficha de caso fuera de la cuota: 4 créditos. Comprar una prealerta: 100.
+// - Los créditos por USDT dependen de la banda de ingreso de quien compra (ver
+//   `lib/precios.ts` y `creditosPorUSDT`).
+// - Ficha de caso fuera de la cuota: 4 créditos. Comprar una prealerta: 60 en el
+//   mercado o 20 para el autor dentro de sus primeras 24 h.
 // - 100 créditos gratis por billetera y mes, no acumulables (`cuotaMensual`).
 // - Estipendio del documentador: 4.000 créditos/mes (`DOCUMENTER_WALLETS`).
 // - `reference` es única: reintentar una compra, un cobro o el cron no duplica el
 //   asiento, y cada asiento guarda la regla y la versión de la tabla (`gas_version`).
 export const CREDITOS_POR_USDT = 100
 export const CREDITO_DETALLE = 4
+export const CREDITO_CASO = GAS.caso
+export const CREDITO_EXPORTACION = GAS.exportacion
+export const CREDITO_DIA_CONSULTA = GAS.dia_consulta
+export const CREDITOS_API_PACK = GAS.api_por_mil_llamadas
+export const LLAMADAS_API_PACK = 1000
+export const CREDITO_PROPUESTA_ANALISIS = GAS.propuesta_analisis
 export const CREDITOS_ESTIPENDIO = 4000
 
 export type MotivoCredito =
   | 'compra'
   | 'estipendio'
   | 'detalle'
+  | 'caso'
   | 'ajuste'
   | 'cuota'
   | 'prealerta'
@@ -26,14 +35,18 @@ export type MotivoCredito =
   | 'exportacion'
   | 'consulta'
   | 'filtro'
+  | 'dia_consulta'
   | 'api'
+  | 'propuesta_analisis'
+  | 'revision_humana'
+  | 'devolucion'
 
 export interface Asiento {
   wallet: string
   creditos: number
   motivo: MotivoCredito
   referencia: string
-  /** Regla de la tabla de precios que justifica el monto (`prealerta:base`). */
+  /** Regla de la tabla de precios que justifica el monto (`prealerta:mercado:60`). */
   regla?: string
   /** Versión de la tabla de precios usada al cobrar o acreditar. */
   gasVersion?: number
@@ -182,4 +195,163 @@ export async function cuotaMensual(
     regla: 'cuota:mensual',
   })
   return { ...acreditacion, periodo, monto: CUOTA_MENSUAL }
+}
+
+export interface AsientoHistorial {
+  id: number
+  delta: number
+  reason: string
+  reference: string
+  gas_version: number | null
+  rule: string | null
+  created_at: Date | string | null
+}
+
+/*** Últimos movimientos del libro mayor de una billetera (R-#17). */
+export async function historialDe(
+  db: Kysely<any>,
+  wallet: string,
+  limite = 50,
+): Promise<AsientoHistorial[]> {
+  const tope = Math.min(Math.max(Math.floor(limite) || 50, 1), 200)
+  const filas = await db
+    .selectFrom('credit_ledger')
+    .select(['id', 'delta', 'reason', 'reference', 'gas_version', 'rule', 'created_at'])
+    .where('wallet', '=', wallet.toLowerCase())
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(tope)
+    .execute()
+  return filas as AsientoHistorial[]
+}
+
+/*** Fecha de expiración del día de consulta de una billetera, o null. */
+export async function expiraPaseDia(
+  db: Kysely<any>,
+  wallet: string,
+): Promise<Date | null> {
+  const fila = await db
+    .selectFrom('credit_day_pass')
+    .select('expires_at')
+    .where('wallet', '=', wallet.toLowerCase())
+    .executeTakeFirst()
+  return fila?.expires_at ? new Date(fila.expires_at) : null
+}
+
+/*** ¿La billetera tiene un día de consulta activo (24 h sin contar por caso)? */
+export async function tienePaseDia(
+  db: Kysely<any>,
+  wallet: string,
+  ahora = new Date(),
+): Promise<boolean> {
+  const fila = await db
+    .selectFrom('credit_day_pass')
+    .select('expires_at')
+    .where('wallet', '=', wallet.toLowerCase())
+    .executeTakeFirst()
+  if (!fila?.expires_at) return false
+  return new Date(fila.expires_at).getTime() > ahora.getTime()
+}
+
+/*** Otorga o renueva un día de consulta por 24 horas desde ahora. */
+export async function otorgarPaseDia(
+  db: Kysely<any>,
+  wallet: string,
+  ahora = new Date(),
+): Promise<{ wallet: string; expires_at: Date }> {
+  const direccion = wallet.toLowerCase()
+  const expira = new Date(ahora.getTime() + 24 * 60 * 60 * 1000)
+  const fila = await db
+    .insertInto('credit_day_pass')
+    .values({
+      wallet: direccion,
+      expires_at: expira,
+      created_at: ahora,
+      updated_at: ahora,
+    })
+    .onConflict((oc) =>
+      oc.column('wallet').doUpdateSet({
+        expires_at: expira,
+        updated_at: ahora,
+      }),
+    )
+    .returning('expires_at')
+    .executeTakeFirst()
+  return { wallet: direccion, expires_at: fila?.expires_at ? new Date(fila.expires_at) : expira }
+}
+
+function hashApiKey(apiKey: string): string {
+  return createHash('sha256').update(apiKey).digest('hex')
+}
+
+/*** Crea una clave de API con llamadas prepagadas para una billetera (R-#72). */
+export async function crearApiKey(
+  db: Kysely<any>,
+  wallet: string,
+  llamadas = LLAMADAS_API_PACK,
+): Promise<{ api_key: string; wallet: string; calls_remaining: number }> {
+  const direccion = wallet.toLowerCase()
+  const apiKey = `sivel3_${randomBytes(24).toString('hex')}`
+  const hash = hashApiKey(apiKey)
+  await db
+    .insertInto('credit_api_key')
+    .values({
+      key_hash: hash,
+      wallet: direccion,
+      calls_remaining: llamadas,
+    })
+    .execute()
+  return { api_key: apiKey, wallet: direccion, calls_remaining: llamadas }
+}
+
+/*** Suma de llamadas de API prepagadas activas de una billetera. */
+export async function llamadasApiDe(
+  db: Kysely<any>,
+  wallet: string,
+): Promise<number> {
+  const filas = await db
+    .selectFrom('credit_api_key')
+    .select('calls_remaining')
+    .where('wallet', '=', wallet.toLowerCase())
+    .where('revoked_at', 'is', null)
+    .execute()
+  return filas.reduce((total: number, fila: any) => total + Number(fila.calls_remaining || 0), 0)
+}
+
+export async function consumirLlamadaApi(
+  db: Kysely<any>,
+  apiKey: string,
+): Promise<{ ok: boolean; remaining: number }> {
+  const hash = hashApiKey(apiKey)
+  const fila = await db
+    .selectFrom('credit_api_key')
+    .select(['id', 'calls_remaining'])
+    .where('key_hash', '=', hash)
+    .where('revoked_at', 'is', null)
+    .executeTakeFirst()
+  if (!fila) return { ok: false, remaining: 0 }
+
+  const descontada = await db
+    .updateTable('credit_api_key')
+    .set((eb: any) => ({ calls_remaining: eb('calls_remaining', '-', 1) }))
+    .where('id', '=', fila.id)
+    .where('calls_remaining', '>=', 1)
+    .returning('calls_remaining')
+    .executeTakeFirst()
+  if (!descontada) return { ok: false, remaining: 0 }
+  return { ok: true, remaining: Number(descontada.calls_remaining) }
+}
+
+export async function revocarApiKey(
+  db: Kysely<any>,
+  apiKey: string,
+): Promise<boolean> {
+  const resultado = await db
+    .updateTable('credit_api_key')
+    .set({ revoked_at: new Date() as any })
+    .where('key_hash', '=', hashApiKey(apiKey))
+    .where('revoked_at', 'is', null)
+    .returning('id')
+    .executeTakeFirst()
+  return Boolean(resultado)
 }

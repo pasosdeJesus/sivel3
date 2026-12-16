@@ -117,6 +117,12 @@ specs. Treat it as a **test** key: it only holds testnet funds.
 - **RPC**: pass `NEXT_PUBLIC_RPC_URL` explicitly to `http()`. The default Forno
   endpoint rejects writes, and the Alchemy endpoint used in `apps/.env` is
   IP-whitelisted.
+- **Purchase whitelist**: buying credits (`POST /api/credits/purchase`) is hidden
+  by default; it is enabled only for `TEST_BUY_CREDITS` (comma-separated
+  wallets, `*` in a sandbox; otherwise `404 compra_no_disponible`). The optional
+  `SIVEL3_PURCHASE_WALLETS` temporary test list is also honored when defined
+  (`403 compras_no_habilitadas` outside it). Free, earned or granted credits can
+  be spent normally without being in the list.
 
 ## 4. Local run modes
 

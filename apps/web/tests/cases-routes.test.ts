@@ -11,6 +11,11 @@ vi.mock('@/lib/sesion', async (real) => ({
   leerSesion: () => (sesionControl.wallet ? { wallet: sesionControl.wallet } : null),
 }))
 vi.mock('@/lib/learnTgPartner', () => ({ verificarEnLearnTg: async () => false }))
+vi.mock('@/lib/victimas', () => ({ esVictimaDeCaso: async () => false }))
+vi.mock('@/lib/creditos', async (real) => ({
+  ...(await real<typeof import('@/lib/creditos')>()),
+  tienePaseDia: async () => false,
+}))
 
 // A5: the Kysely mock comes from `@pasosdejesus/m/test-utils` (the global
 // `tests/setup.ts` already mocks `kysely` with this same singleton). The factory

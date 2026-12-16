@@ -1,13 +1,17 @@
+import { createHash } from 'node:crypto'
+import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
-import { createPublicClient, http, parseAbi } from 'viem'
+import { createPublicClient, http, parseAbi, verifyMessage } from 'viem'
 import { celo, celoSepolia } from 'viem/chains'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
 import { cuotaMensual, gastar, saldoDe } from '@/lib/creditos'
-import { precioPrealerta, type RolPrecio } from '@/lib/precios'
+import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
+import { precioPrealerta } from '@/lib/precios'
 import { exigirRequisito } from '@/lib/requisitos'
 import { leerSesion } from '@/lib/sesion'
 import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
+import { liberarDraftsVencidos, prioridadVigente } from '@/lib/prealerts'
 
 const network = (process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'celo' : 'celoSepolia') as 'celo' | 'celoSepolia'
 const viemChain = network === 'celo' ? celo : celoSepolia
@@ -101,10 +105,15 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid ID' }, { status: 400 })
     }
 
-    const body = (await req.json()) as {
+    const texto = await req.text()
+    let body: {
       buyer_wallet?: string
       tx_hash?: string
-      rol?: RolPrecio
+    }
+    try {
+      body = JSON.parse(texto)
+    } catch {
+      return NextResponse.json({ error: 'Cuerpo no es JSON', code: 'json_invalido' }, { status: 400 })
     }
 
     if (!body.buyer_wallet) {
@@ -132,14 +141,65 @@ export async function POST(
     const guardia = await exigirRequisito(req, 'prealerta:comprar', { wallet, sesion })
     if (!guardia.ok) return guardia.respuesta
 
+    // La compra con créditos exige una firma EIP-191 del comprador (R-#72): el
+    // borrador sólo se reserva con créditos firmados por quien paga.
+    if (!body.tx_hash) {
+      const firmante = (req.headers.get('x-buyer-address') || '').toLowerCase()
+      const firma = req.headers.get('x-buyer-signature') || ''
+      const timestamp = Number(req.headers.get('x-buyer-timestamp') || 0)
+      const nonce = req.headers.get('x-buyer-nonce') || ''
+      if (!firmante || !firma || !timestamp || nonce.length < 8) {
+        return NextResponse.json(
+          { error: 'Falta la firma del comprador', code: 'sin_firma' },
+          { status: 401 },
+        )
+      }
+      if (firmante !== wallet) {
+        return NextResponse.json(
+          { error: 'La firma no corresponde a buyer_wallet', code: 'billetera_distinta' },
+          { status: 401 },
+        )
+      }
+      if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > VENTANA_FIRMA_S) {
+        return NextResponse.json({ error: 'Firma vencida', code: 'firma_vencida' }, { status: 401 })
+      }
+      const hashCuerpo = createHash('sha256').update(texto).digest('hex')
+      const mensaje = `comprar:${preAlertId}:${hashCuerpo}:${timestamp}:${nonce}`
+      let valida = false
+      try {
+        valida = await verifyMessage({
+          address: wallet as `0x${string}`,
+          message: mensaje,
+          signature: firma as `0x${string}`,
+        })
+      } catch {
+        valida = false
+      }
+      if (!valida) {
+        return NextResponse.json({ error: 'Firma inválida', code: 'firma_invalida' }, { status: 401 })
+      }
+      if (!nonceNuevo(nonce)) {
+        return NextResponse.json(
+          { error: 'La acción ya se envió', code: 'nonce_repetido' },
+          { status: 401 },
+        )
+      }
+    }
     const db = newKyselyPostgresql()
+    await liberarDraftsVencidos(db)
 
     // La ventana exclusiva de la propuesta es de 24 h; al vencer, la compra cualquiera.
     await liberarBorradoresVencidos(db)
 
     const preAlert = await db
       .selectFrom('pre_alert')
-      .select(['id', 'status', 'publisher_wallet'])
+      .select([
+        'id',
+        'status',
+        'publisher_wallet',
+        'created_at',
+        sql<Date | null>`priority_until`.as('priority_until'),
+      ])
       .where('id', '=', preAlertId)
       .executeTakeFirst()
 
@@ -174,6 +234,9 @@ export async function POST(
         { status: 403 },
       )
     }
+
+    const esAutorPrioritario =
+      preAlert.status === 'draft' && publicador === wallet && prioridadVigente(preAlert)
 
     // El pago: créditos (VISION.md §5) o, como legado, un `tx_hash` de 1 USDT.
     let txHash: string | null = null
@@ -216,7 +279,7 @@ export async function POST(
       txHash = body.tx_hash
       priceRule = 'prealerta:legacy_usdt'
     } else {
-      const precio = precioPrealerta({ rol: body.rol })
+      const precio = precioPrealerta({ ambito: esAutorPrioritario ? 'autor' : 'mercado' })
       priceCredits = precio.creditos
       priceRule = precio.regla
 
@@ -259,8 +322,9 @@ export async function POST(
         tx_hash: txHash,
         price_credits: priceCredits,
         price_rule: priceRule,
+        priority_until: null,
         updated_at: new Date() as unknown as string,
-      })
+      } as any)
       .where('id', '=', preAlertId)
       .execute()
 

@@ -17,8 +17,9 @@ export const GAS = {
   exportacion: 50,
   dia_consulta: 300,
   api_por_mil_llamadas: 500,
-  prealerta: 100,
-  extraccion_ia: 100,
+  propuesta_analisis: 20,
+  prealerta_autor: 20,
+  prealerta_mercado: 60,
   revision_humana: 100,
   detalle: 4,
 } as const
@@ -100,7 +101,7 @@ export function usdtPorCreditos(creditos: number, banda: BandaIngreso | null): n
 
 /**
  * USDT por 100 créditos según la banda que publica learn.tg (`gniBand` +
- * `bandCutsVersion`, learn.tg R-#312/R-#313). El precio sale de `promedioBanda ÷ 22.250`
+ * `bandCutsVersion`, learn.tg R-#312/R-#313). El precio sale de `promedioBanda ÷ 25.541,21`
  * cuando learn.tg publica el promedio de la banda; si no, se usa la tabla de respaldo.
  * Si la versión de los cortes no es la que esta tabla conoce, **no se aplica una banda
  * vieja en silencio**: se cobra la tarifa sin verificar hasta revisar la tabla
@@ -147,8 +148,6 @@ export function reglaCompra(
   return `compra:banda:${banda}@${BANDAS_CORTES_VERSION}`
 }
 
-export type RolPrecio = 'ciudadano' | 'documentador' | 'victima'
-
 export interface PrecioPrealerta {
   creditos: number
   regla: string
@@ -156,18 +155,18 @@ export interface PrecioPrealerta {
 }
 
 /**
- * Precio de comprar una prealerta. Las víctimas acreditadas están exentas de cuota y
- * de créditos (VISION.md §3.1 y §5); el precio por rol más fino sigue abierto en
- * R-#72 (pregunta 1), así que hoy todos los demás pagan el precio base.
+ * Precio de adquirir una prealerta: 20 créditos adicionales para el autor que la
+ * propuso y la mantiene el modelo dentro de su ventana de 24 h (tras pagar los
+ * 20 del análisis, su costo total es 40 frente a 60 del mercado); 60 créditos en
+ * el mercado general. Las víctimas acreditadas no tienen compras gratis (R-#74).
  */
 export function precioPrealerta(
-  opciones: { rol?: RolPrecio; banda?: BandaIngreso | null } = {},
+  opciones: { ambito?: 'autor' | 'mercado'; banda?: BandaIngreso | null } = {},
 ): PrecioPrealerta {
-  const rol = opciones.rol ?? 'ciudadano'
-  if (rol === 'victima') {
-    return { creditos: 0, regla: 'prealerta:victima_exenta', gasVersion: GAS_VERSION }
+  if (opciones.ambito === 'autor') {
+    return { creditos: GAS.prealerta_autor, regla: 'prealerta:autor:20', gasVersion: GAS_VERSION }
   }
-  return { creditos: GAS.prealerta, regla: 'prealerta:base', gasVersion: GAS_VERSION }
+  return { creditos: GAS.prealerta_mercado, regla: 'prealerta:mercado:60', gasVersion: GAS_VERSION }
 }
 
 /** Recompensa por una prealerta verificada: `score × 100`; 0 y 1 no pagan. */

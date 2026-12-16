@@ -9,6 +9,7 @@
 //   SITE_URL=http://localhost:4000 bin/m test:e2e prealert-buy
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
 import { siteBase } from '../helpers/site.mjs'
+import { comprarFirmado } from '../helpers/prealerta.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
@@ -42,17 +43,14 @@ async function main() {
   if (noBuyer.status === 400) ok('missing buyer_wallet rejected (400)')
   else fail(`expected 400 without buyer_wallet, got ${noBuyer.status} ${JSON.stringify(noBuyer.json)}`)
 
-  // Without tx_hash the purchase is charged in credits: an unknown/absent row or an
-  // empty balance cannot be a free reservation (400/404/402, never 200 here).
+  // Without tx_hash the purchase is charged in credits and requires the buyer signature.
   const noTx = await postJson(`${base}/api/pre-alerts/1/buy`, {
     buyer_wallet: account.address,
   })
-  // Cualquier 4xx sirve: sin `tx_hash` la compra no puede reservar gratis (400 datos,
-  // 402 créditos, 404 inexistente, 409 no disponible en este momento).
-  if (noTx.status >= 400 && noTx.status < 500) {
-    ok(`purchase without tx_hash does not reserve for free (${noTx.status})`)
+  if (noTx.status === 401 && noTx.json?.code === 'sin_firma') {
+    ok('credit purchase without buyer signature rejected (401 sin_firma)')
   } else {
-    fail(`expected a 4xx without tx_hash, got ${noTx.status} ${JSON.stringify(noTx.json)}`)
+    fail(`expected 401 sin_firma without signature, got ${noTx.status} ${JSON.stringify(noTx.json)}`)
   }
 
   // Unknown pre-alert → 404 (the row is missing before any chain verification).
@@ -64,14 +62,12 @@ async function main() {
   else fail(`expected 404 for unknown pre-alert, got ${missing.status} ${JSON.stringify(missing.json)}`)
 
   // Positive path: buy with credits. The test wallet receives its 100 free credits
-  // of the month, so a base-priced pre-alert (100) can be reserved without paying.
+  // of the month, so a market pre-alert (60) can be reserved without paying USDT.
   const pendingId = process.env.PENDING_PREALERT_ID
     ? parseInt(process.env.PENDING_PREALERT_ID, 10)
     : null
   if (pendingId) {
-    const res = await postJson(`${base}/api/pre-alerts/${pendingId}/buy`, {
-      buyer_wallet: account.address,
-    })
+    const res = await comprarFirmado(base, pendingId, account)
     const body = res.json ?? {}
     const cobrado = body.status === 'reserved' && Number(body.price_credits) >= 0
     const sinSaldo = res.status === 402 && body.code === 'creditos_insuficientes'

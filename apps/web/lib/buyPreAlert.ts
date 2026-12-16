@@ -8,6 +8,10 @@
 import { avisarCreditos } from '@/lib/creditosEventos'
 import { debugLog, logger } from '@/lib/debug'
 
+export interface Eip1193Like {
+  request(args: { method: string; params?: unknown[] }): Promise<unknown>
+}
+
 const tS = {
   en: {
     verifying: 'Charging credits…',
@@ -34,25 +38,51 @@ export interface BuyPreAlertResult {
   saldo: number
 }
 
+async function sha256Hex(texto: string): Promise<string> {
+  const datos = new TextEncoder().encode(texto)
+  const hash = await crypto.subtle.digest('SHA-256', datos)
+  return Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+}
+
 /**
  * Compra (reserva) una prealerta cobrando sus créditos. Necesita la billetera
- * compradora, no el proveedor EIP-1193: el cobro es un asiento en el libro mayor.
+ * compradora y, cuando existe, el proveedor EIP-1193 para firmar
+ * `comprar:{id}:{sha256(cuerpo)}:{timestamp}:{nonce}`.
  */
 export async function buyPreAlert(
   preAlertId: number,
   effectiveAddress: `0x${string}`,
   locale: string = 'en',
+  provider?: Eip1193Like,
 ): Promise<BuyPreAlertResult> {
   const t = (k: keyof typeof tS.en) => (tS[locale as keyof typeof tS]?.[k] || tS.en[k]) as string
 
   logger.info(`[buyPreAlert #${preAlertId}] ${t('verifying')}`, 'buyPreAlert')
 
+  const cuerpo = JSON.stringify({ buyer_wallet: effectiveAddress })
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (provider) {
+    const timestamp = Math.floor(Date.now() / 1000)
+    const nonce = crypto.randomUUID().replace(/-/g, '')
+    const mensaje = `comprar:${preAlertId}:${await sha256Hex(cuerpo)}:${timestamp}:${nonce}`
+    const signature = (await provider.request({
+      method: 'personal_sign',
+      params: [mensaje, effectiveAddress],
+    })) as string
+    headers['x-buyer-address'] = effectiveAddress
+    headers['x-buyer-signature'] = signature
+    headers['x-buyer-timestamp'] = String(timestamp)
+    headers['x-buyer-nonce'] = nonce
+  }
+
   let res: Response
   try {
     res = await fetch(`/api/pre-alerts/${preAlertId}/buy`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ buyer_wallet: effectiveAddress }),
+      headers,
+      body: cuerpo,
     })
   } catch (e) {
     debugLog(`buyPreAlert #${preAlertId} network error`, { error: String(e) })
