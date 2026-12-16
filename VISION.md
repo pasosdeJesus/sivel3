@@ -51,34 +51,33 @@ remembering that we do not share the sources of information.
 ### 3.1 Community roles
 
 - **General public (no wallet)**: explores the map freely (zoom and pan are never
-  limited). Without a wallet it has daily allowances while it stays anonymous: up to **5
-  filter changes** and up to **3 case details per day**; when either limit is spent, the
-  site asks for a wallet. No credits.
-- **General public (with a wallet)**: the whole map (filter changes cost 2 credits each),
-  case details (16/month, then 4 credits each) and the **100 free credits per month**
-  allowance. Full access with credits.
+  limited). Without a wallet it has limited daily allowances for filter changes and case
+  details while it stays anonymous; when either allowance is spent, the site asks for a
+  wallet. No credits.
+- **General public (with a wallet)**: the whole map, case details and the free monthly
+  credit allowance. Full access with credits.
 - **Citizens (reporters)**: browse the available pre-alerts, buy access to a pre-alert
   with credits, investigate the event with their own sources, improve the pre-alert with
   verified information (photos, exact location, testimonies) and submit it as a
   **citizen alert**. If it is verified, they receive a reward in credits from the alerts
   and documenters fund (subject to availability). They can also submit direct alerts
   without going through a pre-alert if they have first-hand information about a case the
-  AI agent has not found. A proposal (URL or notes) pays 20 credits for the automatic
+  AI agent has not found. A proposal (URL or notes) pays credits for the automatic
   analysis; if the agent fails or the case is already duplicated the credits are
-  refunded, if the result is `sin_caso` they are not refunded and an operator appeal is
-  offered. When a case is found, the author has 24 h to acquire it for 20 more credits;
-  afterwards it goes to the market for 60 credits.
+  refunded, if no case is found they are not refunded and an operator appeal is offered.
+  When a case is found, the author has a first-priority window to acquire it before it
+  goes to the market.
 - **Victims or relatives**: can **register** and **claim a case** that already exists
   (already published by the Data Bank) and meet a documenter or validator to have it
-  verified. Accreditation is keyed by the `msip_persona.id` (`person_id`) the victim
-  appears with in `sivel2_gen_victima`. By doing so they receive **credits** and, if the
-  victims fund allows it, up to **5 USDT**; if the fund is short at the moment of
-  crediting, they wait in a queue until there is availability. Their wallets are recorded
+  verified. Accreditation is tied to the victim's person record in the case database.
+  By doing so they receive **credits** and, if the victims fund allows it, welcome
+  support in USDT; if the fund is short at the moment of accreditation, they wait in a
+  queue until there is availability. Their wallets are recorded
   for possible donations to their case, and for future reparations or assistance without
   having to keep their personal information online. If security or privacy so requires,
   they can ask for the victim's name to be anonymized on sivel.xyz (permanently or
   temporarily). **Accredited victims have free access to the detail of every case where
-  that `person_id` is a victim, with no quota and no credits; purchases and other credit
+  they appear as victims, with no quota and no credits; purchases and other credit
   operations are charged normally.**
 
 ### 3.2 Operational roles
@@ -88,8 +87,8 @@ remembering that we do not share the sources of information.
   methodology and the Data Bank conceptual framework) and publishes them in a section of
   sivel.xyz.
 - **Documenters**: investigate citizen alerts, turn them into structured cases and take
-  part in peer review. **Their role is defined in the database, not by an SBT**, because
-  besides trust it depends on them doing effective work on the platform. They receive
+  part in peer review. **Their role depends on their effective work on the platform**,
+  not only on trust or a token. They receive
   **monthly credits** and, if there is USDT in the fund for them, also USDT (if there is
   none, no debt is left). If the system reaches financial stability, they will receive a
   monthly stipend instead of payment per case. In Colombia, members of the Network of
@@ -122,11 +121,11 @@ The AI agent is a central innovation of SIVeL 3:
 4. **Checks for duplicates** by consulting the existing database, making sure redundant
    pre-alerts are not published.
 
-**Pre-alert market (prices in credits):** the full spending table is in section 5. In the
-market: **send a proposal 20 credits** (AI analysis), **acquire the author's pre-alert in
-its first 24 h 20 credits**, **buy a pre-alert in the general market 60 credits** and
-**reward for a verified alert 200–500 credits** (always an incentive, never income: every
-purchase pays more than it charges).
+**Pre-alert market:** citizens can send a proposal for analysis, acquire the author's
+pre-alert during a priority window, buy a pre-alert in the general market and receive a
+reward for a verified alert (always an incentive, never income: every purchase pays more
+than it charges). The current prices are operational parameters documented in
+`doc/design.md`.
 
 Citizens browse the available pre-alerts on an interactive map. To access the full
 details they pay in credits. After the purchase they investigate, improve and submit the
@@ -139,79 +138,49 @@ SIVeL 3 uses a **credit system that is spent per operation**. Credits are bought
 USDT, received for free every month (allowance) and earned through contributions
 (rewards).
 
-| Tier | Access | Cost | Audience |
-| :---- | :---- | :---- | :---- |
-| **Accredited victim** | Free detail of every case where their `person_id` is a victim, no quota, no credits; other operations charged | $0 |
-Victims and verified relatives |
-| **General public (no wallet)** | Map (zoom and pan libre) with **3 case details/day** and **5 filter changes/day**; past those limits it asks for a wallet | $0 |
-Occasional visitors |
-| **General public (with wallet)** | Map with filter changes at **2 credits** each + free monthly allowance of **100 credits** (not accumulable) | $0 until the allowance runs out | Users registered with a wallet |
-| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits |
-Academics, journalists |
-| **Professional** (verified wallet) | Expanded professional fee + full API |
-Purchased credits | NGOs, security companies |
-| **Institutional** (verified wallet of the representative) | Custom (bulk export,
-priority support) | Purchased credits | Governments, universities |
+Access is graduated in tiers. The general public can always see the map and the basic
+information; researchers and institutions use a credit system for structured access,
+automated access and bulk operations. Accredited victims access free of charge the detail
+of every case where they appear as victims, with no quota and no credits; purchases and
+other credit operations are charged normally. The detailed tier table and current
+allowances are in `doc/design.md`.
 
 **Access rules:**
 
-- **The original news item is free at its source** (for now, the CINEP Data Bank with
-  URLs such as `https://base.nocheyniebla.org/casos/<id>`). What spends credits is
-  **structured access**: the case with metadata, filters, aggregates and export.
+- **The original news item is free at its source** (for now, the CINEP Data Bank). What
+  spends credits is **structured access**: the case with metadata, filters, aggregates and
+  export.
 - **The confidential source** (citizens' notes, documenters, direct testimonies) **is
   never revealed**, not even to whoever buys credits or exports.
 - **The free monthly allowance** exists because the service costs money. It is not an
   economic barrier to basic access; it is a way of sustaining it.
 - **Accredited victims are exempt** from the allowance and from credits only for the
-  detail of every case where their `person_id` is a victim; purchases and other credit
+  detail of every case where they appear as victims; purchases and other credit
   operations are charged normally.
 - **What is never limited is the map**: zoom, pan, counts and aggregates are free and
-  rate-capped only; the anonymous daily limits are on filter **changes** (5) and case
-  **details** (3), each counted once, not per tile or per request.
+  rate-capped only; anonymous daily limits apply to filter changes and case details, each
+  counted once, not per tile or per request.
 - **When the anonymous limits are spent** the site asks for a wallet: from there the
-  operations spend the 100 free credits per month (which do not accumulate: without
-  purchases the balance never goes above 100) or purchased credits.
+  operations spend the free monthly credits (which do not accumulate) or purchased
+  credits.
 
 ### How credits are spent (gas per operation)
 
 Inspired by **EVM gas**: every operation has a cost measured by the resource it consumes,
-it is paid in advance and **it is only charged if the operation succeeds**.
+it is paid in advance and **it is only charged if the operation succeeds**. The concrete
+schedule of operations, prices and refunds is in `doc/design.md`. Every debit stores the
+rule applied and the version of the table (like an EVM *gas schedule*); country and role
+may multiply the gas, not the unit; refunds exist only for failed or duplicate proposal
+analyses, as detailed in `doc/design.md`.
 
-| Operation | Credits | What it includes |
-| --- | --- | --- |
-| Map with filters and aggregates | **0** (rate capped) | public shop window; zoom and pan free |
-| Filter change (wallet) | **2** | after the 5 free changes/day without a wallet; only when the filter changes, not on pan or zoom |
-| Case sheet | **4** | date, location, facts, alleged perpetrators, number of victims, acts with category and sources; after the monthly free quota of the wallet (16, or 24 verified) |
-| Structured case | **10** | the above plus the victim records (affiliation, social sector, profession, age range, sex, sexual orientation, ethnicity, church, organization, armed organization, state link, children, notes), collective victims, acts with alleged perpetrator, context and observations. Names only if the victim did not ask for anonymity; the document is not published |
-| Export (JSON or XRLAT) | **50** | the structured case, serialized |
-| Consultation day | **300** | 24 h without counting per case (reference: CINEP press archive, COP 12,000/day) |
-| API | **0.5 per call; 500 per 1,000** | automated access |
-| Send proposal (URL or notes) | **20** | automatic AI analysis; refunded if the agent fails (or the case is already duplicated), not refunded on `sin_caso` (which offers an operator appeal) |
-| Acquire the author's pre-alert (24 h) | **20** | additional to the 20 of the analysis (40 total versus 60 in the market); 24 h priority |
-| Buying a pre-alert in the market | **60** | full view of the proposed case |
-| Human review + pre-alert | **100** | non-refundable; if accepted, the pre-alert is bought by whoever paid |
-| Reward for a verified alert | **200–500** | score 2–5; incentive, not income |
+**Country and role.** learn.tg verification can inform the user's country and role so
+that credit pricing is proportional to capacity while minimizing personal data. The
+current handling of that information is documented in `doc/design.md`.
 
-**Gas rules.** Every wallet receives **100 free credits per month** (not accumulable), and
-without purchases its balance never exceeds 100; accredited victims are exempt only from
-the detail of cases where their `person_id` is a victim; the debit happens when the
-operation completes, with an idempotent reference; every debit stores the rule applied and
-the **version of the table** (like an EVM *gas schedule*); country and role multiply the
-gas, not the unit; there are no refunds, except the proposal analysis when the agent fails
-or the case is already duplicated. Anonymous visitors have their own daily limits without
-credits: **3 case details** and **5 filter changes per day**.
-
-**Country and role.** learn.tg already returns `countryId` (passport nationality) in its
-verification; SIVeL 3 can receive the country and the multiplier from there. Today SIVeL
-3's `/api/verify` discards the country on purpose (data minimization), so it would have
-to be extended for professional users.
-
-**Buying credits.** For now with USDT (`/api/credits/purchase`, requires
-`CREDITS_TREASURY_ADDRESS`); purchase is **hidden** (2026-12-14) and enabled only for
-wallets in `TEST_BUY_CREDITS`, or in the temporary test whitelist
-`SIVEL3_PURCHASE_WALLETS` when defined. Free, earned or granted credits can be spent
-without any whitelist. Later, acquiring USDT with Nequi-Bancolombia through an outsourced
-service.
+**Buying credits.** Credits are currently bought with USDT; later they may be acquired
+through local payment services. Free, earned or granted credits can be spent normally.
+Operational details of the purchase, its current availability and its price bands are in
+`doc/design.md` and `doc/environments.md`.
 
 **Export and license.** **Cases** are CC BY and therefore can be exported and copied
 (with the request that the license not be changed); what does not allow copying is the
@@ -258,14 +227,10 @@ Every row is a percentage of the **USDT received for buying credits** (100% = th
 of that purchase). The credits a citizen receives as a reward are not money leaving the
 system: they are credits that the system issues and that are spent inside the platform.
 
-**Implementation:** the split is calculated on the income from credit purchases; the USDT
-reaches the project treasury (`CREDITS_TREASURY_ADDRESS`) and the operator distributes it
-according to the table. `SIVeL3RegionalDonationV2` keeps each region's balance and
-`withdraw` releases it to the destination the operator chooses, but **that is donation
-money**, reserved for the stipends of the documenters of that region. The Restoration
-Fund and the Church Fund (5% each) are pending. Rewards to citizens (200–500 credits per
-verified alert) are credited in the ledger, with no on-chain transaction and without
-touching `SIVeL3RewardEscrow`.
+**Implementation:** the split is calculated on income from credit purchases and the funds
+are managed by the operator. The Restoration Fund and the Church Fund (5% each) are
+funded by the unified tithe described below; technical details and current mechanisms are
+documented in `doc/design.md` and the corresponding requirements.
 
 **Cap mechanism:** if 30% of the monthly credit income for PdJ exceeds $1,500 USD, the
 surplus is distributed equally among the Restoration Fund, the Church Fund and each active
@@ -286,17 +251,13 @@ the stipends of its documenters.
 
 ## 7. Sustainability
 
-- **Buying credits with USDT is the real money intake.** `CREDITS_TREASURY_ADDRESS` must
-  be defined before enabling `/api/credits/purchase`.
-- **The purchase price of the credit varies with the income band** published by learn.tg
-  (`gniBand` + `bandCutsVersion`): the price is `gniBandAverage ÷ 25,541.21` USDT per 100
-  credits, rounded to 0.05 and floored at 0.10, which with the 2026-11 data gives 0.10 ·
-  0.15 · 0.35 · 1.00 · 2.75, and 3.05 when unverified (10% over the most expensive band).
-  `gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never
-  receives the country or the exact GNI. The divisor is the band-4 average, chosen so that
-  **Colombia pays 1.00 USDT per 100 credits**, the reference price in this section. Operations cost the same credits worldwide and
-  the reward stays at 200–500 credits. **That USDT from buying credits is what is split
-  according to the table in §6.**
+- **Buying credits with USDT is the real money intake.** The operational requirements
+  for enabling purchases are documented in `doc/design.md` and `doc/environments.md`.
+- **The purchase price of the credit varies with the income band** published by learn.tg,
+  so lower-income countries pay less and **Colombia is the reference price**. Operations
+  cost the same credits worldwide and rewards keep their incentive character. The exact
+  formula and current values are in `doc/design.md`. **That USDT from buying credits is
+  what is split according to the table in §6.**
 - **Credit income enters the tithe calculation** (5% churches, 5% Restoration Fund).
 - **The operator funds sivel.xyz from personal income** until the model reaches
   sustainable income.

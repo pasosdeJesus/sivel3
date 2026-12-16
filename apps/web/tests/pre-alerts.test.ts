@@ -1010,7 +1010,7 @@ describe('Pre-Alerts API', () => {
     it('acredita score × 100 créditos al comprador y no toca la cadena', async () => {
       const ts = Math.floor(Date.now() / 1000)
       mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'converted', buyer_wallet: BUYER_WALLET, origin: 'agente' })
+        .mockResolvedValueOnce({ id: 1, status: 'converted', buyer_wallet: BUYER_WALLET, origin: 'agent' })
         .mockResolvedValueOnce({ id: 21 })
         .mockResolvedValueOnce({ credits: 400 })
       mockExecute.mockResolvedValue(undefined)

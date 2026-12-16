@@ -259,14 +259,15 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at` |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
 | `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5) |
-| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version` |
+| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version`. Also records/attempts the unified tithe (5% to `LEARNTG_CHURCH_FUND_ADDRESS`, 5% to the Restoration Fund wallet from `RESTORATION_FUND_PRIVATE_KEY`) in `tithe_transfer` and retries the victim payout queue; missing addresses/keys leave rows `pendiente` without blocking the purchase |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
 | `/api/credits/history` | GET | Ledger movements for a wallet with `rule` and `gas_version` (limit ≤ 200) |
 | `/api/credits/use` | POST | Generic gas debit: `{wallet, operation, reference?}` with the amount fixed by `GAS` on the server |
 | `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge) |
 | `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet) |
-| `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation |
+| `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, default 5); GET also reports it when present |
+| `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
 
 ### Assistant proxy (`/api/asistente/[...ruta]`)
 
@@ -401,6 +402,18 @@ está definida); las demás reciben `404 compra_no_disponible` (o `403
 compras_no_habilitadas`). Para las habilitadas sigue el precio de banda de learn.tg
 (`gniBandAverage ÷ 25.541,21`, 3,05 USDT/100 créditos sin verificar) y exige
 `CREDITS_TREASURY_ADDRESS` (sin ella responde `503` en vez de inventar un destino).
+
+**Diezmo y Fondo de Restauración (R-#18/R-#19).** Cada compra de créditos verificada
+registra en `tithe_transfer` dos obligaciones idempotentes por `(source_tx_hash, kind)`:
+5% a la billetera del fondo de iglesias de learn.tg (`LEARNTG_CHURCH_FUND_ADDRESS`) y
+5% a la billetera del Fondo de Restauración derivada de `RESTORATION_FUND_PRIVATE_KEY`.
+Las transferencias las firma la tesorería (`CREDITS_TREASURY_PRIVATE_KEY` o
+`PRIVATE_KEY`, cuya dirección debe coincidir con `CREDITS_TREASURY_ADDRESS`); si falta
+dirección/llave o falla la red, la obligación queda `pendiente` y la compra responde 200. El
+mismo 5% del fondo financia el desembolso de bienvenida a víctimas acreditadas (5 USDT
+por omisión, `VICTIM_FUND_PAYOUT_USDT`): si no hay saldo o llave la víctima entra en
+`victim_fund_payout` (fila de espera) y se reintenta al recibir nuevos créditos, en la
+siguiente acreditación o con `POST /api/victims/fund/process`.
 
 ### Partner verification (`/api/verify`)
 

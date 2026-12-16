@@ -58,6 +58,7 @@ To understand the heart and direction of SIVeL 3, consult these foundational doc
 | **[PRINCIPLES.md](PRINCIPLES.md)** | **Ethical and foundational principles** (includes biblical foundation) | Team, collaborators, partners |
 | **[VISION.md](VISION.md)** | **Long-term strategic vision** and Web3 sustainability model (English) | Donors, technical community, institutional partners |
 | **[VISION-es.md](VISION-es.md)** | Spanish version of the strategic vision | Spanish-speaking partners, documenters, churches |
+| **[doc/design.md](doc/design.md)** | **Operational design details**: access tiers, credit gas schedule and prices, victim fund, tithe and distribution implementation | Developers, operators, reviewers |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | **Detailed technical architecture** (monorepo, contracts, migration) | Developers |
 | **[doc/environments.md](doc/environments.md)** | **Production site and test site, chains, wallets, deploy constraints, and health checks** | Operators, developers |
 
@@ -96,7 +97,7 @@ SIVeL 3 runs on a **decentralized donation model** through smart contracts on Ce
 | **Church Fund** | 5% | Verified pacifist churches, via learn.tg |
 | **Reinvestment** | 10% | Marketing, new features, hackathons |
 
-The 5% + 5% is the unified tithe described in [PRINCIPLES.md](PRINCIPLES.md). The contracts do not enforce these percentages: the USDT from credit purchases reaches the project treasury and the operator distributes it, so the split is operational and auditable. The Restoration Fund and the Church Fund are pending (https://gitlab.com/pasosdeJesus/sivel3/-/issues/18 and https://gitlab.com/pasosdeJesus/sivel3/-/issues/19).
+The 5% + 5% is the unified tithe described in [PRINCIPLES.md](PRINCIPLES.md). The contracts do not enforce these percentages: the USDT from credit purchases reaches the project treasury and the operator distributes it, so the split is operational and auditable. Operational details for the Restoration Fund and the Church Fund are in [doc/design.md](doc/design.md) and in the corresponding requirements (https://gitlab.com/pasosdeJesus/sivel3/-/issues/18 and https://gitlab.com/pasosdeJesus/sivel3/-/issues/19).
 
 *Full details in [VISION.md](VISION.md)*
 

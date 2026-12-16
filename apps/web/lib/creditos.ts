@@ -6,7 +6,7 @@ import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 // Créditos de uso (R-#17, R-#72): el libro mayor es la fuente de verdad.
 //
 // - Los créditos por USDT dependen de la banda de ingreso de quien compra (ver
-//   `lib/precios.ts` y `creditosPorUSDT`).
+//   `lib/precios.ts` y `creditosPorUsdt`).
 // - Ficha de caso fuera de la cuota: 4 créditos. Comprar una prealerta: 60 en el
 //   mercado o 20 para el autor dentro de sus primeras 24 h.
 // - 100 créditos gratis por billetera y mes, no acumulables (`cuotaMensual`).

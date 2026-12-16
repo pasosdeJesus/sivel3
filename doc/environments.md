@@ -99,8 +99,12 @@ ERC-1155 metadata on the test site (fixed 2026-10-18).
 | Variable              | Value in this checkout                       |
 | --------------------- | -------------------------------------------- |
 | `NEXT_PUBLIC_ADDRESS` | `0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C` |
-| `PRIVATE_KEY`         | the shared Hardhat test key (E2E signer)     |
-| `LEARNTG_ADDRESS`     | same address                                 |
+| `PRIVATE_KEY`         | the shared Hardhat test key (E2E signer; fallback treasury key for the tithe) |
+| `LEARNTG_ADDRESS`     | same address |
+| `LEARNTG_CHURCH_FUND_ADDRESS` | destination wallet of learn.tg's church fund (5% of credit income; address only) |
+| `RESTORATION_FUND_PRIVATE_KEY` | private key of the Restoration Fund wallet (receives 5% and signs victim payouts; server-only) |
+| `CREDITS_TREASURY_PRIVATE_KEY` | optional treasury key for the tithe transfers; fallback `PRIVATE_KEY`; must match `CREDITS_TREASURY_ADDRESS` |
+| `VICTIM_FUND_PAYOUT_USDT` | `5` by default; welcome payout to each accredited victim |
 
 It is registered on both the test site and the production site. On the test
 site it has activity (SBTs, donations, wallet profile) and is used for on-chain
@@ -123,6 +127,21 @@ specs. Treat it as a **test** key: it only holds testnet funds.
   `SIVEL3_PURCHASE_WALLETS` temporary test list is also honored when defined
   (`403 compras_no_habilitadas` outside it). Free, earned or granted credits can
   be spent normally without being in the list.
+- **Unified tithe (5% churches + 5% Restoration Fund)**: when a credit purchase is
+  verified, `POST /api/credits/purchase` transfers 5% of the USDT paid to the
+  learn.tg church fund address (`LEARNTG_CHURCH_FUND_ADDRESS`) and 5% to the
+  Restoration Fund wallet derived from `RESTORATION_FUND_PRIVATE_KEY`. The
+  transfers are signed by the treasury key (`CREDITS_TREASURY_PRIVATE_KEY` or
+  `PRIVATE_KEY`, whose address must match `CREDITS_TREASURY_ADDRESS`). If a key
+  or address is missing or the transfer fails, the obligation remains `pendiente`
+  in `tithe_transfer` (idempotent per source transaction) and the purchase still
+  succeeds. The Restoration Fund key also signs welcome payouts to accredited
+  victims (`VICTIM_FUND_PAYOUT_USDT`, default 5): if the balance is short the
+  payout stays in the `victim_fund_payout` queue and is retried on new credit
+  income, on the next accreditation, or by the operator via
+  `POST /api/victims/fund/process` (`x-credits-secret`). Keep
+  `RESTORATION_FUND_PRIVATE_KEY` and `CREDITS_TREASURY_PRIVATE_KEY` only in the
+  server `.env`, never in `NEXT_PUBLIC_*` or the repository.
 
 ## 4. Local run modes
 

@@ -10,6 +10,24 @@ vi.mock('@/.config/kysely.config', () => ({
   newKyselyPostgresql: () => (globalThis as unknown as Record<string, any>).__victimasPrueba.db,
 }))
 
+const fondoControl = vi.hoisted(() => ({
+  otorgado: [] as string[],
+  pago: {
+    estado: 'pendiente' as 'pendiente' | 'pagado',
+    monto_usdt: 5,
+    tx_hash: null as string | null,
+    error: null as string | null,
+    en_cola: true,
+  },
+}))
+vi.mock('@/lib/fondos', () => ({
+  otorgarFondoVictima: async (_db: unknown, wallet: string) => {
+    fondoControl.otorgado.push(wallet)
+    return fondoControl.pago
+  },
+  estadoPagoVictima: async () => null,
+}))
+
 interface Registro {
   wallet: string
   person_id: number | null
@@ -214,6 +232,7 @@ describe('/api/victims/accreditation', () => {
     process.env.DOCUMENTER_WALLETS = DOCUMENTER
     process.env.SIVEL3_CREDITS_SECRET = SECRETO
     process.env.NEXT_PUBLIC_ADDRESS = WALLET
+    fondoControl.otorgado = []
     mockVerifyMessage.mockReset()
     mockVerifyMessage.mockResolvedValue(true)
   })
@@ -235,7 +254,9 @@ describe('/api/victims/accreditation', () => {
       accredited: true,
       person_id: 12,
       accredited_via: 'operator',
+      fondo_victima: { estado: 'pendiente', monto_usdt: 5, en_cola: true },
     })
+    expect(fondoControl.otorgado).toEqual([WALLET.toLowerCase()])
 
     const consulta = await consultar()
     expect(consulta.res.status).toBe(200)

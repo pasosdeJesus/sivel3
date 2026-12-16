@@ -11,11 +11,23 @@ const control = {
     promedioBanda: number | null
     bandCutsVersion: number | null
   },
+  diezmos: [] as { txHash: string; montoUSDT: number }[],
+  cola: 0,
 }
 
 vi.mock('@/.config/kysely.config', () => ({ newKyselyPostgresql: () => ({}) }))
 vi.mock('@/lib/usdtTransfer', () => ({ verificarTransferenciaUSDT: async () => control.pago }))
 vi.mock('@/lib/learnTgPartner', () => ({ identidadEnLearnTg: async () => control.identidad }))
+vi.mock('@/lib/fondos', () => ({
+  registrarDiezmoCompra: async (_db: unknown, input: { txHash: string; montoUSDT: number }) => {
+    control.diezmos.push(input)
+    return []
+  },
+  procesarColaFondoVictima: async () => {
+    control.cola += 1
+    return { pagados: 0, pendientes: 0 }
+  },
+}))
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
@@ -47,6 +59,8 @@ describe('compra de créditos con USDT', () => {
     control.pago = { ok: true, monto: 2 }
     control.acreditacion = { ok: true, duplicada: false, saldo: 200 }
     control.identidad = { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null }
+    control.diezmos = []
+    control.cola = 0
   })
 
   afterEach(() => {
@@ -84,6 +98,8 @@ describe('compra de créditos con USDT', () => {
     expect(body.creditos).toBe(65)
     expect(body.regla).toBe('compra:sin_verificar')
     expect(body.saldo).toBe(200)
+    expect(control.diezmos).toEqual([{ txHash: TX, montoUSDT: 2 }])
+    expect(control.cola).toBe(1)
 
     control.acreditacion = { ok: true, duplicada: true, saldo: 200 }
     const repetida = await comprar({ wallet: WALLET, txHash: TX })

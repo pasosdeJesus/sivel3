@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { compraDeCreditosHabilitada } from '@/lib/compraCreditos'
 import { acreditar } from '@/lib/creditos'
+import { procesarColaFondoVictima, registrarDiezmoCompra } from '@/lib/fondos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
 import { compraHabilitadaPara, cuerpoCompraBloqueada } from '@/lib/purchaseGate'
@@ -94,7 +95,8 @@ export async function POST(req: NextRequest) {
   const regla = reglaCompra(identidad.banda, identidad.bandCutsVersion)
 
   try {
-    const resultado = await acreditar(newKyselyPostgresql(), {
+    const db = newKyselyPostgresql()
+    const resultado = await acreditar(db, {
       wallet,
       creditos,
       motivo: 'compra',
@@ -102,6 +104,20 @@ export async function POST(req: NextRequest) {
       regla,
       gasVersion: GAS_VERSION,
     })
+
+    // Diezmo unificado (R-#18/R-#19, VISION.md §6): 5% a la billetera de
+    // iglesias de learn.tg y 5% al Fondo de Restauración. Nunca bloquea la
+    // compra: los pendientes quedan auditados en `tithe_transfer`.
+    try {
+      await registrarDiezmoCompra(db, {
+        txHash: txHash.toLowerCase(),
+        montoUSDT: pago.monto ?? 0,
+      })
+      await procesarColaFondoVictima(db)
+    } catch (fondoError) {
+      console.error('POST /api/credits/purchase diezmo/fondo error:', fondoError)
+    }
+
     return NextResponse.json(
       {
         wallet,

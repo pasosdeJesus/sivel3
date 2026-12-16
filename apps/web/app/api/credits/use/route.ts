@@ -21,8 +21,8 @@ const MOTIVO_POR_OPERACION: Record<string, MotivoCredito> = {
 /**
  * `POST /api/credits/use` — cobra una operación de la tabla de gas (R-#17, R-#72).
  * El monto se toma de `GAS` en el servidor, nunca del cliente; cada débito guarda
- * `regla` y `gas_version`. Requiere billetera en la lista blanca de compras; las
- * víctimas no tienen exención en esta operación (R-#74).
+ * `regla` y `gas_version`. Gastar créditos gratuitos o ganados no requiere lista
+ * blanca; las víctimas no tienen exención en esta operación (R-#74).
  */
 export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-use', limit: 120, windowMs: 60_000 })

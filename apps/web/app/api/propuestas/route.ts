@@ -23,9 +23,9 @@ import {
 /**
  * `POST /api/propuestas` — propuesta de ciudadano (R-#72): un URL de noticia o
  * notas propias se cobran 20 créditos por el análisis automático con el agente
- * (si el agente falla se devuelven; si resulta `sin_caso` no se devuelven) y se
- * convierten en un **borrador** de prealerta que sólo ve su autor, con 24 h de
- * prioridad para adquirirlo por 20 créditos adicionales.
+ * (si el agente falla o el caso ya está duplicado se devuelven; si resulta `sin_caso`
+ * no se devuelven) y se convierten en un **borrador** de prealerta que sólo ve su autor,
+ * con 24 h de prioridad para adquirirlo por 20 créditos adicionales.
  *
  * El ciudadano firma `propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}` con su
  * billetera (cabeceras `X-Citizen-*`); el sitio verifica la firma, pide el texto y
@@ -323,6 +323,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         price_credits: GAS.prealerta_autor,
         price_rule: PRECIO_AUTOR_REGLA,
         priority_until: prioridadHasta as any,
+        exclusive_until: prioridadHasta as any,
       } as any)
       .returning(['id', 'status'])
       .executeTakeFirst()

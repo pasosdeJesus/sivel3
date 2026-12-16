@@ -3,6 +3,7 @@ import { verifyMessage } from 'viem'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { VENTANA_FIRMA_S, isDocumenterWallet, nonceNuevo } from '@/lib/documenter'
+import { estadoPagoVictima, otorgarFondoVictima } from '@/lib/fondos'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   acreditarVictima,
@@ -109,8 +110,18 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const estado = await estadoVictima(newKyselyPostgresql(), wallet)
-    return NextResponse.json(estado, { headers: { 'Cache-Control': 'no-store' } })
+    const db = newKyselyPostgresql()
+    const estado = await estadoVictima(db, wallet)
+    let fondo = null
+    try {
+      fondo = await estadoPagoVictima(db, wallet)
+    } catch (fondoError) {
+      console.error('GET /api/victims/accreditation fondo error:', fondoError)
+    }
+    return NextResponse.json(
+      fondo ? { ...estado, fondo_victima: fondo } : estado,
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (error) {
     console.error('GET /api/victims/accreditation error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -143,13 +154,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status })
     }
 
-    const estado = await acreditarVictima(newKyselyPostgresql(), {
+    const db = newKyselyPostgresql()
+    const estado = await acreditarVictima(db, {
       wallet,
       person_id: personId,
       accredited_by: auth.actor,
       accredited_via: auth.via,
     })
-    return NextResponse.json(estado, { headers: { 'Cache-Control': 'no-store' } })
+    let fondo = null
+    try {
+      fondo = await otorgarFondoVictima(db, wallet)
+    } catch (fondoError) {
+      console.error('POST /api/victims/accreditation fondo error:', fondoError)
+    }
+    return NextResponse.json(
+      fondo ? { ...estado, fondo_victima: fondo } : estado,
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (error) {
     console.error('POST /api/victims/accreditation error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

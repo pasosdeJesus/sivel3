@@ -9,8 +9,8 @@ import { idempotencyKeyDe, walletDeRequest } from '@/lib/walletRequest'
 
 /**
  * `GET /api/cases/:id/export?format=json|xrlat` — exporta el caso estructurado
- * (50 créditos, R-#17 y R-#72). Requiere billetera habilitada en la lista blanca
- * de compras; no es gratuito para víctimas (R-#74).
+ * (50 créditos, R-#17 y R-#72). Requiere billetera; gastar créditos libres no exige
+ * lista blanca y no es gratuito para víctimas (R-#74).
  */
 export async function GET(
   req: NextRequest,

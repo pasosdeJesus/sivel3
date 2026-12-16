@@ -10,8 +10,8 @@ import { idempotencyKeyDe, walletDeRequest } from '@/lib/walletRequest'
 /**
  * `GET /api/cases/:id/structured` — caso estructurado (10 créditos, VISION.md §5).
  * Incluye víctimas, víctimas colectivas, actos con presunto responsable, contexto y
- * observaciones. Requiere billetera habilitada en la lista blanca de compras; no es
- * gratuito para víctimas (su acceso gratuito es el detalle de los casos donde figure su person_id, R-#74).
+ * observaciones. Requiere billetera; gastar créditos libres no exige lista blanca y no
+ * es gratuito para víctimas (su acceso gratuito es el detalle de los casos donde figure su person_id, R-#74).
  */
 export async function GET(
   req: NextRequest,
