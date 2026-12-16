@@ -101,10 +101,10 @@ ERC-1155 metadata on the test site (fixed 2026-10-18).
 | `NEXT_PUBLIC_ADDRESS` | `0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C` |
 | `PRIVATE_KEY`         | the shared Hardhat test key (E2E signer; fallback treasury key for the tithe) |
 | `LEARNTG_ADDRESS`     | same address |
-| `LEARNTG_CHURCH_FUND_ADDRESS` | destination wallet of learn.tg's church fund (5% of credit income; address only) |
+| `LEARNTG_CHURCH_FUND_ADDRESS` | destination wallet of learn.tg's church fund (managed by learn.tg; 5% of credit income; address only) |
 | `RESTORATION_FUND_PRIVATE_KEY` | private key of the Restoration Fund wallet (receives 5% and signs victim payouts; server-only) |
 | `CREDITS_TREASURY_PRIVATE_KEY` | optional treasury key for the tithe transfers; fallback `PRIVATE_KEY`; must match `CREDITS_TREASURY_ADDRESS` |
-| `VICTIM_FUND_PAYOUT_USDT` | `5` by default; welcome payout to each accredited victim |
+| `VICTIM_FUND_PAYOUT_USDT` | `5` by default; welcome payout to each accredited victim (capped at 5 USDT) |
 
 It is registered on both the test site and the production site. On the test
 site it has activity (SBTs, donations, wallet profile) and is used for on-chain
@@ -139,9 +139,14 @@ specs. Treat it as a **test** key: it only holds testnet funds.
   victims (`VICTIM_FUND_PAYOUT_USDT`, default 5): if the balance is short the
   payout stays in the `victim_fund_payout` queue and is retried on new credit
   income, on the next accreditation, or by the operator via
-  `POST /api/victims/fund/process` (`x-credits-secret`). Keep
+  `POST /api/victims/fund/process` (`x-credits-secret`). Pending tithe obligations
+  are retried on the next credit purchase and via `POST /api/credits/tithe/process`
+  (`x-credits-secret`); stale claims are recovered by verifying the transaction hash.
+  Keep
   `RESTORATION_FUND_PRIVATE_KEY` and `CREDITS_TREASURY_PRIVATE_KEY` only in the
-  server `.env`, never in `NEXT_PUBLIC_*` or the repository.
+  server `.env`, never in `NEXT_PUBLIC_*` or the repository. The church fund address
+  is also server-side (`LEARNTG_CHURCH_FUND_ADDRESS`): it is a wallet managed by
+  learn.tg, not a contract deployed by this repository.
 
 ## 4. Local run modes
 

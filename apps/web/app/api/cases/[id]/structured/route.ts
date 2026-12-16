@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { CREDITO_CASO, gastar } from '@/lib/creditos'
+import { CREDITO_CASO, cuotaMensual, gastar } from '@/lib/creditos'
 import { cargarCasoEstructurado } from '@/lib/casoEstructurado'
 import { GAS_VERSION } from '@/lib/precios'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
@@ -44,11 +45,12 @@ export async function GET(
       return NextResponse.json({ error: 'Caso no encontrado' }, { status: 404 })
     }
 
+    await cuotaMensual(db, wallet)
     const consumo = await gastar(db, {
       wallet,
       creditos: CREDITO_CASO,
       motivo: 'caso',
-      referencia: `caso:${casoId}:${idempotencyKeyDe(req) || Date.now()}`,
+      referencia: `caso:${casoId}:${idempotencyKeyDe(req) || randomUUID()}`,
       regla: 'caso:base',
       gasVersion: GAS_VERSION,
     })

@@ -130,7 +130,7 @@ El agente de IA es una innovación central de SIVeL 3:
 2. **Detecta posibles eventos** usando un LLM pequeño.
 3. **Genera pre-alertas** —informes estructurados en JSON siguiendo la
    metodología SIVeL y el marco conceptual del Banco de Datos— y las publica en
-la sección correspondiente de sivel.xyz con certificación blockchain.
+la sección correspondiente de sivel.xyz.
 4. **Verifica duplicados** consultando la base de datos existente, asegurando
    que no se publiquen pre-alertas redundantes.
 

@@ -1,12 +1,13 @@
 "use server"
 
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from 'kysely'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { recordEvent } from '@/lib/web-analytics'
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
-import { CREDITO_DETALLE, gastar, saldoDe, tienePaseDia } from '@/lib/creditos'
+import { CREDITO_DETALLE, cuotaMensual, gastar, saldoDe, tienePaseDia } from '@/lib/creditos'
 import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { consultaDe } from '@/lib/consulta'
 import { leerSesion } from '@/lib/sesion'
@@ -56,11 +57,12 @@ async function aplicarCuota(
 
     if (!wallet) return { permitido: false, code: 'cuota_detalle' }
 
+    await cuotaMensual(db, wallet)
     const consumo = await gastar(db, {
       wallet,
       creditos: CREDITO_DETALLE,
       motivo: 'detalle',
-      referencia: `detalle:${casoId}:${request.headers.get('idempotency-key') || Date.now()}`,
+      referencia: `detalle:${casoId}:${request.headers.get('idempotency-key') || randomUUID()}`,
       regla: 'ficha:base',
     })
     if (!consumo.ok) return { permitido: false, code: 'creditos_insuficientes' }

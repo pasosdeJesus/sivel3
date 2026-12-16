@@ -12,10 +12,10 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/cases/geojson` | GET | GeoJSON of cases for the map | Hardcoded (placeholder) |
 | `/api/cases/datos-osm` | GET | OSM data for interactive map | Kysely → PostgreSQL |
 | `/api/cases/[id]` | GET | Case detail by ID (case, victims, alleged perpetrators) | Kysely → PostgreSQL |
-| `/api/cases/[id]/structured` | GET | Structured case (10 credits; victims are not exempt) | Kysely → PostgreSQL + credits |
-| `/api/cases/[id]/estructurado` | GET | Structured case (10 credits, upstream name; victims are not exempt) | Kysely → PostgreSQL + credits |
-| `/api/cases/[id]/export` | GET | Case export JSON or XRLAT (50 credits; victims are not exempt) | Kysely → PostgreSQL + credits |
-| `/api/cases/[id]/exportar` | GET | Case export JSON or XRLAT (50 credits, upstream name; victims are not exempt) | Kysely → PostgreSQL + credits |
+| `/api/cases/[id]/structured` | GET | Structured case with victim records (10 credits, per call unless `idempotency-key`; victims are not exempt; see `doc/design.md` §8) | Kysely → PostgreSQL + credits |
+| `/api/cases/[id]/estructurado` | GET | Upstream structured case: victim aggregate, no personal records/names (10 credits, once per wallet/case; victims are not exempt; see `doc/design.md` §8) | Kysely → PostgreSQL + credits |
+| `/api/cases/[id]/export` | GET | Export of `casoEstructurado` JSON or XRLAT (50 credits, per call unless `idempotency-key`; victims are not exempt; see `doc/design.md` §8) | Kysely → PostgreSQL + credits |
+| `/api/cases/[id]/exportar` | GET | Upstream `relatos` JSON/XRLAT export (50 credits, once per wallet/case/format; victims are not exempt; see `doc/design.md` §8) | Kysely → PostgreSQL + credits |
 | `/api/v1/cases` | GET | Paginated API listing (max 1,000 rows) with API key | Kysely → PostgreSQL + API pack |
 | `/api/categories` | GET | Enabled violence categories | Kysely → PostgreSQL |
 | `/api/departments` | GET | Enabled Colombian departments | Kysely → PostgreSQL |
@@ -30,10 +30,11 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/notifications` | GET | Operator notifications (requires `x-credits-secret`) | Kysely → PostgreSQL |
 | `/api/credits/history` | GET | Ledger movements with `rule`/`gas_version` | Kysely → PostgreSQL |
 | `/api/credits/use` | POST | Generic gas debit fixed by `GAS`; victims are not exempt; no purchase whitelist needed | Kysely → PostgreSQL |
-| `/api/credits/consulta` | GET/POST | Consultation day (300 credits, 24 h without per-case quota) | Kysely → PostgreSQL |
-| `/api/credits/day-pass` | GET/POST | 300-credit day pass (24 h without per-case quota) | Kysely → PostgreSQL |
+| `/api/credits/consulta` | GET/POST | Consultation day using `consulta_dia` (300 credits, 24 h without per-case quota; see `doc/design.md` §8) | Kysely → PostgreSQL |
+| `/api/credits/day-pass` | GET/POST | 300-credit day pass using `credit_day_pass` (24 h without per-case quota; see `doc/design.md` §8) | Kysely → PostgreSQL |
 | `/api/credits/api-pack` | GET/POST | 500-credit API pack (1,000 calls, one key per wallet) | Kysely → PostgreSQL |
-| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury): verifies payment, credits credits, records/sends 5% church + 5% Restoration Fund tithe and retries victim payout queue | Viem + Kysely + PostgreSQL |
+| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury): verifies payment, credits credits, records/sends 5% church + 5% Restoration Fund tithe, retries pending tithe obligations and victim payout queue | Viem + Kysely + PostgreSQL |
+| `/api/credits/tithe/process` | POST | Operator retry of pending tithe obligations (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
 | `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator/documenter accreditation and revocation; POST triggers Restoration Fund payout or queue (`fondo_victima`) | Kysely + Viem |
 | `/api/victims/fund/process` | POST | Operator retry of Restoration Fund victim payout queue (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
 || `/api/credential/breakdown` | GET | SBT counts by type (JOIN `credential_emission` + `credential_metadata`) | Kysely → PostgreSQL |

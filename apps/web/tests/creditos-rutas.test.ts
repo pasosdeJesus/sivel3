@@ -13,6 +13,7 @@ const control = {
   },
   diezmos: [] as { txHash: string; montoUSDT: number }[],
   cola: 0,
+  diezmosPendientes: 0,
 }
 
 vi.mock('@/.config/kysely.config', () => ({ newKyselyPostgresql: () => ({}) }))
@@ -22,6 +23,10 @@ vi.mock('@/lib/fondos', () => ({
   registrarDiezmoCompra: async (_db: unknown, input: { txHash: string; montoUSDT: number }) => {
     control.diezmos.push(input)
     return []
+  },
+  procesarDiezmosPendientes: async () => {
+    control.diezmosPendientes += 1
+    return { enviados: 0, pendientes: 0 }
   },
   procesarColaFondoVictima: async () => {
     control.cola += 1
@@ -61,6 +66,7 @@ describe('compra de créditos con USDT', () => {
     control.identidad = { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null }
     control.diezmos = []
     control.cola = 0
+    control.diezmosPendientes = 0
   })
 
   afterEach(() => {
@@ -99,6 +105,7 @@ describe('compra de créditos con USDT', () => {
     expect(body.regla).toBe('compra:sin_verificar')
     expect(body.saldo).toBe(200)
     expect(control.diezmos).toEqual([{ txHash: TX, montoUSDT: 2 }])
+    expect(control.diezmosPendientes).toBe(1)
     expect(control.cola).toBe(1)
 
     control.acreditacion = { ok: true, duplicada: true, saldo: 200 }

@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { gastar, saldoDe, type MotivoCredito } from '@/lib/creditos'
+import { cuotaMensual, gastar, saldoDe, type MotivoCredito } from '@/lib/creditos'
 import { GAS, GAS_VERSION } from '@/lib/precios'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 
@@ -48,10 +49,11 @@ export async function POST(req: NextRequest) {
   }
   const creditos = GAS[operacion as keyof typeof GAS]
   const motivo = MOTIVO_POR_OPERACION[operacion]
-  const referencia =
+  const clave =
     typeof body.reference === 'string' && body.reference.trim()
-      ? body.reference.trim().slice(0, 100)
-      : `uso:${operacion}:${wallet}:${Date.now()}`
+      ? body.reference.trim().slice(0, 50)
+      : randomUUID()
+  const referencia = `uso:${operacion}:${wallet}:${clave}`
 
   try {
     const db = newKyselyPostgresql()
@@ -69,6 +71,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    await cuotaMensual(db, wallet)
     const consumo = await gastar(db, {
       wallet,
       creditos,

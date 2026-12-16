@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import {
   CREDITO_DIA_CONSULTA,
+  cuotaMensual,
   expiraPaseDia,
   gastar,
   otorgarPaseDia,
@@ -58,10 +60,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const db = newKyselyPostgresql()
-    const referencia =
+    const clave =
       typeof body.reference === 'string' && body.reference.trim()
-        ? body.reference.trim().slice(0, 100)
-        : `dia_consulta:${wallet}:${Date.now()}`
+        ? body.reference.trim().slice(0, 60)
+        : randomUUID()
+    const referencia = `dia_consulta:${wallet}:${clave}`
+    await cuotaMensual(db, wallet)
     const consumo = await gastar(db, {
       wallet,
       creditos: CREDITO_DIA_CONSULTA,

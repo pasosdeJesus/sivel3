@@ -30,6 +30,13 @@ vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
     ...real,
+    cuotaMensual: async () => ({
+      ok: true,
+      duplicada: false,
+      saldo: control.gasto.saldo,
+      periodo: '2026-12',
+      monto: 100,
+    }),
     gastar: async () => control.gasto,
     saldoDe: async () => control.gasto.saldo,
     tienePaseDia: async () => control.pase,

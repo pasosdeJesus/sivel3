@@ -28,6 +28,7 @@ export const PORCENTAJE_IGLESIAS = 5
 export const PORCENTAJE_RESTAURACION = 5
 export const MICRO_USDT = 1_000_000
 export const VICTIM_PAYOUT_USDT_DEFAULT = 5
+export const VICTIM_PAYOUT_USDT_MAX = 5
 
 export const CHURCH_FUND_ENV = 'LEARNTG_CHURCH_FUND_ADDRESS'
 export const RESTORATION_FUND_KEY_ENV = 'RESTORATION_FUND_PRIVATE_KEY'
@@ -90,7 +91,8 @@ export function cuentaTesoreria(): CuentaFondo | null {
 export function montoVictimaMicro(): bigint {
   const crudo = Number(process.env[VICTIM_PAYOUT_ENV] || VICTIM_PAYOUT_USDT_DEFAULT)
   const usdt = Number.isFinite(crudo) && crudo > 0 ? crudo : VICTIM_PAYOUT_USDT_DEFAULT
-  return BigInt(Math.round(usdt * MICRO_USDT))
+  const acotado = Math.min(usdt, VICTIM_PAYOUT_USDT_MAX)
+  return BigInt(Math.round(acotado * MICRO_USDT))
 }
 
 export function microUsdtDe(usdt: number): bigint {
@@ -106,13 +108,20 @@ export interface TransferenciaFondo {
   privateKey: `0x${string}`
   hacia: string
   montoMicro: bigint
+  onHash?: (hash: string) => Promise<void>
 }
+
+export type EstadoTx = 'exitosa' | 'fallida' | 'pendiente'
 
 export interface FondosDeps {
   transferir?: (opciones: TransferenciaFondo) => Promise<string>
   saldoUsdt?: (direccion: string) => Promise<bigint>
+  verificarTx?: (hash: string) => Promise<EstadoTx>
   ahora?: () => Date
+  timeoutReclamoMs?: number
 }
+
+const RECLAMO_TIMEOUT_MS = 15 * 60_000
 
 async function transferirUsdtDefault(opciones: TransferenciaFondo): Promise<string> {
   const chain = cadena()
@@ -128,6 +137,13 @@ async function transferirUsdtDefault(opciones: TransferenciaFondo): Promise<stri
     chain,
     account,
   })
+  if (opciones.onHash) {
+    try {
+      await opciones.onHash(hash)
+    } catch (error) {
+      console.error('[fondos] no se pudo guardar el hash de la transferencia:', error)
+    }
+  }
   await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 })
   return hash
 }
@@ -142,6 +158,19 @@ async function saldoUsdtDefault(direccion: string): Promise<bigint> {
     args: [direccion as `0x${string}`],
   })
   return BigInt(saldo)
+}
+
+async function verificarTxDefault(hash: string): Promise<EstadoTx> {
+  try {
+    const chain = cadena()
+    const publicClient = createPublicClient({ chain, transport: http(rpcUrl()) })
+    const recibo = await publicClient.getTransactionReceipt({
+      hash: hash as `0x${string}`,
+    })
+    return recibo.status === 'success' ? 'exitosa' : 'fallida'
+  } catch {
+    return 'pendiente'
+  }
 }
 
 function mensajeError(error: unknown): string {
@@ -168,6 +197,7 @@ interface FilaDiezmo {
   status: string
   tx_hash: string | null
   error: string | null
+  updated_at?: string | Date | null
 }
 
 async function actualizarDiezmo(
@@ -247,6 +277,14 @@ async function intentarDiezmo(
       privateKey: fuente.privateKey,
       hacia: destino,
       montoMicro: monto,
+      onHash: async (hash) => {
+        await actualizarDiezmo(
+          db,
+          fila.id,
+          { tx_hash: hash, destination: destino },
+          ahora,
+        )
+      },
     })
     await actualizarDiezmo(
       db,
@@ -267,6 +305,47 @@ async function intentarDiezmo(
   }
 }
 
+/** Recupera reclamos vencidos en `enviando` verificando su transacción. */
+async function recuperarDiezmosAtascados(
+  db: Kysely<any>,
+  deps: FondosDeps,
+  ahora: Date,
+): Promise<number> {
+  const filas = (await db
+    .selectFrom('tithe_transfer')
+    .selectAll()
+    .where('status', '=', 'enviando')
+    .execute()) as unknown as FilaDiezmo[]
+  const limite = ahora.getTime() - (deps.timeoutReclamoMs ?? RECLAMO_TIMEOUT_MS)
+  const verificar = deps.verificarTx ?? verificarTxDefault
+  let recuperados = 0
+
+  for (const fila of filas) {
+    const actualizado = fila.updated_at ? new Date(fila.updated_at).getTime() : 0
+    if (Number.isFinite(actualizado) && actualizado > limite) continue
+    if (fila.tx_hash) {
+      const estado = await verificar(fila.tx_hash)
+      if (estado === 'exitosa') {
+        await actualizarDiezmo(db, fila.id, { status: 'enviada', error: null }, ahora)
+        recuperados += 1
+        continue
+      }
+      if (estado === 'pendiente') continue
+    }
+    await actualizarDiezmo(
+      db,
+      fila.id,
+      {
+        status: 'pendiente',
+        tx_hash: null,
+        error: fila.tx_hash ? 'tx_fallida' : 'reclamo_vencido',
+      },
+      ahora,
+    )
+  }
+  return recuperados
+}
+
 /**
  * Registra y, cuando hay llaves/direcciones, transfiere el 5% a iglesias y el 5%
  * al Fondo de Restauración de una compra de créditos. Idempotente por
@@ -281,6 +360,7 @@ export async function registrarDiezmoCompra(
   const txHash = input.txHash.trim().toLowerCase()
   const montoMicro = microUsdtDe(input.montoUSDT)
   const ahora = deps.ahora?.() ?? new Date()
+  await recuperarDiezmosAtascados(db, deps, ahora)
   const partes: { kind: TipoDiezmo; monto: bigint }[] = [
     { kind: 'church', monto: (montoMicro * BigInt(PORCENTAJE_IGLESIAS)) / 100n },
     { kind: 'restoration', monto: (montoMicro * BigInt(PORCENTAJE_RESTAURACION)) / 100n },
@@ -313,6 +393,31 @@ export async function registrarDiezmoCompra(
   return resultados
 }
 
+/** Reintenta las obligaciones `pendiente` de `tithe_transfer` (operador/cron). */
+export async function procesarDiezmosPendientes(
+  db: Kysely<any>,
+  deps: FondosDeps = {},
+): Promise<{ enviados: number; pendientes: number }> {
+  const ahora = deps.ahora?.() ?? new Date()
+  const recuperados = await recuperarDiezmosAtascados(db, deps, ahora)
+  const filas = (await db
+    .selectFrom('tithe_transfer')
+    .selectAll()
+    .where('status', '=', 'pendiente')
+    .orderBy('id', 'asc')
+    .limit(100)
+    .execute()) as unknown as FilaDiezmo[]
+
+  let enviados = recuperados
+  let pendientes = 0
+  for (const fila of filas) {
+    const resultado = await intentarDiezmo(db, fila, deps, ahora)
+    if (resultado.estado === 'enviada') enviados += 1
+    else pendientes += 1
+  }
+  return { enviados, pendientes }
+}
+
 export interface PagoVictima {
   estado: 'pagado' | 'pendiente'
   monto_usdt: number
@@ -328,6 +433,7 @@ interface FilaPagoVictima {
   status: string
   tx_hash: string | null
   error: string | null
+  updated_at?: string | Date | null
 }
 
 function filaAPago(fila: FilaPagoVictima): PagoVictima {
@@ -353,6 +459,56 @@ export async function estadoPagoVictima(
   return fila ? filaAPago(fila) : null
 }
 
+/** Recupera reclamos vencidos en `pagando` verificando su transacción. */
+async function recuperarPagosAtascados(
+  db: Kysely<any>,
+  deps: FondosDeps,
+  ahora: Date,
+): Promise<number> {
+  const filas = (await db
+    .selectFrom('victim_fund_payout')
+    .selectAll()
+    .where('status', '=', 'pagando')
+    .execute()) as unknown as FilaPagoVictima[]
+  const limite = ahora.getTime() - (deps.timeoutReclamoMs ?? RECLAMO_TIMEOUT_MS)
+  const verificar = deps.verificarTx ?? verificarTxDefault
+  let recuperados = 0
+
+  for (const fila of filas) {
+    const actualizado = fila.updated_at ? new Date(fila.updated_at).getTime() : 0
+    if (Number.isFinite(actualizado) && actualizado > limite) continue
+    if (fila.tx_hash) {
+      const estado = await verificar(fila.tx_hash)
+      if (estado === 'exitosa') {
+        await db
+          .updateTable('victim_fund_payout')
+          .set({
+            status: 'pagado',
+            error: null,
+            paid_at: ahora,
+            updated_at: ahora,
+          } as any)
+          .where('id', '=', fila.id)
+          .execute()
+        recuperados += 1
+        continue
+      }
+      if (estado === 'pendiente') continue
+    }
+    await db
+      .updateTable('victim_fund_payout')
+      .set({
+        status: 'pendiente',
+        tx_hash: null,
+        error: fila.tx_hash ? 'tx_fallida' : 'reclamo_vencido',
+        updated_at: ahora,
+      } as any)
+      .where('id', '=', fila.id)
+      .execute()
+  }
+  return recuperados
+}
+
 /**
  * Procesa la fila de espera de víctimas con el saldo del Fondo de Restauración:
  * paga en orden de llegada mientras alcance el saldo y detiene la cola si falta
@@ -362,6 +518,8 @@ export async function procesarColaFondoVictima(
   db: Kysely<any>,
   deps: FondosDeps = {},
 ): Promise<{ pagados: number; pendientes: number }> {
+  const ahora = deps.ahora ?? (() => new Date())
+  const recuperados = await recuperarPagosAtascados(db, deps, ahora())
   const filas = (await db
     .selectFrom('victim_fund_payout')
     .selectAll()
@@ -370,10 +528,10 @@ export async function procesarColaFondoVictima(
     .limit(100)
     .execute()) as unknown as FilaPagoVictima[]
 
-  if (filas.length === 0) return { pagados: 0, pendientes: 0 }
+  if (filas.length === 0) return { pagados: recuperados, pendientes: 0 }
 
   const fondo = cuentaFondoRestauracion()
-  if (!fondo) return { pagados: 0, pendientes: filas.length }
+  if (!fondo) return { pagados: recuperados, pendientes: filas.length }
 
   const leerSaldo = deps.saldoUsdt ?? saldoUsdtDefault
   let saldo: bigint
@@ -381,10 +539,9 @@ export async function procesarColaFondoVictima(
     saldo = await leerSaldo(fondo.direccion)
   } catch (error) {
     console.error('[fondos] no se pudo consultar el saldo del fondo de restauración:', error)
-    return { pagados: 0, pendientes: filas.length }
+    return { pagados: recuperados, pendientes: filas.length }
   }
 
-  const ahora = deps.ahora ?? (() => new Date())
   const transferir = deps.transferir ?? transferirUsdtDefault
   let pagados = 0
 
@@ -407,6 +564,13 @@ export async function procesarColaFondoVictima(
         privateKey: fondo.privateKey,
         hacia: fila.wallet,
         montoMicro: monto,
+        onHash: async (hash) => {
+          await db
+            .updateTable('victim_fund_payout')
+            .set({ tx_hash: hash, updated_at: ahora() } as any)
+            .where('id', '=', fila.id)
+            .execute()
+        },
       })
       const pagadoEn = ahora()
       await db
@@ -433,7 +597,7 @@ export async function procesarColaFondoVictima(
     }
   }
 
-  return { pagados, pendientes: filas.length - pagados }
+  return { pagados: recuperados + pagados, pendientes: filas.length - pagados }
 }
 
 /**

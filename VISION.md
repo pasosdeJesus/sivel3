@@ -117,7 +117,7 @@ The AI agent is a central innovation of SIVeL 3:
 2. **Detects potential events** using a small LLM.
 3. **Generates pre-alerts** (structured JSON reports following the SIVeL methodology and
    the Data Bank conceptual framework) and publishes them in the corresponding section of
-   sivel.xyz with blockchain certification.
+   sivel.xyz.
 4. **Checks for duplicates** by consulting the existing database, making sure redundant
    pre-alerts are not published.
 

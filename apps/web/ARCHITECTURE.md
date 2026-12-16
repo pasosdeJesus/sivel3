@@ -32,7 +32,7 @@ The in-app storage namespaces are fixed in `configureInAppWallet({ dbName, desti
 
 ## 3. Web3 Integration
 
-*   **Signing:** EIP-191 (`personal_sign`) through the effective EIP-1193 provider (in-app or external). SIVeL 3 does **not** use SIWE.
+*   **Signing:** EIP-191 (`personal_sign`) through the effective EIP-1193 provider (in-app or external) for operations, and EIP-4361 (**SIWE**) through `POST /api/session` for the site session cookie (`sivel3_sesion`). The old statement that SIVeL 3 did not use SIWE is superseded by the session flow documented in `doc/API.md` and `REQ/73`.
 *   **Sends:** `lib/donate.ts` receives the effective provider and calls `provider.request({ method: 'eth_sendTransaction', params })` for the USDT donation. `lib/buyPreAlert.ts` no longer sends a transaction: buying a pre-alert charges **credits** on the backend (`POST /api/pre-alerts/:id/buy`).
 *   **UI:** `components/ConnectWalletButton.tsx` delegates the whole flow to the wallet engine's `WalletConnect` (from `generated-wallet/next`), which since `m@0.41.0` composes `WalletDialog` (from `@pasosdejesus/m/wallet/next`: create, import, protect, recovery + 3-word quiz, unlock, biometrics and delete) and keeps its own choice dialog (in-app or external). sivel3 only injects the connection state of `WalletContext`, the language and the backup `storageKey`; the dialog is themed with the app's semantic tokens, so it has no CSS of its own.
 

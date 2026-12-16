@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
@@ -5,6 +6,7 @@ import {
   CREDITOS_API_PACK,
   LLAMADAS_API_PACK,
   crearApiKey,
+  cuotaMensual,
   gastar,
   llamadasApiDe,
 } from '@/lib/creditos'
@@ -56,10 +58,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const db = newKyselyPostgresql()
-    const referencia =
+    const refClave =
       typeof body.reference === 'string' && body.reference.trim()
-        ? body.reference.trim().slice(0, 100)
-        : `api:${wallet}:${Date.now()}`
+        ? body.reference.trim().slice(0, 60)
+        : randomUUID()
+    const referencia = `api:${wallet}:${refClave}`
+    await cuotaMensual(db, wallet)
     const consumo = await gastar(db, {
       wallet,
       creditos: CREDITOS_API_PACK,

@@ -9,6 +9,7 @@ import {
   estadoPagoVictima,
   otorgarFondoVictima,
   procesarColaFondoVictima,
+  procesarDiezmosPendientes,
   registrarDiezmoCompra,
   type FondosDeps,
 } from '@/lib/fondos'
@@ -159,7 +160,11 @@ function depsFalso(opciones: { saldo?: () => bigint } = {}) {
   const transferencias: { privateKey: string; hacia: string; montoMicro: bigint }[] = []
   const deps: FondosDeps = {
     transferir: vi.fn(async (op) => {
-      transferencias.push(op)
+      transferencias.push({
+        privateKey: op.privateKey,
+        hacia: op.hacia,
+        montoMicro: op.montoMicro,
+      })
       return `0x${transferencias.length.toString(16).padStart(64, '0')}`
     }),
     saldoUsdt: vi.fn(async () => (opciones.saldo ? opciones.saldo() : 0n)),
@@ -268,6 +273,44 @@ describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
     })
     expect(transferencias).toHaveLength(1)
   })
+
+  it('reintenta las obligaciones pendientes de otras compras', async () => {
+    delete process.env[CHURCH_FUND_ENV]
+    const fake = crearDbFalsa()
+    const { deps, transferencias } = depsFalso()
+    await registrarDiezmoCompra(fake.db, { txHash: TX, montoUSDT: 2 }, deps)
+    expect(transferencias).toHaveLength(1)
+    expect(fake.diezmos.find((d) => d.kind === 'church')?.status).toBe('pendiente')
+
+    process.env[CHURCH_FUND_ENV] = IGLESIAS
+    const cola = await procesarDiezmosPendientes(fake.db, deps)
+    expect(cola).toEqual({ enviados: 1, pendientes: 0 })
+    expect(fake.diezmos.find((d) => d.kind === 'church')?.status).toBe('enviada')
+    expect(transferencias).toHaveLength(2)
+  })
+
+  it('recupera un diezmo atascado en enviando si la transacción fue exitosa', async () => {
+    process.env[CHURCH_FUND_ENV] = IGLESIAS
+    const fake = crearDbFalsa()
+    fake.diezmos.push({
+      id: 99,
+      source_tx_hash: TX,
+      kind: 'church',
+      amount_micro: '100000',
+      destination: IGLESIAS,
+      status: 'enviando',
+      tx_hash: '0x' + 'c'.repeat(64),
+      error: null,
+      updated_at: new Date('2026-12-15T20:00:00Z'),
+    })
+    const { deps, transferencias } = depsFalso()
+    deps.verificarTx = async () => 'exitosa'
+
+    const cola = await procesarDiezmosPendientes(fake.db, deps)
+    expect(cola).toEqual({ enviados: 1, pendientes: 0 })
+    expect(fake.diezmos[0].status).toBe('enviada')
+    expect(transferencias).toHaveLength(0)
+  })
 })
 
 describe('desembolso del Fondo de Restauración a víctimas acreditadas', () => {
@@ -341,5 +384,34 @@ describe('desembolso del Fondo de Restauración a víctimas acreditadas', () => 
     expect(pago.en_cola).toBe(true)
     expect(transferencias).toHaveLength(0)
     expect(fake.pagos[0].status).toBe('pendiente')
+  })
+
+  it('acota el desembolso a 5 USDT aunque la variable pida más', async () => {
+    process.env[VICTIM_PAYOUT_ENV] = '50'
+    const fake = crearDbFalsa()
+    const { deps, transferencias } = depsFalso({ saldo: () => 100_000_000n })
+    const pago = await otorgarFondoVictima(fake.db, WALLET, deps)
+    expect(pago).toMatchObject({ estado: 'pagado', monto_usdt: 5 })
+    expect(transferencias[0].montoMicro).toBe(5_000_000n)
+  })
+
+  it('recupera un pago atascado en pagando si la transacción fue exitosa', async () => {
+    const fake = crearDbFalsa()
+    fake.pagos.push({
+      id: 99,
+      wallet: WALLET.toLowerCase(),
+      amount_micro: '5000000',
+      status: 'pagando',
+      tx_hash: '0x' + 'd'.repeat(64),
+      error: null,
+      paid_at: null,
+      updated_at: new Date('2026-12-15T20:00:00Z'),
+    })
+    const { deps, transferencias } = depsFalso({ saldo: () => 10_000_000n })
+    deps.verificarTx = async () => 'exitosa'
+    const cola = await procesarColaFondoVictima(fake.db, deps)
+    expect(cola).toEqual({ pagados: 1, pendientes: 0 })
+    expect(fake.pagos[0].status).toBe('pagado')
+    expect(transferencias).toHaveLength(0)
   })
 })

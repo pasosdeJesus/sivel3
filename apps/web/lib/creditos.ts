@@ -91,7 +91,7 @@ export async function acreditar(db: Kysely<any>, opciones: Asiento): Promise<Acr
   const insertado = await db
     .insertInto('credit_ledger')
     .values(columnasAsiento(opciones, 1))
-    .onConflict((oc) => oc.column('reference').doNothing())
+    .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
     .returning('id')
     .executeTakeFirst()
 
@@ -133,6 +133,7 @@ export async function gastar(db: Kysely<any>, opciones: Asiento): Promise<Consum
   const yaRegistrado = await db
     .selectFrom('credit_ledger')
     .select('id')
+    .where('wallet', '=', wallet)
     .where('reference', '=', opciones.referencia)
     .executeTakeFirst()
   if (yaRegistrado) {
@@ -159,7 +160,7 @@ export async function gastar(db: Kysely<any>, opciones: Asiento): Promise<Consum
   await db
     .insertInto('credit_ledger')
     .values(columnasAsiento(opciones, -1))
-    .onConflict((oc) => oc.column('reference').doNothing())
+    .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
     .execute()
 
   return { ok: true, motivo: 'ok', saldo: Number(descontado.credits) }
@@ -176,25 +177,71 @@ export interface CuotaMensual extends Acreditacion {
 }
 
 /**
- * Acredita los 100 créditos gratis del mes (VISION.md §5). No se acumulan: el
- * periodo va en la `referencia`, así el mes siguiente acredita otra vez pero el
- * mismo mes no acredita dos veces. Se aplica al consultar el saldo o al gastar, para
- * no depender de un cron del servidor.
+ * Acredita la cuota gratuita del mes (VISION.md §5): completa el saldo hasta 100
+ * créditos, sin acumular remanentes de meses anteriores. Si el saldo ya es 100 o
+ * mayor (por ejemplo por compras), no agrega créditos pero registra la referencia
+ * del periodo para no volver a evaluar la cuota en el mismo mes. Se aplica al
+ * consultar el saldo o al gastar, para no depender de un cron del servidor.
  */
 export async function cuotaMensual(
   db: Kysely<any>,
   wallet: string,
   fecha = new Date(),
 ): Promise<CuotaMensual> {
+  const w = wallet.toLowerCase()
   const periodo = periodoCuota(fecha)
-  const acreditacion = await acreditar(db, {
-    wallet,
-    creditos: CUOTA_MENSUAL,
-    motivo: 'cuota',
-    referencia: `cuota:${periodo}:${wallet.toLowerCase()}`,
-    regla: 'cuota:mensual',
-  })
-  return { ...acreditacion, periodo, monto: CUOTA_MENSUAL }
+  const referencia = `cuota:${periodo}:${w}`
+
+  const saldoActual = await saldoDe(db, w)
+  const acreditado = Math.max(0, CUOTA_MENSUAL - saldoActual)
+  const insertado = await db
+    .insertInto('credit_ledger')
+    .values(
+      columnasAsiento(
+        {
+          wallet: w,
+          creditos: acreditado,
+          motivo: 'cuota',
+          referencia,
+          regla: 'cuota:mensual',
+        },
+        1,
+      ),
+    )
+    .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
+    .returning('id')
+    .executeTakeFirst()
+
+  if (!insertado) {
+    return {
+      ok: true,
+      duplicada: true,
+      saldo: await saldoDe(db, w),
+      periodo,
+      monto: CUOTA_MENSUAL,
+    }
+  }
+
+  if (acreditado > 0) {
+    await db
+      .insertInto('credit_balance')
+      .values({ wallet: w, credits: acreditado, updated_at: sql`now()` as any })
+      .onConflict((oc) =>
+        oc.column('wallet').doUpdateSet({
+          credits: sql`credit_balance.credits + ${acreditado}` as any,
+          updated_at: sql`now()` as any,
+        }),
+      )
+      .execute()
+  }
+
+  return {
+    ok: true,
+    duplicada: false,
+    saldo: saldoActual + acreditado,
+    periodo,
+    monto: CUOTA_MENSUAL,
+  }
 }
 
 export interface AsientoHistorial {

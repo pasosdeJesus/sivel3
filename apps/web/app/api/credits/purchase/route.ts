@@ -3,7 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { compraDeCreditosHabilitada } from '@/lib/compraCreditos'
 import { acreditar } from '@/lib/creditos'
-import { procesarColaFondoVictima, registrarDiezmoCompra } from '@/lib/fondos'
+import {
+  procesarColaFondoVictima,
+  procesarDiezmosPendientes,
+  registrarDiezmoCompra,
+} from '@/lib/fondos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
 import { compraHabilitadaPara, cuerpoCompraBloqueada } from '@/lib/purchaseGate'
@@ -113,6 +117,7 @@ export async function POST(req: NextRequest) {
         txHash: txHash.toLowerCase(),
         montoUSDT: pago.monto ?? 0,
       })
+      await procesarDiezmosPendientes(db)
       await procesarColaFondoVictima(db)
     } catch (fondoError) {
       console.error('POST /api/credits/purchase diezmo/fondo error:', fondoError)

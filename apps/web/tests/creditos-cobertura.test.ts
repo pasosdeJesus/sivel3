@@ -32,6 +32,7 @@ const control = {
   llamadas: 1000,
   casos: [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }],
   cuota: { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 },
+  cuotas: 0,
 }
 
 const dbFalso = {
@@ -69,7 +70,10 @@ vi.mock('@/lib/creditos', async () => {
     crearApiKey: async () => control.apiKey,
     llamadasApiDe: async () => control.llamadas,
     consumirLlamadaApi: async () => control.consumo,
-    cuotaMensual: async () => control.cuota,
+    cuotaMensual: async () => {
+      control.cuotas += 1
+      return control.cuota
+    },
   }
 })
 
@@ -112,6 +116,7 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     control.saldo = 90
     control.gasto = { ok: true, motivo: 'ok', saldo: 90 }
     control.ultimaGasto = null
+    control.cuotas = 0
     control.pase = null
     control.consumo = { ok: true, remaining: 999 }
     control.casos = [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }]
@@ -280,6 +285,42 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
       { 'x-api-key': 'sivel3_abc' },
     )
     expect(agotada.res.status).toBe(402)
+  })
+
+  it('acredita la cuota mensual antes de cobrar en las rutas directas', async () => {
+    await getRoute(
+      'app/api/cases/[id]/structured/route',
+      `http://localhost/api/cases/42/structured?wallet=${WALLET}`,
+    )
+    await getRoute(
+      'app/api/cases/[id]/export/route',
+      `http://localhost/api/cases/42/export?wallet=${WALLET}`,
+    )
+    const { POST: comprarPase } = await import('@/app/api/credits/day-pass/route')
+    await (comprarPase as any)(
+      new Request('http://localhost/api/credits/day-pass', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ wallet: WALLET }),
+      }),
+    )
+    const { POST: comprarApi } = await import('@/app/api/credits/api-pack/route')
+    await (comprarApi as any)(
+      new Request('http://localhost/api/credits/api-pack', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ wallet: WALLET }),
+      }),
+    )
+    const { POST: usar } = await import('@/app/api/credits/use/route')
+    await (usar as any)(
+      new Request('http://localhost/api/credits/use', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ wallet: WALLET, operation: 'caso' }),
+      }),
+    )
+    expect(control.cuotas).toBe(5)
   })
 
   it('el saldo entrega la cuota mensual de la billetera', async () => {

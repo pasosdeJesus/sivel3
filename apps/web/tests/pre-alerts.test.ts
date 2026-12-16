@@ -49,6 +49,7 @@ function makeBuilder(): Record<string, any> {
       if (typeof callback === 'function') {
         const oc: any = {
           column: () => oc,
+          columns: () => oc,
           doNothing: () => oc,
           doUpdateSet: () => oc,
         }
