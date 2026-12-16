@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { CREDITO_CASO, cuotaMensual, gastar } from '@/lib/creditos'
+import { CREDITO_CASO } from '@/lib/creditos'
+import { cobrarOperacion } from '@/lib/cobros'
 import { cargarCasoEstructurado } from '@/lib/casoEstructurado'
-import { GAS_VERSION } from '@/lib/precios'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { idempotencyKeyDe, walletDeRequest } from '@/lib/walletRequest'
 
@@ -45,29 +45,27 @@ export async function GET(
       return NextResponse.json({ error: 'Caso no encontrado' }, { status: 404 })
     }
 
-    await cuotaMensual(db, wallet)
-    const consumo = await gastar(db, {
+    const cobro = await cobrarOperacion(db, {
       wallet,
       creditos: CREDITO_CASO,
       motivo: 'caso',
       referencia: `caso:${casoId}:${idempotencyKeyDe(req) || randomUUID()}`,
       regla: 'caso:base',
-      gasVersion: GAS_VERSION,
     })
-    if (!consumo.ok) {
+    if (!cobro.ok) {
       return NextResponse.json(
         {
           error: 'No te quedan créditos para ver el caso estructurado',
           code: 'creditos_insuficientes',
           creditos: CREDITO_CASO,
-          saldo: consumo.saldo,
+          saldo: cobro.saldo,
           comprar_creditos: '/api/credits/purchase',
         },
         { status: 402 },
       )
     }
     return NextResponse.json(
-      { caso, costo_creditos: CREDITO_CASO, regla: 'caso:base', saldo: consumo.saldo },
+      { caso, costo_creditos: CREDITO_CASO, regla: 'caso:base', saldo: cobro.saldo },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch (error) {

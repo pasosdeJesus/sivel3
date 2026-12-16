@@ -334,8 +334,6 @@ describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', 
         municipio: 'Popayán',
         centro_poblado: null,
       })
-      // consultaDe(wallet): sin día de consulta comprado
-      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ count: '2' })
     apiDbMocks.mockExecute
       .mockResolvedValueOnce([

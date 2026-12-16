@@ -8,6 +8,8 @@ import {
   gastar,
   periodoCuota,
   saldoDe,
+  sumarUnMes,
+  tocaRecargarCuota,
 } from '@/lib/creditos'
 
 const WALLET = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
@@ -18,6 +20,7 @@ interface OpcionesFalsas {
   asientosExistentes?: { wallet: string; reference: string }[]
   insertado?: unknown
   descuento?: { credits: number }
+  ultimaCuota?: string | Date | null
 }
 
 /** Base falsa mínima: distingue `credit_balance` de `credit_ledger` y simula el UPDATE. */
@@ -26,25 +29,6 @@ function dbFalso(opciones: OpcionesFalsas = {}) {
     asientos: [],
     tablas: [],
     consultas: [],
-  }
-  const cadenaInsert: any = {
-    values: (valores: any) => {
-      capturado.asientos.push(valores)
-      return cadenaInsert
-    },
-    onConflict: (callback: any) => {
-      const oc: any = {
-        column: () => oc,
-        columns: () => oc,
-        doNothing: () => oc,
-        doUpdateSet: () => oc,
-      }
-      callback(oc)
-      return cadenaInsert
-    },
-    returning: () => cadenaInsert,
-    executeTakeFirst: async () => (opciones.insertado === null ? null : { id: 1 }),
-    execute: async () => undefined,
   }
   const db: any = {
     selectFrom: (tabla: string) => {
@@ -56,10 +40,15 @@ function dbFalso(opciones: OpcionesFalsas = {}) {
           condiciones[columna] = valor
           return cadena
         },
+        orderBy: () => cadena,
+        forUpdate: () => cadena,
         executeTakeFirst: async () => {
           capturado.consultas.push({ tabla, condiciones: { ...condiciones } })
           if (tabla === 'credit_balance') return { credits: opciones.saldo ?? 0 }
           if (tabla === 'credit_ledger') {
+            if (condiciones.reason === 'cuota') {
+              return opciones.ultimaCuota ? { created_at: opciones.ultimaCuota } : undefined
+            }
             if (opciones.asientosExistentes) {
               return opciones.asientosExistentes.some(
                 (fila) => fila.wallet === condiciones.wallet && fila.reference === condiciones.reference,
@@ -74,17 +63,40 @@ function dbFalso(opciones: OpcionesFalsas = {}) {
       }
       return cadena
     },
-    insertInto: () => cadenaInsert,
-    updateTable: () => ({
-      set: () => ({
-        where: () => ({
-          where: () => ({
-            returning: () => ({
-              executeTakeFirst: async () => opciones.descuento ?? null,
-            }),
-          }),
-        }),
-      }),
+    insertInto: (tabla: string) => {
+      const cadenaInsert: any = {
+        values: (valores: any) => {
+          if (tabla === 'credit_ledger') capturado.asientos.push(valores)
+          return cadenaInsert
+        },
+        onConflict: (callback: any) => {
+          const oc: any = {
+            column: () => oc,
+            columns: () => oc,
+            doNothing: () => oc,
+            doUpdateSet: () => oc,
+          }
+          callback(oc)
+          return cadenaInsert
+        },
+        returning: () => cadenaInsert,
+        executeTakeFirst: async () => (opciones.insertado === null ? null : { id: 1 }),
+        execute: async () => undefined,
+      }
+      return cadenaInsert
+    },
+    updateTable: () => {
+      const cadena: any = {
+        set: () => cadena,
+        where: () => cadena,
+        returning: () => cadena,
+        executeTakeFirst: async () => opciones.descuento ?? null,
+        execute: async () => undefined,
+      }
+      return cadena
+    },
+    transaction: () => ({
+      execute: async (callback: (trx: any) => Promise<any>) => callback(db),
     }),
     __capturado: capturado,
   }
@@ -217,6 +229,36 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     expect(sinCambio).toMatchObject({ ok: true, duplicada: false, saldo: 150 })
     expect(lleno.__capturado.asientos).toHaveLength(1)
     expect(lleno.__capturado.asientos[0]).toMatchObject({ delta: 0, reason: 'cuota' })
+  })
+
+  it('no vuelve a evaluar la cuota antes de un mes desde la última recarga', async () => {
+    const db = dbFalso({ saldo: 40, ultimaCuota: '2026-12-05T12:00:00Z' })
+    const cuota = await cuotaMensual(db, WALLET, new Date('2026-12-10T12:00:00Z'))
+    expect(cuota).toMatchObject({ ok: true, duplicada: true, saldo: 40, periodo: '2026-12' })
+    expect(db.__capturado.asientos).toHaveLength(0)
+  })
+
+  it('recarga al reconectar cuando ya pasó un mes desde la última recarga', async () => {
+    const db = dbFalso({ saldo: 40, ultimaCuota: '2026-11-05T12:00:00Z' })
+    const cuota = await cuotaMensual(db, WALLET, new Date('2026-12-10T12:00:00Z'))
+    expect(cuota).toMatchObject({ ok: true, duplicada: false, saldo: 100 })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      delta: 60,
+      reason: 'cuota',
+      reference: `cuota:2026-12:${WALLET.toLowerCase()}`,
+    })
+  })
+
+  it('calcula un mes calendario recortando el fin de mes', () => {
+    expect(sumarUnMes(new Date('2026-01-31T12:00:00Z')).toISOString()).toBe(
+      '2026-02-28T12:00:00.000Z',
+    )
+    expect(sumarUnMes(new Date('2024-01-31T12:00:00Z')).toISOString()).toBe(
+      '2024-02-29T12:00:00.000Z',
+    )
+    expect(tocaRecargarCuota(null)).toBe(true)
+    expect(tocaRecargarCuota('2026-12-05T12:00:00Z', new Date('2026-12-10T12:00:00Z'))).toBe(false)
+    expect(tocaRecargarCuota('2026-11-05T12:00:00Z', new Date('2026-12-05T12:00:00Z'))).toBe(true)
   })
 
   it('no vuelve a evaluar la cuota del mismo periodo', async () => {

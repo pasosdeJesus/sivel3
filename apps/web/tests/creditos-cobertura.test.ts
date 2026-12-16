@@ -33,6 +33,8 @@ const control = {
   casos: [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }],
   cuota: { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 },
   cuotas: 0,
+  pases: 0,
+  apiKeys: 0,
 }
 
 const dbFalso = {
@@ -65,9 +67,15 @@ vi.mock('@/lib/creditos', async () => {
     },
     saldoDe: async () => control.saldo,
     historialDe: async () => control.movimientos,
-    otorgarPaseDia: async () => ({ wallet: WALLET, expires_at: new Date('2026-12-16T12:00:00Z') }),
+    otorgarPaseDia: async () => {
+      control.pases += 1
+      return { wallet: WALLET, expires_at: new Date('2026-12-16T12:00:00Z') }
+    },
     expiraPaseDia: async () => control.pase,
-    crearApiKey: async () => control.apiKey,
+    crearApiKey: async () => {
+      control.apiKeys += 1
+      return control.apiKey
+    },
     llamadasApiDe: async () => control.llamadas,
     consumirLlamadaApi: async () => control.consumo,
     cuotaMensual: async () => {
@@ -117,6 +125,8 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     control.gasto = { ok: true, motivo: 'ok', saldo: 90 }
     control.ultimaGasto = null
     control.cuotas = 0
+    control.pases = 0
+    control.apiKeys = 0
     control.pase = null
     control.consumo = { ok: true, remaining: 999 }
     control.casos = [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }]
@@ -197,30 +207,6 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     )
     expect(formato.res.status).toBe(400)
     expect(formato.body.code).toBe('formato_invalido')
-  })
-
-  it('cobra por uso genérico según la tabla de gas', async () => {
-    const { POST } = await import('@/app/api/credits/use/route')
-    const res = await (POST as any)(
-      new Request('http://localhost/api/credits/use', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET, operation: 'caso' }),
-      }),
-    )
-    const body = await res.json()
-    expect(res.status).toBe(200)
-    expect(body.creditos).toBe(10)
-    expect(control.ultimaGasto).toMatchObject({ creditos: 10, motivo: 'caso', regla: 'gas:caso' })
-
-    const invalida = await (POST as any)(
-      new Request('http://localhost/api/credits/use', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET, operation: 'inventada' }),
-      }),
-    )
-    expect(invalida.status).toBe(400)
   })
 
   it('vende el día de consulta (300) y reporta su estado', async () => {
@@ -312,15 +298,35 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
         body: JSON.stringify({ wallet: WALLET }),
       }),
     )
-    const { POST: usar } = await import('@/app/api/credits/use/route')
-    await (usar as any)(
-      new Request('http://localhost/api/credits/use', {
+    expect(control.cuotas).toBe(4)
+  })
+
+  it('no repite efectos laterales cuando la referencia es duplicada', async () => {
+    control.gasto = { ok: true, motivo: 'duplicada', saldo: 80 }
+    const { POST: comprarApi } = await import('@/app/api/credits/api-pack/route')
+    const api = await (comprarApi as any)(
+      new Request('http://localhost/api/credits/api-pack', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET, operation: 'caso' }),
+        body: JSON.stringify({ wallet: WALLET, reference: 'repetida' }),
       }),
     )
-    expect(control.cuotas).toBe(5)
+    expect(api.status).toBe(409)
+    expect((await api.json()).code).toBe('referencia_repetida')
+    expect(control.apiKeys).toBe(0)
+
+    control.pase = new Date(Date.now() + 3600_000)
+    const { POST: comprarPase } = await import('@/app/api/credits/day-pass/route')
+    const pase = await (comprarPase as any)(
+      new Request('http://localhost/api/credits/day-pass', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ wallet: WALLET, reference: 'repetida' }),
+      }),
+    )
+    expect(pase.status).toBe(200)
+    expect((await pase.json()).duplicada).toBe(true)
+    expect(control.pases).toBe(0)
   })
 
   it('el saldo entrega la cuota mensual de la billetera', async () => {

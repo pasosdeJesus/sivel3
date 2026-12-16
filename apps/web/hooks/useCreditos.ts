@@ -2,10 +2,11 @@
 
 // Saldo de créditos de la billetera conectada (VISION.md §5, R-#17).
 //
-// Lo alimenta `GET /api/credits/balance?wallet=` (que acredita la cuota gratuita del mes si
-// aún no se había hecho). Se refresca al cambiar de billetera y al volver a la pestaña,
-// porque las operaciones (comprar una prealerta, consultar un caso, cambiar el filtro) lo
-// consumen o lo acreditan en otra pantalla.
+// Lo alimenta `GET /api/credits/balance?wallet=` (que recarga hasta 100 créditos si ya
+// pasó un mes desde la última recarga al reconectar la billetera). Se refresca al
+// cambiar de billetera y al volver a la pestaña, porque las operaciones (comprar una
+// prealerta, consultar un caso, cambiar el filtro) lo consumen o lo acreditan en otra
+// pantalla.
 import { useCallback, useEffect, useState } from 'react'
 
 import { alCambiarCreditos } from '@/lib/creditosEventos'

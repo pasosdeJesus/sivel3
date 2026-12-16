@@ -24,7 +24,7 @@ export const GAS = {
   detalle: 4,
 } as const
 
-/** Créditos gratis por billetera y mes; no se acumulan de un mes al otro. */
+/** Créditos gratis por billetera; se recargan hasta 100 tras un mes desde la última recarga. */
 export const CUOTA_MENSUAL = 100
 
 /** Puntos de la recompensa: una prealerta calificada 2-5 paga `score × 100`. */

@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { CREDITO_EXPORTACION, cuotaMensual, gastar } from '@/lib/creditos'
+import { CREDITO_EXPORTACION } from '@/lib/creditos'
+import { cobrarOperacion } from '@/lib/cobros'
 import { cargarCasoEstructurado, serializarCasoJson, serializarCasoXrlat } from '@/lib/casoEstructurado'
-import { GAS_VERSION } from '@/lib/precios'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { idempotencyKeyDe, walletDeRequest } from '@/lib/walletRequest'
 
@@ -54,22 +54,20 @@ export async function GET(
       return NextResponse.json({ error: 'Caso no encontrado' }, { status: 404 })
     }
 
-    await cuotaMensual(db, wallet)
-    const consumo = await gastar(db, {
+    const cobro = await cobrarOperacion(db, {
       wallet,
       creditos: CREDITO_EXPORTACION,
       motivo: 'exportacion',
       referencia: `export:${casoId}:${formato}:${idempotencyKeyDe(req) || randomUUID()}`,
       regla: `exportacion:${formato}`,
-      gasVersion: GAS_VERSION,
     })
-    if (!consumo.ok) {
+    if (!cobro.ok) {
       return NextResponse.json(
         {
           error: 'No te quedan créditos para exportar esta operación',
           code: 'creditos_insuficientes',
           creditos: CREDITO_EXPORTACION,
-          saldo: consumo.saldo,
+          saldo: cobro.saldo,
           comprar_creditos: '/api/credits/purchase',
         },
         { status: 402 },
@@ -84,7 +82,7 @@ export async function GET(
         'Content-Disposition': `attachment; filename="caso-${casoId}.${formato === 'json' ? 'json' : 'xml'}"`,
         'Cache-Control': 'no-store',
         'X-Credito-Costo': String(CREDITO_EXPORTACION),
-        'X-Credito-Saldo': String(consumo.saldo),
+        'X-Credito-Saldo': String(cobro.saldo),
       },
     })
   } catch (error) {

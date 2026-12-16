@@ -9,7 +9,8 @@ import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 //   `lib/precios.ts` y `creditosPorUsdt`).
 // - Ficha de caso fuera de la cuota: 4 créditos. Comprar una prealerta: 60 en el
 //   mercado o 20 para el autor dentro de sus primeras 24 h.
-// - 100 créditos gratis por billetera y mes, no acumulables (`cuotaMensual`).
+// - 100 créditos gratis por billetera, recargados hasta 100 al reconectar tras un mes
+//   desde la última recarga (no acumulables, `cuotaMensual`).
 // - Estipendio del documentador: 4.000 créditos/mes (`DOCUMENTER_WALLETS`).
 // - `reference` es única: reintentar una compra, un cobro o el cron no duplica el
 //   asiento, y cada asiento guarda la regla y la versión de la tabla (`gas_version`).
@@ -120,9 +121,10 @@ export interface Consumo {
 }
 
 /**
- * Gasta créditos sin dejar saldo negativo: el `UPDATE` condicionado es la garantía,
- * así no hay carrera entre dos peticiones. Es idempotente por `referencia`: un
- * reintento del mismo cobro no vuelve a debitar.
+ * Gasta créditos sin dejar saldo negativo. La fila de `credit_balance` se bloquea
+ * (`FOR UPDATE`) dentro de una transacción: las peticiones concurrentes de la misma
+ * billetera se serializan, así dos reintentos con la misma `referencia` o dos gastos
+ * simultáneos no pueden debitar dos veces ni dejar saldo negativo.
  */
 export async function gastar(db: Kysely<any>, opciones: Asiento): Promise<Consumo> {
   const wallet = opciones.wallet.toLowerCase()
@@ -130,45 +132,89 @@ export async function gastar(db: Kysely<any>, opciones: Asiento): Promise<Consum
     return { ok: false, motivo: 'sin_saldo', saldo: await saldoDe(db, wallet) }
   }
 
-  const yaRegistrado = await db
-    .selectFrom('credit_ledger')
-    .select('id')
-    .where('wallet', '=', wallet)
-    .where('reference', '=', opciones.referencia)
-    .executeTakeFirst()
-  if (yaRegistrado) {
-    return { ok: true, motivo: 'duplicada', saldo: await saldoDe(db, wallet) }
-  }
+  return db.transaction().execute(async (trx) => {
+    const fila = await trx
+      .selectFrom('credit_balance')
+      .select('credits')
+      .where('wallet', '=', wallet)
+      .forUpdate()
+      .executeTakeFirst()
+    const saldoActual = Number(fila?.credits ?? 0)
 
-  // Un solo UPDATE condicionado: el saldo no queda negativo ni se puede colar una
-  // segunda petición simultánea por encima del saldo disponible.
-  const descontado = await db
-    .updateTable('credit_balance')
-    .set((eb: any) => ({
-      credits: eb('credits', '-', opciones.creditos),
-      updated_at: sql`now()`,
-    }))
-    .where('wallet', '=', wallet)
-    .where('credits', '>=', opciones.creditos)
-    .returning('credits')
-    .executeTakeFirst()
+    const yaRegistrado = await trx
+      .selectFrom('credit_ledger')
+      .select('id')
+      .where('wallet', '=', wallet)
+      .where('reference', '=', opciones.referencia)
+      .executeTakeFirst()
+    if (yaRegistrado) {
+      return { ok: true, motivo: 'duplicada', saldo: saldoActual }
+    }
 
-  if (!descontado) {
-    return { ok: false, motivo: 'sin_saldo', saldo: await saldoDe(db, wallet) }
-  }
+    if (!fila || saldoActual < opciones.creditos) {
+      return { ok: false, motivo: 'sin_saldo', saldo: saldoActual }
+    }
 
-  await db
-    .insertInto('credit_ledger')
-    .values(columnasAsiento(opciones, -1))
-    .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
-    .execute()
+    // El saldo ya está bloqueado y verificado dentro de la transacción.
+    const descontado = await trx
+      .updateTable('credit_balance')
+      .set({
+        credits: saldoActual - opciones.creditos,
+        updated_at: sql`now()` as any,
+      })
+      .where('wallet', '=', wallet)
+      .returning('credits')
+      .executeTakeFirst()
 
-  return { ok: true, motivo: 'ok', saldo: Number(descontado.credits) }
+    if (!descontado) {
+      return { ok: false, motivo: 'sin_saldo', saldo: saldoActual }
+    }
+
+    await trx
+      .insertInto('credit_ledger')
+      .values(columnasAsiento(opciones, -1))
+      .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
+      .execute()
+
+    return { ok: true, motivo: 'ok', saldo: Number(descontado.credits) }
+  })
 }
 
 /** `YYYY-MM` del periodo de la cuota gratuita. */
 export function periodoCuota(fecha = new Date()): string {
   return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+/** Suma un mes calendario conservando la hora y recortando el día al fin de mes. */
+export function sumarUnMes(fecha: Date): Date {
+  const dia = fecha.getUTCDate()
+  const destino = new Date(
+    Date.UTC(
+      fecha.getUTCFullYear(),
+      fecha.getUTCMonth() + 1,
+      1,
+      fecha.getUTCHours(),
+      fecha.getUTCMinutes(),
+      fecha.getUTCSeconds(),
+      fecha.getUTCMilliseconds(),
+    ),
+  )
+  const ultimoDia = new Date(
+    Date.UTC(destino.getUTCFullYear(), destino.getUTCMonth() + 1, 0),
+  ).getUTCDate()
+  destino.setUTCDate(Math.min(dia, ultimoDia))
+  return destino
+}
+
+/** La recarga mensual aplica si nunca se recargó o si ya pasó un mes desde la última. */
+export function tocaRecargarCuota(
+  ultimaRecarga: Date | string | null | undefined,
+  ahora = new Date(),
+): boolean {
+  if (!ultimaRecarga) return true
+  const ultima = new Date(ultimaRecarga)
+  if (Number.isNaN(ultima.getTime())) return true
+  return ahora.getTime() >= sumarUnMes(ultima).getTime()
 }
 
 export interface CuotaMensual extends Acreditacion {
@@ -177,11 +223,12 @@ export interface CuotaMensual extends Acreditacion {
 }
 
 /**
- * Acredita la cuota gratuita del mes (VISION.md §5): completa el saldo hasta 100
- * créditos, sin acumular remanentes de meses anteriores. Si el saldo ya es 100 o
- * mayor (por ejemplo por compras), no agrega créditos pero registra la referencia
- * del periodo para no volver a evaluar la cuota en el mismo mes. Se aplica al
- * consultar el saldo o al gastar, para no depender de un cron del servidor.
+ * Recarga la cuota gratuita (VISION.md §5): completa el saldo hasta 100 créditos,
+ * sin acumular remanentes, cuando la billetera vuelve a conectar (o se consulta su
+ * saldo o gasta) y ya pasó un mes desde la última recarga (`cuota:*`). Si el saldo
+ * ya es 100 o mayor (por ejemplo por compras), no agrega créditos pero registra la
+ * recarga del periodo para no volver a evaluarla ese mes. Se aplica de forma
+ * perezosa, sin depender de un cron del servidor.
  */
 export async function cuotaMensual(
   db: Kysely<any>,
@@ -189,59 +236,87 @@ export async function cuotaMensual(
   fecha = new Date(),
 ): Promise<CuotaMensual> {
   const w = wallet.toLowerCase()
-  const periodo = periodoCuota(fecha)
-  const referencia = `cuota:${periodo}:${w}`
+  return db.transaction().execute(async (trx) => {
+    // Garantiza una fila que bloquear: serializa las recargas/gastos concurrentes.
+    await trx
+      .insertInto('credit_balance')
+      .values({ wallet: w, credits: 0, updated_at: sql`now()` as any })
+      .onConflict((oc) => oc.column('wallet').doNothing())
+      .execute()
+    const fila = await trx
+      .selectFrom('credit_balance')
+      .select('credits')
+      .where('wallet', '=', w)
+      .forUpdate()
+      .executeTakeFirst()
+    const saldoActual = Number(fila?.credits ?? 0)
 
-  const saldoActual = await saldoDe(db, w)
-  const acreditado = Math.max(0, CUOTA_MENSUAL - saldoActual)
-  const insertado = await db
-    .insertInto('credit_ledger')
-    .values(
-      columnasAsiento(
-        {
-          wallet: w,
-          creditos: acreditado,
-          motivo: 'cuota',
-          referencia,
-          regla: 'cuota:mensual',
-        },
-        1,
-      ),
-    )
-    .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
-    .returning('id')
-    .executeTakeFirst()
+    const ultima = await trx
+      .selectFrom('credit_ledger')
+      .select('created_at')
+      .where('wallet', '=', w)
+      .where('reason', '=', 'cuota')
+      .orderBy('created_at', 'desc')
+      .orderBy('id', 'desc')
+      .executeTakeFirst()
 
-  if (!insertado) {
+    if (ultima?.created_at && !tocaRecargarCuota(ultima.created_at, fecha)) {
+      return {
+        ok: true,
+        duplicada: true,
+        saldo: saldoActual,
+        periodo: periodoCuota(new Date(ultima.created_at)),
+        monto: CUOTA_MENSUAL,
+      }
+    }
+
+    const periodo = periodoCuota(fecha)
+    const referencia = `cuota:${periodo}:${w}`
+    const acreditado = Math.max(0, CUOTA_MENSUAL - saldoActual)
+    const insertado = await trx
+      .insertInto('credit_ledger')
+      .values(
+        columnasAsiento(
+          {
+            wallet: w,
+            creditos: acreditado,
+            motivo: 'cuota',
+            referencia,
+            regla: 'cuota:mensual',
+          },
+          1,
+        ),
+      )
+      .onConflict((oc) => oc.columns(['wallet', 'reference']).doNothing())
+      .returning('id')
+      .executeTakeFirst()
+
+    if (!insertado) {
+      return {
+        ok: true,
+        duplicada: true,
+        saldo: saldoActual,
+        periodo,
+        monto: CUOTA_MENSUAL,
+      }
+    }
+
+    if (acreditado > 0) {
+      await trx
+        .updateTable('credit_balance')
+        .set({ credits: saldoActual + acreditado, updated_at: sql`now()` as any })
+        .where('wallet', '=', w)
+        .execute()
+    }
+
     return {
       ok: true,
-      duplicada: true,
-      saldo: await saldoDe(db, w),
+      duplicada: false,
+      saldo: saldoActual + acreditado,
       periodo,
       monto: CUOTA_MENSUAL,
     }
-  }
-
-  if (acreditado > 0) {
-    await db
-      .insertInto('credit_balance')
-      .values({ wallet: w, credits: acreditado, updated_at: sql`now()` as any })
-      .onConflict((oc) =>
-        oc.column('wallet').doUpdateSet({
-          credits: sql`credit_balance.credits + ${acreditado}` as any,
-          updated_at: sql`now()` as any,
-        }),
-      )
-      .execute()
-  }
-
-  return {
-    ok: true,
-    duplicada: false,
-    saldo: saldoActual + acreditado,
-    periodo,
-    monto: CUOTA_MENSUAL,
-  }
+  })
 }
 
 export interface AsientoHistorial {

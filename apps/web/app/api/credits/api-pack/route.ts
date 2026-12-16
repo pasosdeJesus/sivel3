@@ -6,11 +6,9 @@ import {
   CREDITOS_API_PACK,
   LLAMADAS_API_PACK,
   crearApiKey,
-  cuotaMensual,
-  gastar,
   llamadasApiDe,
 } from '@/lib/creditos'
-import { GAS_VERSION } from '@/lib/precios'
+import { cobrarOperacion } from '@/lib/cobros'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { walletDeRequest } from '@/lib/walletRequest'
 
@@ -63,25 +61,33 @@ export async function POST(req: NextRequest) {
         ? body.reference.trim().slice(0, 60)
         : randomUUID()
     const referencia = `api:${wallet}:${refClave}`
-    await cuotaMensual(db, wallet)
-    const consumo = await gastar(db, {
+    const cobro = await cobrarOperacion(db, {
       wallet,
       creditos: CREDITOS_API_PACK,
       motivo: 'api',
       referencia,
       regla: 'api:1000_llamadas',
-      gasVersion: GAS_VERSION,
     })
-    if (!consumo.ok) {
+    if (!cobro.ok) {
       return NextResponse.json(
         {
           error: 'No te quedan créditos para el paquete de API',
           code: 'creditos_insuficientes',
           creditos: CREDITOS_API_PACK,
-          saldo: consumo.saldo,
+          saldo: cobro.saldo,
           comprar_creditos: '/api/credits/purchase',
         },
         { status: 402 },
+      )
+    }
+    if (cobro.duplicada) {
+      return NextResponse.json(
+        {
+          error: 'Esa referencia ya se usó para comprar un paquete de API',
+          code: 'referencia_repetida',
+          saldo: cobro.saldo,
+        },
+        { status: 409 },
       )
     }
 
@@ -92,7 +98,7 @@ export async function POST(req: NextRequest) {
         api_key: clave.api_key,
         calls_remaining: clave.calls_remaining,
         creditos: CREDITOS_API_PACK,
-        saldo: consumo.saldo,
+        saldo: cobro.saldo,
       },
       { headers: { 'Cache-Control': 'no-store' } },
     )

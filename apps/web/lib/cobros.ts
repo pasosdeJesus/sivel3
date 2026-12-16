@@ -1,9 +1,9 @@
 // Cobros de créditos por operación (VISION.md §5, R-#72).
 //
-// Cada operación se cobra contra el saldo de la billetera con una **referencia
-// idempotente** y la regla aplicada, así un reintento del mismo cobro no debita dos veces.
-// Antes de cobrar se acredita la cuota gratuita del mes, para que una billetera nueva pueda
-// usar su primera operación sin pasar por la compra de créditos.
+// Único punto de cobro para las rutas: recarga la cuota si toca y debita con el
+// libro mayor (`gastar`) usando la regla, la versión de la tabla y una referencia
+// idempotente por billetera. Indica si el débito fue duplicado para que las rutas
+// con efectos laterales (clave de API, pase de día) no los repitan.
 import { type Kysely } from 'kysely'
 
 import { cuotaMensual, gastar, type MotivoCredito } from '@/lib/creditos'
@@ -13,6 +13,7 @@ export interface ResultadoCobro {
   ok: boolean
   saldo: number
   regla: string
+  duplicada: boolean
 }
 
 export async function cobrarOperacion(
@@ -27,7 +28,7 @@ export async function cobrarOperacion(
 ): Promise<ResultadoCobro> {
   await cuotaMensual(db, opciones.wallet)
   if (opciones.creditos <= 0) {
-    return { ok: true, saldo: 0, regla: opciones.regla }
+    return { ok: true, saldo: 0, regla: opciones.regla, duplicada: false }
   }
   const consumo = await gastar(db, {
     wallet: opciones.wallet,
@@ -37,7 +38,12 @@ export async function cobrarOperacion(
     regla: opciones.regla,
     gasVersion: GAS_VERSION,
   })
-  return { ok: consumo.ok, saldo: consumo.saldo, regla: opciones.regla }
+  return {
+    ok: consumo.ok,
+    saldo: consumo.saldo,
+    regla: opciones.regla,
+    duplicada: consumo.motivo === 'duplicada',
+  }
 }
 
 export function respuestaSinCreditos(codigo: 'creditos_insuficientes', creditos: number, saldo: number) {

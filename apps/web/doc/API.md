@@ -104,15 +104,18 @@ detail of the cases where their `person_id` is a victim).
 
 Exports the structured case (50 credits) as `format=json` (default) or `format=xrlat`.
 Requires a wallet; returns `Content-Disposition` and
-`X-Credito-Costo`/`X-Credito-Saldo` headers.
+`X-Credito-Costo`/`X-Credito-Saldo` headers. The former upstream alias names
+(`/estructurado`, `/exportar`) and `/api/credits/consulta` were removed; see
+`doc/design.md` §8 for the canonical credit endpoints.
 
-**Alias families.** `/api/cases/[id]/estructurado` and `/api/cases/[id]/exportar` are
-kept as upstream names but are not exact aliases of `/structured` and `/export`: the
-upstream pair uses `lib/exportacion.ts`, omits victim personal records/names, includes
-press sources and charges once per wallet/case (or case/format); the newer pair uses
-`lib/casoEstructurado.ts`, includes victim records (names only when not anonymized), and
-charges per call unless `idempotency-key` is sent. See `doc/design.md` §8 for the full
-comparison and the `consulta`/`day-pass` table difference.
+---
+
+### `GET /api/transparency/tithe`
+
+**Public.** Reads the unified tithe ledger (`tithe_transfer`) ordered by newest first:
+`{ porcentajes: { church: 5, restoration: 5 }, limit, transferencias: [{ id, kind,
+source_tx_hash, amount_usdt, destination, status, tx_hash, created_at, updated_at }] }`.
+No personal data or configuration secrets are included; `limit` is capped at 500.
 
 ---
 
@@ -262,18 +265,14 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/[id]/publish` | POST | Documenter-signed publish (`converted` → `published`, records who/when) |
 | `/api/pre-alerts/[id]/unpublish` | POST | Documenter-signed rollback (`published` → `converted`) |
 | `/api/cases/filtro` | POST | Counts/charges one map **filter change** (`VISION.md` §5, R-#17): anonymous 5/day per IP, then `402 cuota_filtro` with `requiere_billetera: true`; with a session wallet it charges `GAS.filtro` (2 credits) with the monthly free allowance first (`402 creditos_insuficientes`). The client calls it once per applied filter (the «Filtrar» button), never per keystroke, pan or zoom; if the quota table fails it fails open (`degradado: true`) |
-| `/api/cases/[id]/estructurado` | GET | Structured case (10 credits, charged once per case as `caso:<id>`): facts, victims aggregate, acts with category, alleged perpetrators, contexts and sources. Victim names never leave the server (PRINCIPLES.md §2). Differs from `/structured`; see `doc/design.md` §8 |
-| `/api/cases/[id]/exportar` | GET | Case export (50 credits, `exportacion:<id>:<formato>`): `formato=json` returns `{relatos:[relato]}` with the `doc/relato.schema.json` keys, `formato=xrlat` returns the DTD `relatos-099` XML; `402` without credits. Differs from `/export`; see `doc/design.md` §8 |
-| `/api/credits/consulta` | GET/POST | Consultation day (300 credits): `POST {wallet}` buys 24 h in which case details consume neither quota nor credits; `GET ?wallet=` reports `activa`/`expires_at`. Uses `consulta_dia`; see `doc/design.md` §8 |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
-| `/api/credits/balance` | GET | Credit balance of a wallet; credits the 100 free monthly credits first (VISION.md §5), topping the balance up to 100 |
+| `/api/credits/balance` | GET | Credit balance of a wallet; reloads the free allowance up to 100 when at least one month has passed since the last reload (checked on wallet reconnect/balance query, VISION.md §5) |
 | `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version`. Also records/attempts the unified tithe (5% to `LEARNTG_CHURCH_FUND_ADDRESS`, 5% to the Restoration Fund wallet from `RESTORATION_FUND_PRIVATE_KEY`) in `tithe_transfer`, retries pending tithe obligations and retries the victim payout queue; missing addresses/keys leave rows `pendiente` without blocking the purchase |
 | `/api/credits/tithe/process` | POST | Operator retry of pending `tithe_transfer` obligations (`x-credits-secret`); returns `{ enviados, pendientes }` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
-| `/api/credits/use` | POST | Generic gas debit: `{wallet, operation, reference?}` with the amount fixed by `GAS` on the server; the server namespaces the reference and credits the monthly quota first |
-| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; see `doc/design.md` §8 |
-| `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet) |
+| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
+| `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); a repeated reference answers `409 referencia_repetida` |
 | `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
 
@@ -387,13 +386,13 @@ de esa persona en el caso, decisión 2026-12-14); el anónimo sigue recibiendo s
 `victimas_count` (R-#69).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
-ficha de caso fuera de cuota 4, caso estructurado 10 (`/api/cases/:id/estructurado` and
-`/api/cases/:id/structured`), exportación 50 (`/api/cases/:id/exportar` and
-`/api/cases/:id/export`, JSON or XRLAT), día de consulta 300 (`/api/credits/consulta` and
-`/api/credits/day-pass`), API 500 por 1.000 llamadas (`/api/credits/api-pack` and
+ficha de caso fuera de cuota 4, caso estructurado 10 (`/api/cases/:id/structured`),
+exportación 50 (`/api/cases/:id/export`, JSON or XRLAT), día de consulta 300
+(`/api/credits/day-pass`), API 500 por 1.000 llamadas (`/api/credits/api-pack` y
 `/api/v1/cases`), análisis de propuesta 20, adquirir prealerta del autor en 24 h 20,
-prealerta en mercado 60, recompensa `score × 100` y débito genérico `/api/credits/use`.
-Cada billetera recibe **100 créditos gratis al mes** (no acumulables). Una víctima
+prealerta en mercado 60 y recompensa `score × 100`.
+Cada billetera recibe **100 créditos gratis**, recargados hasta 100 al reconectar tras un
+mes desde la última recarga (no acumulables). Una víctima
 acreditada (R-#74, con `person_id` obligatorio de `msip_persona`) ve gratis el detalle de
 **todos los casos donde figure como víctima su `person_id`** en `GET /api/cases/:id`; no
 tiene compras ni operaciones gratis: las demás operaciones se cobran con créditos.

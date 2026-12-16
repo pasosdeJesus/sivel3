@@ -68,7 +68,7 @@ información.
 propias fuentes, mejoran la pre-alerta con información verificada (fotos,
 ubicación exacta, testimonios) y la envían como **alerta ciudadana**. Si se
 verifica, reciben una recompensa en créditos del fondo de alertas y
-documentadores (sujeto a disponibilidad). También pueden enviar alertas directas
+documentadores (sujeto a disponibilidad). También podrán enviar alertas directas (planificado, aún no implementado)
 sin pasar por una pre-alerta si tienen información de primera mano sobre un caso
 no descubierto por el agente de IA. Una propuesta (URL o notas) paga créditos por
 el análisis automático; si el agente falla o el caso ya está duplicado se
@@ -78,8 +78,9 @@ prioridad para adquirirlo antes de que pase al mercado.
 - **Víctimas o familiares**: pueden **registrarse** y **reclamar un caso**
   existente (ya publicado por el Banco de Datos) y entrevistarse con un
 documentador o validador para verificarlo. La acreditación se vincula al registro
-de la persona víctima en la base de datos de casos. Al hacerlo, reciben **créditos**
-y, si el fondo de víctimas alcanza, apoyo de bienvenida en USDT; si no alcanza en
+de la persona víctima en la base de datos de casos. Al hacerlo, pueden recibir apoyo
+del fondo de víctimas en USDT cuando haya disponibilidad (el bono de bienvenida en
+créditos está pendiente de definición); si no alcanza en
 el momento de la acreditación, quedan en cola hasta que haya disponibilidad. Sus
 billeteras quedan registradas para posibles donaciones a su caso, y futuras
 reparaciones o asistencia sin necesidad de mantener su información personal en
@@ -175,7 +176,8 @@ detallada de niveles y los cupos vigentes están en `doc/design.md`.
   sobre cambios de filtro y detalles de caso, contados una vez cada uno, no por loseta ni
   por petición.
 - **Al agotarse los límites del anónimo** el sitio pide una billetera: desde ahí las
-  operaciones gastan los créditos gratuitos del mes (que no se acumulan) o créditos
+  operaciones gastan los créditos gratuitos (que se recargan hasta 100 cuando la billetera
+  vuelve a conectar tras un mes desde la última recarga y no se acumulan) o créditos
   comprados.
 
 ### Cómo se gastan los créditos (gas por operación)

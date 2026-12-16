@@ -7,9 +7,9 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 /**
  * `GET /api/credits/balance?wallet=0x…` — saldo de créditos de uso (R-#17).
  *
- * Acredita la cuota gratuita del mes antes de responder: 100 créditos por billetera
- * y mes, no acumulables (VISION.md §5). Así la cuota no depende de un cron y una
- * billetera que sólo consulta su saldo ya la recibe.
+ * Recarga la cuota gratuita al consultar el saldo (cuando la billetera vuelve a
+ * conectar): completa el saldo hasta 100 créditos si ya pasó un mes desde la última
+ * recarga y no es acumulable (VISION.md §5). Así la cuota no depende de un cron.
  */
 export async function GET(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-balance', limit: 60, windowMs: 60_000 })

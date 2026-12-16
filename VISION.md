@@ -60,8 +60,9 @@ remembering that we do not share the sources of information.
   with credits, investigate the event with their own sources, improve the pre-alert with
   verified information (photos, exact location, testimonies) and submit it as a
   **citizen alert**. If it is verified, they receive a reward in credits from the alerts
-  and documenters fund (subject to availability). They can also submit direct alerts
-  without going through a pre-alert if they have first-hand information about a case the
+  and documenters fund (subject to availability). They will also be able to submit direct
+  alerts (planned, not implemented yet) without going through a pre-alert if they have
+  first-hand information about a case the
   AI agent has not found. A proposal (URL or notes) pays credits for the automatic
   analysis; if the agent fails or the case is already duplicated the credits are
   refunded, if no case is found they are not refunded and an operator appeal is offered.
@@ -70,8 +71,8 @@ remembering that we do not share the sources of information.
 - **Victims or relatives**: can **register** and **claim a case** that already exists
   (already published by the Data Bank) and meet a documenter or validator to have it
   verified. Accreditation is tied to the victim's person record in the case database.
-  By doing so they receive **credits** and, if the victims fund allows it, welcome
-  support in USDT; if the fund is short at the moment of accreditation, they wait in a
+  By doing so they can receive support from the victims fund in USDT when available (a
+  welcome bonus in credits is pending definition); if the fund is short at the moment of accreditation, they wait in a
   queue until there is availability. Their wallets are recorded
   for possible donations to their case, and for future reparations or assistance without
   having to keep their personal information online. If security or privacy so requires,
@@ -161,8 +162,8 @@ allowances are in `doc/design.md`.
   rate-capped only; anonymous daily limits apply to filter changes and case details, each
   counted once, not per tile or per request.
 - **When the anonymous limits are spent** the site asks for a wallet: from there the
-  operations spend the free monthly credits (which do not accumulate) or purchased
-  credits.
+  operations spend the free credits (reloaded to 100 when the wallet reconnects after a
+  month since the last reload, and not accumulable) or purchased credits.
 
 ### How credits are spent (gas per operation)
 

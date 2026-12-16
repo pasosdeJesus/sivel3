@@ -640,3 +640,66 @@ export async function otorgarFondoVictima(
     }
   )
 }
+
+export interface DiezmoPublico {
+  id: number
+  kind: TipoDiezmo
+  source_tx_hash: string
+  amount_usdt: number
+  destination: string | null
+  status: string
+  tx_hash: string | null
+  created_at: Date | string | null
+  updated_at: Date | string | null
+}
+
+/**
+ * Lectura pública y mínima de las obligaciones/transferencias del diezmo
+ * (`tithe_transfer`) para transparencia (R-#19): monto en USDT, destino, estado
+ * y hashes; nunca datos personales.
+ */
+export async function diezmosPublicos(
+  db: Kysely<any>,
+  limite = 100,
+): Promise<DiezmoPublico[]> {
+  const tope = Math.min(Math.max(Math.floor(limite) || 100, 1), 500)
+  const filas = (await db
+    .selectFrom('tithe_transfer')
+    .select([
+      'id',
+      'kind',
+      'source_tx_hash',
+      'amount_micro',
+      'destination',
+      'status',
+      'tx_hash',
+      'created_at',
+      'updated_at',
+    ])
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(tope)
+    .execute()) as unknown as {
+    id: number
+    kind: TipoDiezmo
+    source_tx_hash: string
+    amount_micro: string | number | bigint
+    destination: string | null
+    status: string
+    tx_hash: string | null
+    created_at: Date | string | null
+    updated_at: Date | string | null
+  }[]
+
+  return filas.map((fila) => ({
+    id: Number(fila.id),
+    kind: fila.kind,
+    source_tx_hash: fila.source_tx_hash,
+    amount_usdt: usdtDeMicro(fila.amount_micro),
+    destination: fila.destination,
+    status: fila.status,
+    tx_hash: fila.tx_hash,
+    created_at: fila.created_at,
+    updated_at: fila.updated_at,
+  }))
+}

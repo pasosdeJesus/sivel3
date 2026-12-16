@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi, beforeAll } from 'vitest'
 
+const creditosMock = vi.hoisted(() => ({
+  cuota: { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 },
+  gasto: { ok: true, motivo: 'ok', saldo: 40 } as { ok: boolean; motivo: string; saldo: number },
+}))
+
 // ============================================================
 // Kysely chain mock
 // ============================================================
@@ -79,6 +84,16 @@ vi.mock('kysely', () => ({
   PostgresDialect: vi.fn(),
   sql: mockSql,
 }))
+
+vi.mock('@/lib/creditos', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/creditos')>()
+  return {
+    ...real,
+    cuotaMensual: vi.fn(async () => creditosMock.cuota),
+    gastar: vi.fn(async () => creditosMock.gasto),
+    saldoDe: vi.fn(async () => creditosMock.gasto.saldo),
+  }
+})
 
 // ============================================================
 // viem mock
@@ -176,6 +191,8 @@ describe('Pre-Alerts API', () => {
     mockVerifyMessage.mockResolvedValue(true)
     mockGetTransaction.mockReset()
     mockGetTransactionReceipt.mockReset()
+    creditosMock.cuota = { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 }
+    creditosMock.gasto = { ok: true, motivo: 'ok', saldo: 40 }
     delete process.env.SIVEL3_SESSION_SECRET
     delete process.env.SIVEL3_PASS_SECRET
   })
@@ -543,16 +560,7 @@ describe('Pre-Alerts API', () => {
     })
 
     it('compra en mercado con créditos: cobra 60 y guarda la regla', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
-        // cuota mensual: asiento nuevo, saldo tras acreditarla
-        .mockResolvedValueOnce({ id: 11 })
-        .mockResolvedValueOnce({ credits: 100 })
-        // gasto: sin asiento previo, débito con saldo suficiente
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce({ credits: 40 })
-        // saldo final
-        .mockResolvedValueOnce({ credits: 40 })
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
       mockExecute.mockResolvedValue(undefined)
 
       const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
@@ -566,19 +574,13 @@ describe('Pre-Alerts API', () => {
     })
 
     it('el autor adquiere su prealerta dentro de 24 h por 20 créditos', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({
-          id: 1,
-          status: 'draft',
-          publisher_wallet: BUYER_WALLET,
-          created_at: new Date(),
-          priority_until: new Date(Date.now() + 3600_000),
-        })
-        .mockResolvedValueOnce({ id: 11 })
-        .mockResolvedValueOnce({ credits: 100 })
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce({ credits: 80 })
-        .mockResolvedValueOnce({ credits: 80 })
+      mockExecuteTakeFirst.mockResolvedValueOnce({
+        id: 1,
+        status: 'draft',
+        publisher_wallet: BUYER_WALLET,
+        created_at: new Date(),
+        priority_until: new Date(Date.now() + 3600_000),
+      })
       mockExecute.mockResolvedValue(undefined)
 
       const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
@@ -601,13 +603,7 @@ describe('Pre-Alerts API', () => {
     })
 
     it('cobra 60 aunque el cliente se declare víctima', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
-        .mockResolvedValueOnce({ id: 11 })
-        .mockResolvedValueOnce({ credits: 100 })
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce({ credits: 40 })
-        .mockResolvedValueOnce({ credits: 40 })
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
       mockExecute.mockResolvedValue(undefined)
 
       const req = compraFirmada({ buyer_wallet: BUYER_WALLET, rol: 'victima' })
@@ -619,13 +615,8 @@ describe('Pre-Alerts API', () => {
     })
 
     it('responde 402 cuando no hay créditos', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ credits: 0 })
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce({ credits: 0 })
+      creditosMock.gasto = { ok: false, motivo: 'sin_saldo', saldo: 0 }
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
       mockExecute.mockResolvedValue(undefined)
 
       const req = compraFirmada({ buyer_wallet: BUYER_WALLET })

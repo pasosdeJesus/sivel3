@@ -18,7 +18,7 @@ Related documents:
 | :---- | :---- | :---- | :---- |
 | **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
 | **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
-| **General public (with wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits each; case sheets after the monthly quota; 100 free credits/month (not accumulable, balance never above 100 without purchases) | Users registered with a wallet |
+| **General public (with wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits each; case sheets after the monthly quota; 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Users registered with a wallet |
 | **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
 | **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
 | **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
@@ -37,9 +37,10 @@ Access rules:
   access**: the case with metadata, filters, aggregates and export.
 - **The confidential source** (citizens' notes, documenters, direct testimonies) is never
   revealed, not even to whoever buys credits or exports.
-- **The free monthly allowance** is 100 credits per wallet per month, not accumulable: at
-  the start of the month the balance is topped up to 100 (leftover free credits do not
-  accumulate; purchased credits keep their value).
+- **The free monthly allowance** is 100 credits per wallet, not accumulable: when the wallet
+  reconnects (balance query, or lazily before a charged operation) and at least one month
+  has passed since the last reload, the balance is topped up to 100 (leftover free credits
+  do not accumulate; purchased credits keep their value). There is no calendar-month cron.
 - **Accredited victims are exempt** from the allowance and from credits only for the detail
   of every case where their `person_id` is a victim.
 - **The map is never limited**: zoom, pan, counts and aggregates are free and only
@@ -54,12 +55,12 @@ Access rules:
   endpoint or flow yet and R-#50 keeps them as future post-MVP work.
 - **Welcome bonus in credits** for accredited victims is pending definition; only the
   USDT payout/queue is implemented (see §5).
-- **Human review + pre-alert** is not implemented as a purchasable flow; the current
-  operator path after `sin_caso` is the appeal notification
-  (`POST /api/propuestas/apelacion`).
+- **The old paid human review + pre-alert** flow is superseded by the operator appeal
+  notification after `sin_caso`; it is not implemented as a purchasable flow.
 - **Country/role multipliers** on the gas schedule are planned; no multiplier is applied
   yet (see §3).
-- The **cap mechanism** in `VISION.md` §6 is a policy target, not implemented yet.
+- The **cap mechanism** in `VISION.md` §6 is a policy target, not implemented yet; see
+  `REQ/75.md`.
 
 ## 2. Pre-alert market and proposals
 
@@ -69,8 +70,9 @@ Access rules:
 - **Author's priority window**: when a case is found, the author has 24 h to acquire the
   pre-alert for 20 additional credits (40 total versus 60 in the market).
 - **General market**: buying a pre-alert costs 60 credits and shows the full proposed case.
-- **Human review + pre-alert**: 100 credits, non-refundable; planned, not implemented yet
-  (the current operator path after `sin_caso` is the appeal notification).
+- **Human review + pre-alert**: the old paid human review flow is superseded in the
+  implemented path by the `sin_caso` operator appeal notification
+  (`POST /api/propuestas/apelacion`); no purchasable human review flow is implemented.
 - **Reward for a verified alert**: 200–500 credits depending on score 2–5; always an
   incentive, never income.
 
@@ -91,13 +93,13 @@ paid in advance and **only charged if the operation succeeds**.
 | Send proposal (URL or notes) | **20** | Automatic AI analysis; refunded if the agent fails or the case is already duplicated, not refunded on `sin_caso` (which offers an operator appeal) |
 | Acquire the author's pre-alert (24 h) | **20** | Additional to the 20 of the analysis (40 total versus 60 in the market); 24 h priority |
 | Buying a pre-alert in the market | **60** | Full view of the proposed case |
-| Human review + pre-alert | **100** | Planned, not implemented yet; non-refundable; if accepted, the pre-alert would be bought by whoever paid |
 | Reward for a verified alert | **200–500** | Score 2–5; incentive, not income |
 
 Gas rules:
 
-- Every wallet receives **100 free credits per month** (not accumulable); at the start of
-  the month the balance is topped up to 100, so without purchases it never exceeds 100.
+- Every wallet receives **100 free credits per month** (not accumulable): when the wallet
+  reconnects and at least one month has passed since the last reload, the balance is topped
+  up to 100, so without purchases it never exceeds 100.
 - Accredited victims are exempt only from the detail of cases where their `person_id` is a
   victim.
 - The debit happens when the operation completes, with an idempotent reference scoped to
@@ -170,7 +172,7 @@ and in `lib/fondos.ts`.
   `enviando` are recovered after a timeout by checking the transaction hash. Regional
   donations keep their 10% SLEARN + 90% region split and do not enter the tithe.
 - The **cap mechanism** in `VISION.md` §6 (redistribution of the excess over $1,500
-  USD/month for PdJ) is a policy target and is not implemented yet.
+  USD/month for PdJ) is a policy target and is not implemented yet; see `REQ/75.md`.
 - Rewards to citizens (200–500 credits per verified alert) are credited in the ledger,
   with no on-chain transaction and without touching `SIVeL3RewardEscrow`.
 
@@ -180,24 +182,24 @@ and in `lib/fondos.ts`.
 license not be changed); what does not allow copying is the **CINEP press archive**, which
 is another matter.
 
-## 8. Route alias families
+## 8. Canonical credit endpoints
 
-Both names of each pair remain available for compatibility, but they are not exact
-aliases:
+There are no compatibility aliases: the old upstream names `/api/cases/:id/estructurado`,
+`/api/cases/:id/exportar` and `/api/credits/consulta` were removed, and the generic
+`/api/credits/use` endpoint was also removed. All charges go through `lib/cobros.ts`
+(`cobrarOperacion`: monthly reload check + `gastar` with rule, gas version and a
+wallet-scoped idempotent reference).
 
-- **Structured case**: `GET /api/cases/:id/estructurado` uses `lib/exportacion.ts`
-  (victim aggregate without personal records or names; sources included) and charges once
-  per wallet and case (`caso:<id>`). `GET /api/cases/:id/structured` uses
-  `lib/casoEstructurado.ts` (victim records with names unless marked anonymized; no press
-  sources) and charges per call unless an `idempotency-key` is sent. Both cost 10 credits.
-- **Export**: `GET /api/cases/:id/exportar` returns the `relatos` JSON schema or XRLAT
-  and charges once per wallet, case and format (`exportacion:<id>:<formato>`).
-  `GET /api/cases/:id/export` serializes the `casoEstructurado` payload and charges per
-  call unless an `idempotency-key` is sent. Both cost 50 credits.
-- **Consultation day**: `POST /api/credits/consulta` uses the `consulta_dia` table and
-  accepts `{wallet}`; it is idempotent per wallet and calendar day
-  (`consulta:YYYY-MM-DD:<wallet>`). `POST /api/credits/day-pass` uses `credit_day_pass`
-  and accepts `{wallet, reference?}`, charging per call unless the same reference is
-  repeated. Both cost 300 credits and enable 24 h without per-case quota or detail
-  charges; the current UI/API clients should prefer one family until these routes are
-  unified in a future requirement.
+- **Structured case**: `GET /api/cases/:id/structured` uses `lib/casoEstructurado.ts`
+  (victim records with names unless marked anonymized; no press sources) and charges
+  10 credits per call unless an `idempotency-key` is sent.
+- **Export**: `GET /api/cases/:id/export` serializes the `casoEstructurado` payload as
+  JSON or XRLAT and charges 50 credits per call unless an `idempotency-key` is sent.
+- **Consultation day**: `GET/POST /api/credits/day-pass` uses `credit_day_pass` and
+  charges 300 credits, enabling 24 h without per-case quota or detail charges. A repeated
+  reference does not renew the pass (`duplicada: true`); it returns the current pass state.
+- **API pack**: `GET/POST /api/credits/api-pack` charges 500 credits for 1,000 calls and
+  returns one API key per purchase; a repeated reference answers `409
+  referencia_repetida` and does not create another key.
+- **Tithe transparency**: `GET /api/transparency/tithe` exposes `tithe_transfer` rows
+  (amount, destination, status, source and transfer hashes), with no personal data.
