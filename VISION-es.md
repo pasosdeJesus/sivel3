@@ -3,7 +3,7 @@ política
 
 ## 1. Principios fundamentales
 
-SIVeL 3 se rige por los principios formulados por el sacerdote Javier Giraldo:
+SIVeL 3 se rige por los 4 principios formulados por el sacerdote Javier Giraldo y uno agregado de sostenibilidad:
 
 - **Máxima accesibilidad**: la información sobre violaciones de derechos humanos
   pertenece a las víctimas y a la sociedad. Debe ser gratuita y abierta. El
@@ -128,7 +128,7 @@ El agente de IA es una innovación central de SIVeL 3:
 
 1. **Monitorea fuentes públicas** (RSS, ReliefWeb API, HRW, Amnistía, etc.) de
    forma gratuita.
-2. **Detecta posibles eventos** usando un LLM pequeño.
+2. **Detecta posibles eventos** usando un LLM pequeño, privado y local.
 3. **Genera pre-alertas** —informes estructurados en JSON siguiendo la
    metodología SIVeL y el marco conceptual del Banco de Datos— y las publica en
 la sección correspondiente de sivel.xyz.
@@ -137,8 +137,7 @@ la sección correspondiente de sivel.xyz.
 
 **Mercado de pre-alertas:** los ciudadanos pueden enviar una propuesta para análisis,
 adquirir la pre-alerta del autor durante una ventana de prioridad, comprar una
-pre-alerta en el mercado general y recibir una recompensa por alerta verificada
-(siempre incentivo, nunca ingreso: cada compra paga más de lo que cobra). Los precios
+pre-alerta en el mercado general y recibir una recompensa por alerta verificada. Los precios
 vigentes son parámetros operativos documentados en `doc/design.md`.
 
 Los ciudadanos navegan por las pre-alertas disponibles en un mapa interactivo.
@@ -199,24 +198,20 @@ aprobados se pueden gastar normalmente. Los detalles operativos de la compra, su
 disponibilidad actual y sus bandas de precio están en `doc/design.md` y
 `doc/environments.md`.
 
-**Exportación y licencia.** Los **casos** son CC BY y por eso se pueden exportar y copiar
-(con la oración de que no cambie la licencia); el que no permite copiar es el **archivo de
-prensa del CINEP**, que es otra cosa.
+**Exportación y licencia.** Los **casos** son CC BY y por eso se pueden exportar y copiar.
 
-**Cambio de principio propuesto (2026-12-09).** La consulta intensiva se sostiene como un
-museo: la sociedad colombiana aporta una **entrada simbólica** en créditos en vez de
-depender sólo de la cooperación internacional, que se contrae. El dato sigue siendo CC BY y
-el mapa básico gratuito; lo que se cobra es el servicio de consulta intensiva y las
-operaciones profesionales. Esto matiza la regla «el público general nunca paga por acceder
-a los casos» y queda a la aprobación del operador.
+**Consulta intensiva.** Los investigadores aportan una **entrada simbólica** en créditos
+en vez de depender sólo de la cooperación internacional, 
+que se contrae. El dato sigue siendo CC BY y el mapa básico gratuito; lo que se cobra
+es el servicio de consulta intensiva y las operaciones profesionales.
 
 ## 6. Modelo financiero y distribución de ingresos
 
 Los porcentajes de la tabla se aplican a **lo que se recauda por compra de créditos**
 (y, cuando existan, por suscripciones): es el dinero nuevo que entra a sivel.xyz. **No**
 se aplican a las donaciones regionales ni a la reserva SLEARN. Las **donaciones
-regionales** quedan reservadas para los estipendios de los documentadores de esa región
-(decisión 2026-12-09), para no tomar de una región y llevarlo a otros fines; los saldos
+regionales** quedan reservadas para los estipendios de los documentadores de esa región,
+para no tomar de una región y llevarlo a otros fines; los saldos
 por región son públicos. De cada donación, cuando el backend la verifica, **10% va a la
 reserva SLEARN** y **90% al fondo de la región**; si el paso SLEARN no está disponible,
 el 100% va al fondo regional.
@@ -228,20 +223,15 @@ a repartir dinero.
 
 | Destinatario | Porcentaje de la compra de créditos | Notas |
 | :---- | :---- | :---- |
-| **Banco de Datos del CINEP** | 20% | Acceso a datos, marco conceptual, proceso
-interno. Sujeto a que siga produciendo información y manteniendo principios
-éticos; sujeto a cambio. |
-| **Pasos de Jesús (operador)** | 30% | Tope de **$1,500 USD por mes**.
-Operación, desarrollo, hosting, agente de IA, capital semilla. |
-| **Documentadores independientes** | 30% | Créditos mensuales. El USDT que además
-reciban sale del fondo de su región (donaciones), no de este reparto. |
-| **Fondo de Restauración (víctimas)** | 5% | Bono de bienvenida, reparaciones,
-eventos conmemorativos, reforestación. |
+| **Banco de Datos del CINEP** | 20% | Acceso a datos, marco conceptual, proceso interno. Sujeto a que siga produciendo información y manteniendo principios éticos. |
+| **Pasos de Jesús (operador)** | 30% | Tope de **$1,500 USD por mes**. Operación, desarrollo, hosting, agente de IA, capital semilla. |
+| **Documentadores independientes** | 30% | Créditos mensuales. El USDT que además reciban sale del fondo de su región (donaciones), no de este reparto. |
+| **Fondo de Restauración (víctimas)** | 5% | Bono de bienvenida, reparaciones, eventos conmemorativos, reforestación. |
 | **Fondo de Iglesias** | 5% | Iglesias pacifistas verificadas (vía learn.tg). |
 | **Reinversión** | 10% | Marketing, nuevas funcionalidades, hackathons. |
 
-Cada fila es un porcentaje del **USDT recibido por compra de créditos** (100% = el
-ingreso de esa compra). Las recompensas en créditos que recibe un ciudadano no son una
+Cada fila es un porcentaje del **USDT recibido por compra de créditos**.
+Las recompensas en créditos que recibe un ciudadano no son una
 salida de dinero: son créditos que el sistema emite y que se gastan dentro de la
 plataforma.
 
@@ -281,8 +271,8 @@ para los estipendios de sus documentadores.
   reparte según la tabla de §6.**
 - **El ingreso por créditos entra al cálculo del diezmo** (5% iglesias, 5% Fondo
   de Restauración).
-- **El operador financia sivel.xyz con sus ingresos personales** hasta que el
-  modelo alcance ingresos sostenibles.
+- **El operador financia sivel.xyz con un fondo con ingresos personales** hasta que el
+  modelo alcance ingresos sostenibles o se agote el fondo.
 
 ## 8. Escalabilidad
 
@@ -312,12 +302,11 @@ Documentadores.
 - **Donaciones a víctimas**: las víctimas reciben las donaciones realizadas.
 - **Funcionalidad de la plataforma**: toda la funcionalidad central implementada
   y operativa en producción en sivel.xyz.
-- **Ingreso recurrente**: suscripciones activas, retención, churn.
+- **Ingreso recurrente**: suscripciones activas, retención.
 - **Costo por caso documentado**: para saber si el modelo es sostenible o solo
   no deficitario.
 
 ---
 
 **Creado:** 2026-12-09
-**Estado:** Borrador para revisión del equipo. No publicar hasta que el operador
-lo apruebe.
+**Estado:** Borrador.

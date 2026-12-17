@@ -64,17 +64,61 @@ Access rules:
 
 ## 2. Pre-alert market and proposals
 
-- **Send a proposal (URL or notes)**: 20 credits for automatic AI analysis. Refunded if
-  the agent fails or the case is already duplicated; not refunded if the result is
-  `sin_caso`, which offers an operator appeal.
-- **Author's priority window**: when a case is found, the author has 24 h to acquire the
-  pre-alert for 20 additional credits (40 total versus 60 in the market).
-- **General market**: buying a pre-alert costs 60 credits and shows the full proposed case.
-- **Human review + pre-alert**: the old paid human review flow is superseded in the
-  implemented path by the `sin_caso` operator appeal notification
-  (`POST /api/propuestas/apelacion`); no purchasable human review flow is implemented.
-- **Reward for a verified alert**: 200–500 credits depending on score 2–5; always an
-  incentive, never income.
+A pre-alert moves through four stages from proposal to published case. The credit reward is paid **once**, when a documenter scores the alert 2–5. There are no additional rewards for pre-case or published case.
+
+### 2.1 Stages
+
+| Stage | State | Who sees it | Who buys it | Price | Reward |
+|---|---|---|---|---|---|
+| **Pre-alert** | `pending` | Everyone: date and location | Anyone (author's priority window: 24 h) | 20 credits (analysis) + 20 credits (priority window) = 40; or 60 in the market | — |
+| **Alert** | `reserved` → `converted` | Buyer: everything; others: date and location | Buyer (citizen or documenter) | Already paid | — |
+| **Pre-case** | `paid` | Everyone: date and location; buyer: everything | — | — | 200–500 credits to the buyer, when the documenter scores 2–5 |
+| **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | — | — | — |
+
+### 2.2 Flow
+
+```mermaid
+flowchart TD
+    A[Proposal: URL or notes] -->|20 credits| B[Automatic analysis]
+    B -->|Agent fails or duplicate| R1[Refund 20 credits]
+    B -->|No case| R2[No refund + operator appeal]
+    B -->|Case found| C[Pre-alert pending]
+    C -->|Priority window 24h: +20 credits| D[Reserved]
+    C -->|General market: 60 credits| D
+    C -->|No purchase in 24h| E[Pending in market]
+    E -->|60 credits| D
+    D -->|Buyer submits alert| F[Converted]
+    F -->|Documenter scores 2–5| G[Paid + reward 200–500 credits]
+    F -->|Documenter scores 0| H[Rejected]
+    G -->|Operator publishes| I[Published]
+```
+
+### 2.3 Prices
+
+| Operation | Credits | What it includes |
+|---|---|---|
+| Send proposal (URL or notes) | **20** | Automatic AI analysis; refunded if the agent fails or the case is already duplicated, not refunded on `sin_caso` (which offers an operator appeal) |
+| Acquire the author's pre-alert (24 h priority) | **20** additional | 40 total versus 60 in the market; 24 h priority |
+| Buying a pre-alert in the market | **60** | Full view of the proposed case |
+| Reward for a verified alert | **200–500** | Score 2–5; incentive, not income |
+
+### 2.4 Rules
+
+- **The reward is paid when the documenter scores the alert** (score 2–5). There is no reward for pre-case or published case.
+- **The author's priority window** is 24 h. If the author does not buy within that period, the pre-alert goes to the general market at 60 credits.
+- **The buyer** can be a citizen or a documenter. If it is a documenter, the alert is born `converted` with `origin='documenter'` and pays no citizen reward.
+- **Score 0** rejects the alert, with no reward.
+- **The reward is an incentive, never income**: each purchase pays more than it charges (60 credits purchase vs. 200–500 reward), and the system issues credits that are spent within the platform.
+- **The agent's pre-alert** (`origin='agente'`) is born directly in the market (`pending`), with no priority window, and anyone can buy it.
+- **The old paid human review + pre-alert flow** is superseded by the `sin_caso` operator appeal notification (`POST /api/propuestas/apelacion`); no purchasable human review flow is implemented.
+
+### 2.5 References
+
+- `REQ/72.md`: design of pre-alerts paid and rewarded in credits.
+- `lib/creditos.ts`: credit ledger.
+- `app/api/pre-alerts/[id]/buy/route.ts`: pre-alert purchase.
+- `app/api/pre-alerts/[id]/score/route.ts`: documenter scoring and reward.
+
 
 ## 3. Credit operation gas schedule
 
