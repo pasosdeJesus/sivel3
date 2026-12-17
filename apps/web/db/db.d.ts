@@ -59,12 +59,6 @@ export interface Cben2 {
   victima_id: number | null;
 }
 
-export interface ConsultaDia {
-  created_at: Generated<Timestamp | null>;
-  expires_at: Timestamp;
-  wallet: string;
-}
-
 export interface CredentialEmission {
   chain_id: Generated<string>;
   emitted_at: Generated<Timestamp>;
@@ -99,6 +93,7 @@ export interface CreditLedger {
   reason: string;
   reference: string;
   rule: string | null;
+  usdt_micro: Int8 | null;
   wallet: string;
 }
 
@@ -1475,7 +1470,6 @@ export interface DB {
   ar_internal_metadata: ArInternalMetadata;
   cben1: Cben1;
   cben2: Cben2;
-  consulta_dia: ConsultaDia;
   credential_emission: CredentialEmission;
   credential_metadata: CredentialMetadata;
   credit_balance: CreditBalance;

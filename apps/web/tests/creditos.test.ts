@@ -136,6 +136,22 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     expect(repetida.saldo).toBe(100)
   })
 
+  it('guarda el monto USDT recibido en las compras', async () => {
+    const db = dbFalso({ saldo: 0 })
+    await acreditar(db, {
+      wallet: WALLET,
+      creditos: 200,
+      motivo: 'compra',
+      referencia: '0x' + 'b'.repeat(64),
+      montoUSDT: 2.5,
+    })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      delta: 200,
+      reason: 'compra',
+      usdt_micro: '2500000',
+    })
+  })
+
   it('no acredita montos inválidos', async () => {
     const cero = await acreditar(dbFalso({ saldo: 0 }), {
       wallet: WALLET,

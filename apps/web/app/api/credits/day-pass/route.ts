@@ -7,7 +7,7 @@ import {
   expiraPaseDia,
   otorgarPaseDia,
 } from '@/lib/creditos'
-import { cobrarOperacion } from '@/lib/cobros'
+import { cobrarOperacionEnTransaccion } from '@/lib/cobros'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { walletDeRequest } from '@/lib/walletRequest'
 
@@ -63,53 +63,55 @@ export async function POST(req: NextRequest) {
         ? body.reference.trim().slice(0, 60)
         : randomUUID()
     const referencia = `dia_consulta:${wallet}:${clave}`
-    const cobro = await cobrarOperacion(db, {
-      wallet,
-      creditos: CREDITO_DIA_CONSULTA,
-      motivo: 'dia_consulta',
-      referencia,
-      regla: 'dia_consulta:24h',
-    })
-    if (!cobro.ok) {
-      return NextResponse.json(
-        {
-          error: 'No te quedan créditos para el día de consulta',
-          code: 'creditos_insuficientes',
-          creditos: CREDITO_DIA_CONSULTA,
-          saldo: cobro.saldo,
-          comprar_creditos: '/api/credits/purchase',
-        },
-        { status: 402 },
-      )
-    }
+    return await db.transaction().execute(async (trx) => {
+      const cobro = await cobrarOperacionEnTransaccion(trx, {
+        wallet,
+        creditos: CREDITO_DIA_CONSULTA,
+        motivo: 'dia_consulta',
+        referencia,
+        regla: 'dia_consulta:24h',
+      })
+      if (!cobro.ok) {
+        return NextResponse.json(
+          {
+            error: 'No te quedan créditos para el día de consulta',
+            code: 'creditos_insuficientes',
+            creditos: CREDITO_DIA_CONSULTA,
+            saldo: cobro.saldo,
+            comprar_creditos: '/api/credits/purchase',
+          },
+          { status: 402 },
+        )
+      }
 
-    if (cobro.duplicada) {
-      const expira = await expiraPaseDia(db, wallet)
-      const activo = Boolean(expira && expira.getTime() > Date.now())
+      if (cobro.duplicada) {
+        const expira = await expiraPaseDia(trx, wallet)
+        const activo = Boolean(expira && expira.getTime() > Date.now())
+        return NextResponse.json(
+          {
+            wallet,
+            active: activo,
+            expires_at: activo ? expira?.toISOString() : null,
+            creditos: CREDITO_DIA_CONSULTA,
+            saldo: cobro.saldo,
+            duplicada: true,
+          },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      }
+
+      const pase = await otorgarPaseDia(trx, wallet)
       return NextResponse.json(
         {
           wallet,
-          active: activo,
-          expires_at: activo ? expira?.toISOString() : null,
+          active: true,
+          expires_at: pase.expires_at.toISOString(),
           creditos: CREDITO_DIA_CONSULTA,
           saldo: cobro.saldo,
-          duplicada: true,
         },
         { headers: { 'Cache-Control': 'no-store' } },
       )
-    }
-
-    const pase = await otorgarPaseDia(db, wallet)
-    return NextResponse.json(
-      {
-        wallet,
-        active: true,
-        expires_at: pase.expires_at.toISOString(),
-        creditos: CREDITO_DIA_CONSULTA,
-        saldo: cobro.saldo,
-      },
-      { headers: { 'Cache-Control': 'no-store' } },
-    )
+    })
   } catch (error) {
     console.error('POST /api/credits/day-pass error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

@@ -42,7 +42,7 @@ graph TD
     end
 
     CZ -->|views map + pre-alerts| NX
-    CZ -->|buys pre-alert (100 credits)| API
+    CZ -->|buys pre-alert (credits)| API
     CZ -->|converts to alert| API
     DC -->|scores alert (EIP-191)| API
     DN -->|donates USDT| NX
@@ -110,7 +110,7 @@ graph TD
 ```
 ┌──────────┐    buy (credits)  ┌──────────┐    convertToAlert    ┌───────────────┐
 │  Pending  │ ───────────────→ │ Reserved │ ──────────────────→ │ ConvertedByCit │
-│ (🔎 grey) │   100 credits    │ (🔎 green)│   7-day deadline    │ (queue)        │
+│ (🔎 grey) │ 60 credits (20 autor) │ (🔎 green)│ 7-day deadline │ (queue)        │
 └──────────┘                   └──────────┘                     └───────┬───────┘
                                                                         │
                                               ┌─────────────────────────┘
@@ -126,11 +126,12 @@ graph TD
                       ┌────────────┐                ┌────────────┐
                       │  Rejected   │                │    Paid     │
                       │  score=0    │                │  score=2-5  │
-                      └────────────┘                │  USDT sent  │
+                      └────────────┘                │  score×100  │
+                                                    │  credits    │
                                                     └────────────┘
 ```
 
-States: `pending` → `reserved` → `converted` → `paid` / `rejected` / `pending_reward`
+States: `pending` → `reserved` → `converted` → `paid` / `rejected` / `published`
 
 ---
 
@@ -158,13 +159,13 @@ is born `pending` and enters the market until a citizen buys it or a documenter 
 
 ```
 pending  (visible to any connected wallet, R-#46)
-  ├─ citizen pays 100 credits
-  │    POST /api/pre-alerts/:id/buy → verifies the receipt (tx_hash mandatory, one payment per alert)
+  ├─ citizen pays 60 credits in the market (20 for the author during the 24 h priority window)
+  │    POST /api/pre-alerts/:id/buy → buyer-signed purchase, debits credits (no tx_hash needed)
   │    ▼
   │  reserved  (buyer_wallet = payer, 7-day conversion deadline)
   │    │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
   │    ▼
-  │  converted  → documenter scores 2-5 (0 = rejected) → pending_reward / paid to buyer_wallet
+  │  converted  → documenter scores 2-5 (0 = rejected) → paid to buyer_wallet in credits
   │
   └─ no buyer after PREALERT_TAKE_AFTER_DAYS (30 days)
        POST /api/pre-alerts/:id/take → documenter-signed tomar:{id}:{ts}
@@ -177,14 +178,15 @@ Citizen proposal (`POST /api/propuestas`, citizen-signed; also agent-signed
 
 ```
 draft  (private to the publisher, max 5 per wallet/day, expires in 24 h)
-  │  pays 100 credits with the preAlertId as the ledger reference
+  │  POST /api/propuestas: 20 credits for the agent analysis
   ▼
-POST /api/pre-alerts/:id/buy  → verifies the receipt (tx_hash mandatory, one payment per alert)
+author has 24 h to acquire the found pre-alert for 20 more credits
+  │  POST /api/pre-alerts/:id/buy (buyer-signed, ledger reference prealerta:<id>)
   ▼
 reserved  (buyer_wallet = payer, 7-day conversion deadline)
   │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
   ▼
-converted  → documenter scores 2-5 (0 = rejected) → pending_reward / paid to buyer_wallet
+converted  → documenter scores 2-5 (0 = rejected) → paid to buyer_wallet in credits
 ```
 
 The site-side path asks the agent for the text and the case over the service channel
@@ -206,7 +208,7 @@ Documenter submits score (EIP-191 signed)
   ▼
 POST /api/pre-alerts/:id/score
   ├── Verify EIP-191 signature (verifyMessage)
-  ├── Check the documenter role (database, VISION.md §3.2; env fallback today)
+  ├── Check the documenter role (DOCUMENTER_WALLETS today; R-#52 database role)
   ├── If score=0: reject (no reward)
   └── If score=2-5:
         ├── acreditar(buyer_wallet, score × 100, 'recompensa:prealerta:<id>')

@@ -63,6 +63,7 @@ describe('GET /api/transparency/tithe', () => {
       status: 'pendiente',
       destination: '0x1111111111111111111111111111111111111111',
     })
-    expect(JSON.stringify(body)).not.toMatch(/private|secret|error/i)
+    expect(body.transferencias[0]).not.toHaveProperty('source_tx_hash')
+    expect(JSON.stringify(body)).not.toMatch(/private|secret|error|source_tx_hash/i)
   })
 })

@@ -5,7 +5,8 @@ import { createPublicClient, http, parseAbi, verifyMessage } from 'viem'
 import { celo, celoSepolia } from 'viem/chains'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
-import { cuotaMensual, gastar, saldoDe } from '@/lib/creditos'
+import { cobrarOperacion } from '@/lib/cobros'
+import { saldoDe } from '@/lib/creditos'
 import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
 import { precioPrealerta } from '@/lib/precios'
 import { exigirRequisito } from '@/lib/requisitos'
@@ -283,26 +284,23 @@ export async function POST(
       priceCredits = precio.creditos
       priceRule = precio.regla
 
-      // La cuota gratuita del mes se acredita antes de cobrar: una billetera nueva
-      // puede comprar su primera prealerta sin pasar por la compra de créditos.
-      await cuotaMensual(db, wallet)
-
+      // La cuota gratuita se acredita antes de cobrar: una billetera nueva puede
+      // comprar su primera prealerta sin pasar por la compra de créditos.
       if (priceCredits > 0) {
-        const consumo = await gastar(db, {
+        const cobro = await cobrarOperacion(db, {
           wallet,
           creditos: priceCredits,
           motivo: 'prealerta',
           referencia: `prealerta:${preAlertId}`,
           regla: priceRule,
-          gasVersion: precio.gasVersion,
         })
-        if (!consumo.ok) {
+        if (!cobro.ok) {
           return NextResponse.json(
             {
               error: 'No te quedan créditos para comprar esta prealerta',
               code: 'creditos_insuficientes',
               creditos: priceCredits,
-              saldo: consumo.saldo,
+              saldo: cobro.saldo,
             },
             { status: 402 },
           )

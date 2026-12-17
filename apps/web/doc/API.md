@@ -102,8 +102,9 @@ detail of the cases where their `person_id` is a victim).
 
 ### `GET /api/cases/[id]/export`
 
-Exports the structured case (50 credits) as `format=json` (default) or `format=xrlat`.
-Requires a wallet; returns `Content-Disposition` and
+Exports the case as a relato (50 credits) as `format=json` (default) or `format=xrlat`,
+following `doc/relato.schema.json` / DTD `relatos-099`: `{ relatos: [relato] }` or the
+XRLAT XML. Requires a wallet; returns `Content-Disposition` and
 `X-Credito-Costo`/`X-Credito-Saldo` headers. The former upstream alias names
 (`/estructurado`, `/exportar`) and `/api/credits/consulta` were removed; see
 `doc/design.md` §8 for the canonical credit endpoints.
@@ -114,8 +115,9 @@ Requires a wallet; returns `Content-Disposition` and
 
 **Public.** Reads the unified tithe ledger (`tithe_transfer`) ordered by newest first:
 `{ porcentajes: { church: 5, restoration: 5 }, limit, transferencias: [{ id, kind,
-source_tx_hash, amount_usdt, destination, status, tx_hash, created_at, updated_at }] }`.
-No personal data or configuration secrets are included; `limit` is capped at 500.
+amount_usdt, destination, status, tx_hash, created_at, updated_at }] }`.
+The purchase transaction hash is not exposed; only the tithe transfer hash is public. No
+personal data or configuration secrets are included; `limit` is capped at 500.
 
 ---
 
@@ -271,8 +273,8 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/tithe/process` | POST | Operator retry of pending `tithe_transfer` obligations (`x-credits-secret`); returns `{ enviados, pendientes }` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
-| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
-| `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); a repeated reference answers `409 referencia_repetida` |
+| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; charge and pass run in one transaction; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
+| `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); charge and key creation run in one transaction; a repeated reference answers `409 referencia_repetida` |
 | `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
 

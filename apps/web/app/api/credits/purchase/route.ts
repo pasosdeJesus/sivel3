@@ -107,6 +107,7 @@ export async function POST(req: NextRequest) {
       referencia: txHash.toLowerCase(),
       regla,
       gasVersion: GAS_VERSION,
+      montoUSDT: pago.monto ?? 0,
     })
 
     // Diezmo unificado (R-#18/R-#19, VISION.md §6): 5% a la billetera de

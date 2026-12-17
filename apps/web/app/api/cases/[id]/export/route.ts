@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { CREDITO_EXPORTACION } from '@/lib/creditos'
 import { cobrarOperacion } from '@/lib/cobros'
-import { cargarCasoEstructurado, serializarCasoJson, serializarCasoXrlat } from '@/lib/casoEstructurado'
+import { aJson, aXrlat, casoEstructurado } from '@/lib/exportacion'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { idempotencyKeyDe, walletDeRequest } from '@/lib/walletRequest'
 
@@ -49,7 +49,7 @@ export async function GET(
 
   try {
     const db = newKyselyPostgresql()
-    const caso = await cargarCasoEstructurado(db, casoId)
+    const caso = await casoEstructurado(db, casoId)
     if (!caso) {
       return NextResponse.json({ error: 'Caso no encontrado' }, { status: 404 })
     }
@@ -74,7 +74,7 @@ export async function GET(
       )
     }
 
-    const contenido = formato === 'json' ? serializarCasoJson(caso) : serializarCasoXrlat(caso)
+    const contenido = formato === 'json' ? aJson(caso) : aXrlat(caso)
     return new NextResponse(contenido, {
       status: 200,
       headers: {

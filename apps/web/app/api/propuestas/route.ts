@@ -3,13 +3,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MemoryNonceStore, verifyAction } from '@pasosdejesus/m/auth/action'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { cobrarOperacion } from '@/lib/cobros'
 import {
   CREDITO_PROPUESTA_ANALISIS,
   acreditar,
-  cuotaMensual,
-  gastar,
 } from '@/lib/creditos'
-import { GAS, GAS_VERSION } from '@/lib/precios'
+import { GAS } from '@/lib/precios'
 import { PRECIO_AUTOR_REGLA, fechaFinPrioridad } from '@/lib/prealerts'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
@@ -155,23 +154,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // El análisis tiene costo desde el envío (R-#72): se cobra antes de llamar al
   // modelo. Si el agente falla se devuelve; si el modelo dice `sin_caso` no se
   // devuelve (el cómputo ya se hizo) y se ofrece apelación al operador.
-  await cuotaMensual(db, wallet)
   const referenciaAnalisis = `propuesta:analisis:${wallet}:${timestamp}:${nonce}`
-  const consumo = await gastar(db, {
+  const cobro = await cobrarOperacion(db, {
     wallet,
     creditos: CREDITO_PROPUESTA_ANALISIS,
     motivo: 'propuesta_analisis',
     referencia: referenciaAnalisis,
     regla: `propuesta:analisis:${CREDITO_PROPUESTA_ANALISIS}`,
-    gasVersion: GAS_VERSION,
   })
-  if (!consumo.ok) {
+  if (!cobro.ok) {
     return NextResponse.json(
       {
         error: `Necesitas ${CREDITO_PROPUESTA_ANALISIS} créditos para el análisis automático`,
         code: 'creditos_insuficientes',
         creditos: CREDITO_PROPUESTA_ANALISIS,
-        saldo: consumo.saldo,
+        saldo: cobro.saldo,
       },
       { status: 402, headers: { 'Cache-Control': 'no-store' } },
     )
@@ -342,7 +339,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         price_rule: PRECIO_AUTOR_REGLA,
         priority_until: prioridadHasta.toISOString(),
         analysis_cost: CREDITO_PROPUESTA_ANALISIS,
-        saldo: consumo.saldo,
+        saldo: cobro.saldo,
       },
       { status: 201, headers: { 'Cache-Control': 'no-store' } },
     )

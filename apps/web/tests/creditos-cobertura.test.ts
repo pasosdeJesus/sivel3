@@ -26,6 +26,19 @@ const control = {
     contextos: [],
     observaciones: [],
   },
+  casoExport: {
+    id: 42,
+    titulo: 'Caso',
+    hechos: 'Hechos',
+    fecha: '2024-01-15',
+    hora: null,
+    ubicacion: { departamento: 'Cauca', municipio: 'Popayán', latitud: 2.44, longitud: -76.6 },
+    victimas: { total: 0, colectivas: [] },
+    presuntos_responsables: ['Ejército Nacional'],
+    actos: [],
+    contextos: [],
+    fuentes: [],
+  },
   pase: null as Date | null,
   apiKey: { api_key: 'sivel3_abc', wallet: WALLET, calls_remaining: 1000 },
   consumo: { ok: true, remaining: 999 } as { ok: boolean; remaining: number },
@@ -49,19 +62,28 @@ const dbFalso = {
     }
     return cadena
   },
+  transaction: () => ({
+    execute: async (callback: (trx: any) => Promise<any>) => callback(dbFalso),
+  }),
 }
 
 vi.mock('@/.config/kysely.config', () => ({ newKyselyPostgresql: () => dbFalso }))
 vi.mock('@/lib/casoEstructurado', () => ({
   cargarCasoEstructurado: async () => control.caso,
-  serializarCasoJson: () => JSON.stringify({ formato: 'sivel3-caso-json', version: 1, caso: control.caso }),
-  serializarCasoXrlat: () => '<relatos><relato><id_relato>42</id_relato></relato></relatos>',
 }))
+vi.mock('@/lib/exportacion', async () => {
+  const real = await vi.importActual<typeof import('@/lib/exportacion')>('@/lib/exportacion')
+  return { ...real, casoEstructurado: async () => control.casoExport }
+})
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
     ...real,
     gastar: async (_db: unknown, opciones: any) => {
+      control.ultimaGasto = opciones
+      return control.gasto
+    },
+    gastarEnTransaccion: async (_db: unknown, opciones: any) => {
       control.ultimaGasto = opciones
       return control.gasto
     },
@@ -79,6 +101,10 @@ vi.mock('@/lib/creditos', async () => {
     llamadasApiDe: async () => control.llamadas,
     consumirLlamadaApi: async () => control.consumo,
     cuotaMensual: async () => {
+      control.cuotas += 1
+      return control.cuota
+    },
+    cuotaMensualEnTransaccion: async () => {
       control.cuotas += 1
       return control.cuota
     },
@@ -166,6 +192,11 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     expect(exportJson.res.status).toBe(200)
     expect(control.ultimaGasto).toMatchObject({ creditos: 50, motivo: 'exportacion' })
     expect(exportJson.res.headers.get('x-credito-costo')).toBe('50')
+    expect(exportJson.body.relatos[0]).toMatchObject({
+      organizacion_responsable: 'Banco de Datos del CINEP',
+      id_relato: '42',
+      forma_compartir: 'publico',
+    })
 
     const exportXml = await getRoute(
       'app/api/cases/[id]/export/route',

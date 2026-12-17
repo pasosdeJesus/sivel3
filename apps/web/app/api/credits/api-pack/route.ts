@@ -8,7 +8,7 @@ import {
   crearApiKey,
   llamadasApiDe,
 } from '@/lib/creditos'
-import { cobrarOperacion } from '@/lib/cobros'
+import { cobrarOperacionEnTransaccion } from '@/lib/cobros'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { walletDeRequest } from '@/lib/walletRequest'
 
@@ -61,47 +61,49 @@ export async function POST(req: NextRequest) {
         ? body.reference.trim().slice(0, 60)
         : randomUUID()
     const referencia = `api:${wallet}:${refClave}`
-    const cobro = await cobrarOperacion(db, {
-      wallet,
-      creditos: CREDITOS_API_PACK,
-      motivo: 'api',
-      referencia,
-      regla: 'api:1000_llamadas',
-    })
-    if (!cobro.ok) {
+    return await db.transaction().execute(async (trx) => {
+      const cobro = await cobrarOperacionEnTransaccion(trx, {
+        wallet,
+        creditos: CREDITOS_API_PACK,
+        motivo: 'api',
+        referencia,
+        regla: 'api:1000_llamadas',
+      })
+      if (!cobro.ok) {
+        return NextResponse.json(
+          {
+            error: 'No te quedan créditos para el paquete de API',
+            code: 'creditos_insuficientes',
+            creditos: CREDITOS_API_PACK,
+            saldo: cobro.saldo,
+            comprar_creditos: '/api/credits/purchase',
+          },
+          { status: 402 },
+        )
+      }
+      if (cobro.duplicada) {
+        return NextResponse.json(
+          {
+            error: 'Esa referencia ya se usó para comprar un paquete de API',
+            code: 'referencia_repetida',
+            saldo: cobro.saldo,
+          },
+          { status: 409 },
+        )
+      }
+
+      const clave = await crearApiKey(trx, wallet, LLAMADAS_API_PACK)
       return NextResponse.json(
         {
-          error: 'No te quedan créditos para el paquete de API',
-          code: 'creditos_insuficientes',
+          wallet,
+          api_key: clave.api_key,
+          calls_remaining: clave.calls_remaining,
           creditos: CREDITOS_API_PACK,
           saldo: cobro.saldo,
-          comprar_creditos: '/api/credits/purchase',
         },
-        { status: 402 },
+        { headers: { 'Cache-Control': 'no-store' } },
       )
-    }
-    if (cobro.duplicada) {
-      return NextResponse.json(
-        {
-          error: 'Esa referencia ya se usó para comprar un paquete de API',
-          code: 'referencia_repetida',
-          saldo: cobro.saldo,
-        },
-        { status: 409 },
-      )
-    }
-
-    const clave = await crearApiKey(db, wallet, LLAMADAS_API_PACK)
-    return NextResponse.json(
-      {
-        wallet,
-        api_key: clave.api_key,
-        calls_remaining: clave.calls_remaining,
-        creditos: CREDITOS_API_PACK,
-        saldo: cobro.saldo,
-      },
-      { headers: { 'Cache-Control': 'no-store' } },
-    )
+    })
   } catch (error) {
     console.error('POST /api/credits/api-pack error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

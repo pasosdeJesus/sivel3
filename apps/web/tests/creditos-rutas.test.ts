@@ -12,6 +12,7 @@ const control = {
     bandCutsVersion: number | null
   },
   diezmos: [] as { txHash: string; montoUSDT: number }[],
+  acreditacionInput: null as any,
   cola: 0,
   diezmosPendientes: 0,
 }
@@ -37,7 +38,10 @@ vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
     ...real,
-    acreditar: async () => control.acreditacion,
+    acreditar: async (_db: unknown, input: any) => {
+      control.acreditacionInput = input
+      return control.acreditacion
+    },
     saldoDe: async () => control.acreditacion.saldo,
   }
 })
@@ -65,6 +69,7 @@ describe('compra de créditos con USDT', () => {
     control.acreditacion = { ok: true, duplicada: false, saldo: 200 }
     control.identidad = { verificado: false, banda: null, promedioBanda: null, bandCutsVersion: null }
     control.diezmos = []
+    control.acreditacionInput = null
     control.cola = 0
     control.diezmosPendientes = 0
   })
@@ -104,6 +109,7 @@ describe('compra de créditos con USDT', () => {
     expect(body.creditos).toBe(65)
     expect(body.regla).toBe('compra:sin_verificar')
     expect(body.saldo).toBe(200)
+    expect(control.acreditacionInput).toMatchObject({ motivo: 'compra', montoUSDT: 2 })
     expect(control.diezmos).toEqual([{ txHash: TX, montoUSDT: 2 }])
     expect(control.diezmosPendientes).toBe(1)
     expect(control.cola).toBe(1)

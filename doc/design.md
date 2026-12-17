@@ -193,8 +193,9 @@ wallet-scoped idempotent reference).
 - **Structured case**: `GET /api/cases/:id/structured` uses `lib/casoEstructurado.ts`
   (victim records with names unless marked anonymized; no press sources) and charges
   10 credits per call unless an `idempotency-key` is sent.
-- **Export**: `GET /api/cases/:id/export` serializes the `casoEstructurado` payload as
-  JSON or XRLAT and charges 50 credits per call unless an `idempotency-key` is sent.
+- **Export**: `GET /api/cases/:id/export` uses `lib/exportacion.ts` and emits the relato
+  JSON (`doc/relato.schema.json`) or the XRLAT XML of DTD `relatos-099`, charging 50 credits
+  per call unless an `idempotency-key` is sent.
 - **Consultation day**: `GET/POST /api/credits/day-pass` uses `credit_day_pass` and
   charges 300 credits, enabling 24 h without per-case quota or detail charges. A repeated
   reference does not renew the pass (`duplicada: true`); it returns the current pass state.
@@ -202,4 +203,5 @@ wallet-scoped idempotent reference).
   returns one API key per purchase; a repeated reference answers `409
   referencia_repetida` and does not create another key.
 - **Tithe transparency**: `GET /api/transparency/tithe` exposes `tithe_transfer` rows
-  (amount, destination, status, source and transfer hashes), with no personal data.
+  (amount, destination, status and transfer hash; never `source_tx_hash`), with no personal
+  data. API pack and day pass charge and side effect run in one DB transaction.

@@ -73,7 +73,7 @@ documenters.
 | Destination | Percentage | Distribution |
 |-------------|------------|--------------|
 | **Verified Local Churches** (through learn.tg) | 5% | Distributed **proportionally based on the square root of the verified member count** among all verified churches, capped at 20% per church. Funds are sent to the church's designated wallet. |
-| **Restoration Fund** (victims) | 5% | Welcome bonus, reparations and commemorative events; the destination wallet and its governance are defined in VISION.md §6 |
+| **Restoration Fund** (victims) | 5% | Welcome bonus, reparations and commemorative events; the destination wallet and its governance are detailed in the corresponding requirements and `doc/design.md` |
 
 
 **Verification of Churches:** To ensure that funds align with our commitment 
