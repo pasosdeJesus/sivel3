@@ -12,8 +12,9 @@ cannot be private property or merchandise, and the greatest possible
 accessibility must be promoted.
 
 2. **Confidentiality of sources**
-Guarantee the confidentiality of information and the protection of sources for
-personal safety.
+Reservation of information sources, since direct sources are sometimes the
+victims themselves or their organizations, who have been persecuted and
+stigmatized.
 
 3. **Non-commercialization of victims' data**
 The information collected and systematized cannot be subject to economic

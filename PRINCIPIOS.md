@@ -10,9 +10,9 @@ a la sociedad; no puede ser propiedad privada ni mercancía, y debe impulsarse l
 mayor accesibilidad posible.
 
 2. Confidencialidad de las fuentes
-Garantizar la reserva de la información y la protección de las fuentes por
-seguridad personal.
-
+Reserva de fuentes de información, ya que las fuentes directas en 
+ocasiones son las mismas víctimas o sus organizaciones, quienes han sido 
+perseguidas y estigmatizadas.
 
 3. No comercialización de los datos de las víctimas
 La información recaudada y sistematizada no puede someterse a transacciones
