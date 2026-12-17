@@ -10,7 +10,7 @@ Related documents:
 - `VISION.md` / `VISION-es.md`: principles, roles and strategic vision.
 - `apps/web/doc/API.md`: HTTP endpoints.
 - `doc/environments.md`: environments, chains, wallets and `.env` variables.
-- `REQ/`: requirement-by-requirement implementation notes.
+- GitLab issues (https://gitlab.com/pasosdeJesus/sivel3/-/issues): requirement-by-requirement implementation notes.
 
 ## 1. Access tiers and limits
 
@@ -52,7 +52,7 @@ Access rules:
 ### Pending or planned items
 
 - **Direct citizen alerts** (without a pre-alert) are a vision capability; there is no
-  endpoint or flow yet and R-#50 keeps them as future post-MVP work.
+  endpoint or flow yet and https://gitlab.com/pasosdeJesus/sivel3/-/issues/50 keeps them as future post-MVP work.
 - **Welcome bonus in credits** for accredited victims is pending definition; only the
   USDT payout/queue is implemented (see §5).
 - **The old paid human review + pre-alert** flow is superseded by the operator appeal
@@ -60,7 +60,7 @@ Access rules:
 - **Country/role multipliers** on the gas schedule are planned; no multiplier is applied
   yet (see §3).
 - The **cap mechanism** in `VISION.md` §6 is a policy target, not implemented yet; see
-  `REQ/75.md`.
+  https://gitlab.com/pasosdeJesus/sivel3/-/issues/75.
 
 ## 2. Pre-alert market and proposals
 
@@ -114,7 +114,7 @@ flowchart TD
 
 ### 2.5 References
 
-- `REQ/72.md`: design of pre-alerts paid and rewarded in credits.
+- https://gitlab.com/pasosdeJesus/sivel3/-/issues/72: design of pre-alerts paid and rewarded in credits.
 - `lib/creditos.ts`: credit ledger.
 - `app/api/pre-alerts/[id]/buy/route.ts`: pre-alert purchase.
 - `app/api/pre-alerts/[id]/score/route.ts`: documenter scoring and reward.
@@ -122,13 +122,13 @@ flowchart TD
 
 ## 3. Credit operation gas schedule
 
-Inspired by EVM gas: each operation has a cost measured by the resource it consumes, it is
-paid in advance and **only charged if the operation succeeds**.
+Inspired by EVM gas: each operation has a cost measured by the resource it consumes,
+and **it is only charged if the operation succeeds**.
 
 | Operation | Credits | What it includes |
 | :---- | :---- | :---- |
 | Map with filters and aggregates | **0** (rate capped) | Public shop window; zoom and pan free |
-| Filter change (wallet) | **2** | After the 5 free changes/day without a wallet; only when the filter changes, not on pan or zoom |
+| Filter change | **2** with wallet; **5/day free** without wallet | Anonymous: 5 applied changes/day per IP; with wallet: 2 credits per applied change; only when the filter changes, not on pan or zoom |
 | Case sheet | **4** | Date, location, facts, alleged perpetrators, number of victims, acts with category and sources; after the monthly free quota of the wallet (16, or 24 verified) |
 | Structured case | **10** | The case sheet plus victim records (affiliation, social sector, profession, age range, sex, sexual orientation, ethnicity, church, organization, armed organization, state link, children, notes), collective victims, acts with alleged perpetrator, context and observations. Names only if the victim did not ask for anonymity; the document is not published |
 | Export (JSON or XRLAT) | **50** | The structured case, serialized |
@@ -216,7 +216,8 @@ and in `lib/fondos.ts`.
   `enviando` are recovered after a timeout by checking the transaction hash. Regional
   donations keep their 10% SLEARN + 90% region split and do not enter the tithe.
 - The **cap mechanism** in `VISION.md` §6 (redistribution of the excess over $1,500
-  USD/month for PdJ) is a policy target and is not implemented yet; see `REQ/75.md`.
+  USD/month for PdJ) is a policy target and is not implemented yet; see
+  https://gitlab.com/pasosdeJesus/sivel3/-/issues/75.
 - Rewards to citizens (200–500 credits per verified alert) are credited in the ledger,
   with no on-chain transaction and without touching `SIVeL3RewardEscrow`.
 

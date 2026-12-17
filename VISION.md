@@ -2,12 +2,15 @@
 
 ## 1. Fundamental principles
 
-SIVeL 3 follows the principles formulated by Jesuit priest Javier Giraldo:
+SIVeL 3 follows the four principles formulated by Jesuit priest Javier Giraldo plus one
+added principle of sustainability:
 
 - **Maximum accessibility**: information about human rights violations belongs to the
-  victims and to society. It must be free and open. The source code is licensed under
-  ISC and the data under CC BY. The general public and the victims never pay to access
-  the documented cases.
+  victims and to society. Basic access must be free and open: the map, counts and
+  aggregates are always free, and victims and the general public have free case-sheet
+  allowances (victims additionally get the detail of every case where they appear as
+  victims for free). Structured, bulk or automated access is financed with credits.
+  The source code is licensed under ISC and the data under CC BY.
 - **Confidentiality of the sources**: for personal safety.
 - **No commercialization of victim data**: income comes from institutional services and
   credits, not from selling information.
@@ -40,11 +43,13 @@ witnesses verify and improve those alerts, rewards them for their contributions,
 professional researchers a path to valuable data, and establishes an immutable,
 blockchain-certified record of events on the Celo network.
 
-**SIVeL 3 never charges victims or the general public to access case data.** Information
-about human rights violations belongs to the victims and to society; it must remain free
-and open. Professional users (researchers, journalists, security companies, government
-agencies) who need bulk access may contribute to the sustainability of the platform,
-remembering that we do not share the sources of information.
+**SIVeL 3 does not charge victims for the detail of cases where they appear as victims,
+nor the general public for basic access (map, counts and free case-sheet allowance).**
+Information about human rights violations belongs to the victims and to society; its
+basic access must remain free and open. Professional users (researchers, journalists,
+security companies, government agencies) who need structured, bulk or automated access
+contribute to the sustainability of the platform through credits, remembering that we do
+not share the sources of information.
 
 ## 3. Ecosystem actors and roles
 
@@ -115,7 +120,7 @@ remembering that we do not share the sources of information.
 The AI agent is a central innovation of SIVeL 3:
 
 1. **Monitors public sources** (RSS, ReliefWeb API, HRW, Amnesty, etc.) at no cost.
-2. **Detects potential events** using a small LLM.
+2. **Detects potential events** using a small, private, local LLM.
 3. **Generates pre-alerts** (structured JSON reports following the SIVeL methodology and
    the Data Bank conceptual framework) and publishes them in the corresponding section of
    sivel.xyz.
@@ -124,8 +129,7 @@ The AI agent is a central innovation of SIVeL 3:
 
 **Pre-alert market:** citizens can send a proposal for analysis, acquire the author's
 pre-alert during a priority window, buy a pre-alert in the general market and receive a
-reward for a verified alert (always an incentive, never income: every purchase pays more
-than it charges). The current prices are operational parameters documented in
+reward for a verified alert. The current prices are operational parameters documented in
 `doc/design.md`.
 
 Citizens browse the available pre-alerts on an interactive map. To access the full
@@ -168,7 +172,7 @@ allowances are in `doc/design.md`.
 ### How credits are spent (gas per operation)
 
 Inspired by **EVM gas**: every operation has a cost measured by the resource it consumes,
-it is paid in advance and **it is only charged if the operation succeeds**. The concrete
+and **it is only charged if the operation succeeds**. The concrete
 schedule of operations, prices and refunds is in `doc/design.md`. Every debit stores the
 rule applied and the version of the table (like an EVM *gas schedule*); country and role
 may multiply the gas, not the unit; refunds exist only for failed or duplicate proposal
@@ -183,23 +187,19 @@ through local payment services. Free, earned or granted credits can be spent nor
 Operational details of the purchase, its current availability and its price bands are in
 `doc/design.md` and `doc/environments.md`.
 
-**Export and license.** **Cases** are CC BY and therefore can be exported and copied
-(with the request that the license not be changed); what does not allow copying is the
-**CINEP press archive**, which is another matter.
+**Export and license.** **Cases** are CC BY and therefore can be exported and copied.
 
-**Proposed change of principle (2026-12-09).** Intensive consultation is sustained like a
-museum: Colombian society contributes a **symbolic entrance fee** in credits instead of
-depending only on international cooperation, which is shrinking. The data remains CC BY
-and the basic map stays free; what is charged is the intensive consultation service and
-professional operations. This qualifies the rule "the general public never pays to access
-cases" and awaits the operator's approval.
+**Intensive consultation.** Researchers contribute a **symbolic entrance fee** in credits
+instead of depending only on international cooperation, which is shrinking. The data
+remains CC BY and the basic map stays free; what is charged is the intensive consultation
+service and professional operations.
 
 ## 6. Financial model and revenue distribution
 
 The percentages in the table apply to **what is raised by buying credits** (and, when
 they exist, by subscriptions): it is the new money entering sivel.xyz. They do **not**
 apply to regional donations or to the SLEARN reserve. **Regional donations** are reserved
-for the stipends of the documenters of that region (decision 2026-12-09), so as not to
+for the stipends of the documenters of that region, so as not to
 take from one region and move it to other purposes; per-region balances are public. From
 every donation, when the backend verifies it, **10% goes to the SLEARN reserve** and
 **90% to the region's fund**; if the SLEARN step is unavailable, 100% goes to the regional
@@ -213,8 +213,7 @@ distribute money again.
 | Recipient | Percentage of credit purchases | Notes |
 | :---- | :---- | :---- |
 | **CINEP Data Bank** | 20% | Data access, conceptual framework, internal
-process. Subject to it continuing to produce information and keep its ethical principles;
-subject to change. |
+process. Subject to it continuing to produce information and keep its ethical principles. |
 | **Pasos de Jesús (operator)** | 30% | Capped at **$1,500 USD per month**.
 Operation, development, hosting, AI agent, seed capital. |
 | **Independent documenters** | 30% | Monthly credits. Any USDT they also receive comes
@@ -224,9 +223,9 @@ events, reforestation. |
 | **Church Fund** | 5% | Verified pacifist churches (through learn.tg). |
 | **Reinvestment** | 10% | Marketing, new features, hackathons. |
 
-Every row is a percentage of the **USDT received for buying credits** (100% = the income
-of that purchase). The credits a citizen receives as a reward are not money leaving the
-system: they are credits that the system issues and that are spent inside the platform.
+Every row is a percentage of the **USDT received for buying credits**. The credits a citizen
+receives as a reward are not money leaving the system: they are credits that the system
+issues and that are spent inside the platform.
 
 **Implementation:** the split is calculated on income from credit purchases and the funds
 are managed by the operator. The Restoration Fund and the Church Fund (5% each) are
@@ -286,11 +285,11 @@ initially play the documenter role while local documenters emerge.
 - **Donations to victims**: victims receive the donations made.
 - **Platform functionality**: all core functionality implemented and running in
   production on sivel.xyz.
-- **Recurring income**: active subscriptions, retention, churn.
+- **Recurring income**: active subscriptions, retention.
 - **Cost per documented case**: to know whether the model is sustainable or merely not
   running a deficit.
 
 ---
 
 **Created:** 2026-12-09
-**Status:** Draft for team review. Do not publish until the operator approves it.
+**Status:** Draft.

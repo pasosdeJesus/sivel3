@@ -6,12 +6,15 @@ política
 SIVeL 3 se rige por los 4 principios formulados por el sacerdote Javier Giraldo y uno agregado de sostenibilidad:
 
 - **Máxima accesibilidad**: la información sobre violaciones de derechos humanos
-  pertenece a las víctimas y a la sociedad. Debe ser gratuita y abierta. El
-código fuente está licenciado bajo ISC y los datos bajo CC BY. El público
-general y las víctimas nunca pagan por acceder a los casos documentados.
+  pertenece a las víctimas y a la sociedad. El acceso básico debe ser gratuito y
+  abierto: el mapa, los conteos y los agregados son siempre gratuitos, y víctimas y
+  público general tienen cuotas gratuitas de fichas de caso (las víctimas, además,
+  gratis el detalle de los casos donde figuren). El acceso estructurado, masivo o
+  automatizado se financia con créditos. El código fuente está licenciado bajo ISC y
+  los datos bajo CC BY.
 - **Confidencialidad de las fuentes**: por seguridad personal.
 - **No comercialización de los datos de las víctimas**: los ingresos provienen
-  de servicios institucionales y préstamos, no de la venta de información.
+  de servicios institucionales y créditos, no de la venta de información.
 - **Alineación con el Derecho Internacional Humanitario**: clasificación según
   el marco conceptual del Banco de Datos del CINEP hasta 2026.
 - **Corresponsabilidad social en el sostenimiento de la memoria**
@@ -45,13 +48,14 @@ reciban recompensas por sus contribuciones, que investigadores profesionales
 accedan a datos valiosos, y que se establezca un registro inmutable y
 certificado en blockchain de los eventos en la red Celo.
 
-**SIVeL 3 nunca cobra a las víctimas ni al público general por acceder a los
-datos de casos.** La información sobre violaciones de derechos humanos pertenece
-a las víctimas y a la sociedad; debe permanecer gratuita y abierta. Los usuarios
-profesionales (investigadores, periodistas, empresas de seguridad, agencias
-gubernamentales) que requieran acceso masivo pueden contribuir a la
-sostenibilidad de la plataforma, recordando que no compartimos las fuentes de
-información.
+**SIVeL 3 no cobra a las víctimas por el detalle de los casos donde figuren como
+víctimas, ni al público general por el acceso básico (mapa, conteos y cuota
+gratuita de fichas de caso).** La información sobre violaciones de derechos humanos
+pertenece a las víctimas y a la sociedad; su acceso básico debe permanecer gratuito
+y abierto. Los usuarios profesionales (investigadores, periodistas, empresas de
+seguridad, agencias gubernamentales) que requieran acceso estructurado, masivo o
+automatizado contribuyen a la sostenibilidad de la plataforma mediante créditos,
+recordando que no compartimos las fuentes de información.
 
 ## 3. Actores y roles del ecosistema
 
@@ -182,7 +186,7 @@ detallada de niveles y los cupos vigentes están en `doc/design.md`.
 ### Cómo se gastan los créditos (gas por operación)
 
 Inspirado en el **gas de la EVM**: cada operación tiene un costo medido por el recurso que
-consume, se paga por adelantado y **sólo se cobra si la operación prospera**. El detalle de
+consume y **sólo se cobra si la operación prospera**. El detalle de
 las operaciones, precios y devoluciones está en `doc/design.md`. Cada débito guarda la
 regla aplicada y la versión de la tabla (como un *gas schedule* de la EVM); país y rol
 pueden multiplicar el gas, no la unidad; sólo hay devoluciones por análisis de propuesta
