@@ -2,7 +2,7 @@
 
 ## Overview
 
-SIVeL 3 is a Web3 protocol for the ethical and sustainable documentation of socio-political violence, operating live at **https://sivel.xyz**. The platform integrates an existing information system (`sivel2`) with new blockchain technologies to create an immutable and transparent record of cases, funded through a donation-based model with SLEARN cashback rewards.
+SIVeL 3 is a Web3 protocol for the ethical and sustainable documentation of socio-political violence, operating live at **https://sivel.xyz**. The platform integrates an existing information system (`sivel2`) with new blockchain technologies to create an immutable and transparent record of cases. Its hybrid funding model combines regional USDT donations (with SLEARN cashback), a credit ledger charged per operation, a pre-alert market and institutional API access.
 
 ---
 
@@ -18,13 +18,12 @@ graph TD
 
     subgraph "sivel3agent (AI)"
         AG[AI Agent]
-        AG -->|publishPreAlert| PM
     end
 
     subgraph "sivel.xyz Platform"
         NX[Next.js Frontend]
         API[Next.js API Routes]
-        DB[(PostgreSQL)]
+        DB[(PostgreSQL<br/>cases, pre_alert, credits, tithe)]
         S2[Sivel 2 Rails]
     end
 
@@ -37,19 +36,19 @@ graph TD
     end
 
     subgraph "Ecosystem"
-        LT[learn.tg<br/>KYC + Courses]
+        LT[learn.tg<br/>KYC, claims + courses]
         SS[stable-sl.pdJ.app<br/>SLEARN redemption]
     end
 
-    CZ -->|views map + pre-alerts| NX
-    CZ -->|buys pre-alert (credits)| API
-    CZ -->|converts to alert| API
-    DC -->|scores alert (EIP-191)| API
+    CZ -->|views map, pays credits| NX
+    CZ -->|proposes URL/notes or buys pre-alert| API
+    DC -->|signs scores, publishes alerts| API
     DN -->|donates USDT| NX
+    AG -->|signed pre-alert sync| API
     API -->|90% assignDonation| RD
     API -->|10% mintAndReserve| SL
-    API -->|withdraw + releasePayment| RE
-    API -->|verify KYC| LT
+    API -->|legacy USDT rewards| RE
+    API -->|verify KYC / claims| LT
     NX -->|SBT minting| CR
     SS -->|redeem SLEARN| SL
 
@@ -72,14 +71,15 @@ graph TD
 - **Framework:** Next.js App Router + React + TypeScript
 - **Database:** PostgreSQL via Kysely (shared with sivel2)
 - **Key features:**
-  - Interactive map with case visualization (Leaflet)
-  - Pre-alert marketplace (🔎 markers, mode toggle Casos/PreAlertas)
-  - Donation flow (USDT via the in-app or an external wallet, 90/10 split)
-  - SLEARN cashback (10% of donation)
-  - Documenter panel (queue + EIP-191 scoring)
-  - Citizen dashboard (purchased pre-alerts)
+  - Interactive map with case visualization (Leaflet), public corpus window, server-side cells/markers and anonymous/wallet quotas
+  - Pre-alert marketplace (🔎 markers, mode toggle Casos/PreAlertas), citizen proposals, priority window, documenter queue and signed scoring
+  - Credits ledger with gas schedule, 100-credit monthly allowance, day pass, API pack, structured case and JSON/XRLAT export
+  - Donation flow (USDT via the in-app or an external wallet, 90/10 split) and SLEARN cashback (10% of donation)
+  - Victim accreditation and Restoration Fund payout queue
+  - Public tithe transparency (`/api/transparency/tithe`)
+  - Documenter panel, citizen dashboard, public alerts (`/api/alerts`) and proposal UI (`/[locale]/proponer`)
   - SBT minting (Connector, Explorer, Donor tiers)
-- **Authentication:** Wallet connection (in-app wallet first, external EIP-6963 as an option) + learn.tg KYC for sensitive actions
+- **Authentication:** Wallet connection (in-app wallet first, external EIP-6963 as an option), site session (SIWE cookie), EIP-191 citizen/documenter signatures and learn.tg KYC/claims
 
 ### 3. **Smart Contracts: `m contract:*` (apps/contracts/)**
 - **Language:** Solidity ^0.8.20 (OpenZeppelin 5.x)
@@ -87,10 +87,10 @@ graph TD
 
 | Contract | Address (Mainnet) | Purpose |
 |----------|-------------------|---------|
-| `SIVeL3RegionalDonationV2` | `0x563AbB7492bb496B9DD74d54D6daDd41374924E5` | Regional donations, withdraw to RewardEscrow |
-| `SIVeL3PreAlertMarket` | `0x9aefBD59455efE0F7732638eF791f35F110ddB0c` | Pre-alert publishing and conversion (the $1 USDT purchase is legacy; buying now charges credits) |
-| `SIVeL3RewardEscrow` | `0xBFD94B391882612425455305dc0c9b1eC41E155A` | Citizen reward payments (intermediary) |
-| `PasosDeJesusCredentials` | _(pending)_ | ERC-1155 SBTs (roles + achievements) |
+| `SIVeL3RegionalDonationV2` | `0x563AbB7492bb496B9DD74d54D6daDd41374924E5` | Regional donation balances (90% of each donation), public per region and reserved for regional documenter stipends |
+| `SIVeL3PreAlertMarket` | `0x9aefBD59455efE0F7732638eF791f35F110ddB0c` | Legacy on-chain pre-alert publishing/conversion and 1 USDT purchase; current purchases are charged in credits off-chain |
+| `SIVeL3RewardEscrow` | `0xBFD94B391882612425455305dc0c9b1eC41E155A` | Legacy USDT reward path; citizen rewards are now credited in the off-chain credit ledger |
+| `PasosDeJesusCredentials` | resolved from `apps/contracts/deployments/PasosDeJesusCredentials/<network>.json` | ERC-1155 SBTs (roles + achievements) |
 | `SLEARN` | `0x27fd41Bea85C39254f2B12789eB37a1543152CC1` | Cashback token (22 SLEARN = 1 USDT) |
 
 ### 4. **AI Agent: sivel3agent**
@@ -105,33 +105,42 @@ graph TD
 
 ---
 
-## Pre-Alert State Machine (MVP)
+## Pre-Alert State Machine
 
 ```
-┌──────────┐    buy (credits)  ┌──────────┐    convertToAlert    ┌───────────────┐
-│  Pending  │ ───────────────→ │ Reserved │ ──────────────────→ │ ConvertedByCit │
-│ (🔎 grey) │ 60 credits (20 autor) │ (🔎 green)│ 7-day deadline │ (queue)        │
-└──────────┘                   └──────────┘                     └───────┬───────┘
-                                                                        │
-                                              ┌─────────────────────────┘
-                                              ▼
-                                    ┌──────────────────┐
-                                    │  Documenter scores │
-                                    │  EIP-191 signature │
-                                    │  0=reject, 2-5=pay │
-                                    └────────┬─────────┘
-                                             │
-                              ┌──────────────┴──────────────┐
-                              ▼                              ▼
-                      ┌────────────┐                ┌────────────┐
-                      │  Rejected   │                │    Paid     │
-                      │  score=0    │                │  score=2-5  │
-                      └────────────┘                │  score×100  │
-                                                    │  credits    │
-                                                    └────────────┘
+draft ──author buys 20 credits──→ reserved ──buyer converts──→ converted ──score 0──→ rejected
+  │                                                              ├──score 2–5──→ paid (score × 100 credits)
+  │                                                              └──documenter publishes──→ published
+  └──24 h or author releases──→ pending ──anyone buys 60──→ reserved
+                                  └──documenter takes after 30 days──→ converted (origin='documenter', no reward)
 ```
 
-States: `pending` → `reserved` → `converted` → `paid` / `rejected` / `published`
+States: `draft` → `pending`/`reserved` → `converted` → `paid` / `rejected` / `published`.
+
+---
+
+## Credits, Quotas and Tithe
+
+- **Ledger:** `credit_ledger` is the source of truth; debits and credits are idempotent by
+  `(wallet, reference)`, never go negative, and store `gas_version` and `rule` (plus
+  `usdt_micro` on credit purchases). All charges go through `lib/cobros.ts`.
+- **Allowance:** each wallet receives 100 free credits, reloaded up to 100 on reconnection
+  after a month since the last reload (not accumulable).
+- **Quotas:** anonymous visitors get 3 case details/day and 5 applied filter changes/day;
+  wallets with a session get 16 case details/month (24 if learn.tg-verified) and pay 2
+  credits per applied filter change. The map, counts, zoom and pan are never limited.
+- **Operations:** case sheet 4 credits after quota, structured case 10, export 50, day
+  pass 300 (24 h), API pack 500 (1,000 calls), proposal analysis 20, author pre-alert 20,
+  market pre-alert 60, verified-alert reward `score × 100` (200–500).
+- **Unified tithe:** each verified credit purchase records two idempotent obligations in
+  `tithe_transfer` (5% to learn.tg's church fund wallet and 5% to the Restoration Fund
+  wallet); pending rows are retried on purchase and via `POST /api/credits/tithe/process`.
+  `GET /api/transparency/tithe` publishes the ledger without `source_tx_hash`.
+- **Victims:** `victim_accreditation` is keyed by `person_id`; accredited victims read the
+  detail of cases where they appear as victims for free. The Restoration Fund pays a
+  welcome USDT payout (up to 5 USDT) or queues it in `victim_fund_payout`, retried via
+  `POST /api/victims/fund/process`.
+- **Full parameters:** see `doc/design.md`.
 
 ---
 
@@ -229,7 +238,8 @@ credit and subscription income (`VISION.md` §6).
 |-----------|-----------|---------|
 | Main Backend | Rails + PostgreSQL | Centralized case data management |
 | Smart Contracts | Solidity + `m contract:*` (OZ 5.x) | Marketplace, donations, rewards, SBTs |
-| Frontend & API | Next.js + React + TypeScript | UI, map, donations, pre-alert marketplace |
+| Frontend & API | Next.js + React + TypeScript | UI, map, donations, pre-alert marketplace, credits, quotas, transparency |
+| Credits & quotas | PostgreSQL (`credit_ledger`, `quota_uso`, `tithe_transfer`, victim fund tables) | Per-operation gas, monthly allowance, anonymous limits, unified tithe |
 | Blockchain | Celo | Immutable record + payments |
 | Map | Leaflet + markerCluster | Geo-referenced visualization |
 | AI Agent | Node.js + LLM (internal) | Pre-alert generation from news |
@@ -245,6 +255,8 @@ credit and subscription income (`VISION.md` §6).
 |----------|-----------|
 | Donation 90/10 split | 10% SLEARN cashback incentivizes donors; 90% funds regional documentation |
 | Pre-alert price in credits | Anti-spam, accessible, and the price can vary per country and role; the $1 USDT transfer stays as a legacy path |
+| Off-chain credits and quotas | Variable prices and per-operation gas fit a PostgreSQL ledger, not fixed on-chain transfers; the chain keeps donations and SBTs |
+| Unified tithe in `tithe_transfer` | 5% church + 5% Restoration Fund are auditable and retryable without blocking a credit purchase |
 | EIP-191 documenter signatures | Prevents reward fraud without sessions. Compatible with MetaMask/OneKey |
 | Off-chain state machine | Cheaper (no gas), flexible. Blockchain certifies only purchase + payment |
 | Separate RewardEscrow contract | Clean separation: RegionalDonation = incoming, RewardEscrow = outgoing |
@@ -264,7 +276,7 @@ credit and subscription income (`VISION.md` §6).
 | [#47](https://gitlab.com/pasosdeJesus/sivel3/-/issues/47) | RewardEscrow | Closed |
 | [#48](https://gitlab.com/pasosdeJesus/sivel3/-/issues/48) | Frontend MVP | Closed |
 | [#49](https://gitlab.com/pasosdeJesus/sivel3/-/issues/49) | Citizen Auth | Closed (risk accepted) |
-| [#51](https://gitlab.com/pasosdeJesus/sivel3/-/issues/51) | On-chain buy/convert | Open |
+| [#51](https://gitlab.com/pasosdeJesus/sivel3/-/issues/51) | On-chain buy/convert | Open (legacy USDT path; current purchases use credits) |
 | [#52](https://gitlab.com/pasosdeJesus/sivel3/-/issues/52) | SBT Documenter | Open |
 | [#53](https://gitlab.com/pasosdeJesus/sivel3/-/issues/53) | Agent Phase 2 | Open |
 

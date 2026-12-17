@@ -3,7 +3,7 @@
 Operational and implementation decisions that put `VISION.md` into practice. The vision
 document states principles, roles and the financial model; this document holds the
 concrete parameters, rules and technical references. When this document and the code
-differ, the requirements and the source code are authoritative.
+differ, the open issues and the source code are authoritative.
 
 Related documents:
 
@@ -49,28 +49,39 @@ Access rules:
 - **When the anonymous limits are spent** the site asks for a wallet; from there operations
   spend the 100 free monthly credits or purchased credits.
 
-### Pending or planned items
+### Implementation status
 
-- **Direct citizen alerts** (without a pre-alert) are a vision capability; there is no
-  endpoint or flow yet and https://gitlab.com/pasosdeJesus/sivel3/-/issues/50 keeps them as future post-MVP work.
-- **Welcome bonus in credits** for accredited victims is pending definition; only the
-  USDT payout/queue is implemented (see §5).
-- **The old paid human review + pre-alert** flow is superseded by the operator appeal
-  notification after `sin_caso`; it is not implemented as a purchasable flow.
-- **Country/role multipliers** on the gas schedule are planned; no multiplier is applied
-  yet (see §3).
-- The **cap mechanism** in `VISION.md` §6 is a policy target, not implemented yet; see
-  https://gitlab.com/pasosdeJesus/sivel3/-/issues/75.
+Status snapshot as of 2026-12-16. When a row differs from the source code or open issues,
+those are authoritative.
+
+| Area | Status | Notes |
+| :---- | :---- | :---- |
+| Public map and case detail | Implemented | `/api/cases/datos-osm`, `/api/cases/counts`, `/api/cases/:id`, `/api/cases/ventana`; public window, 3 details/day anonymous, 16/24 per month with session, row caps and access notice |
+| Pre-alert market and citizen proposals | Implemented | Off-chain states (`draft`/`pending`/`reserved`/`converted`/`paid`/`rejected`/`published`); signed proposals, buys, conversions and scores; 24 h author priority; documenter take after 30 days; public `/api/alerts` |
+| Credits, quotas and paid operations | Implemented | `credit_ledger` via `lib/cobros.ts`; gas schedule; 100-credit monthly allowance; day pass, API pack, `/api/v1/cases`, structured case, JSON/XRLAT export, filter changes |
+| SBT credentials | Implemented | `PasosDeJesusCredentials` ERC-1155; metadata, breakdown, leaderboard and wallet profile (`apps/web/doc/sbts.md`) |
+| Regional donations and SLEARN cashback | Implemented | `POST /api/donations/assign`: 90% to `SIVeL3RegionalDonationV2`, 10% to SLEARN (22:1); regional balances reserved for documenter stipends |
+| Unified tithe and transparency | Implemented | 5% church + 5% Restoration Fund obligations in `tithe_transfer`, pending retries, `GET /api/transparency/tithe` without `source_tx_hash` |
+| Victim accreditation and fund | Implemented | Keyed by `person_id`, free detail of cases where the person is a victim, USDT welcome payout/queue in `victim_fund_payout` |
+| Victim welcome bonus in credits | Pending definition | Only the USDT payout/queue is implemented (see §5) |
+| Site session and requirement matrix | Implemented | SIWE `sivel3_sesion`, learn.tg claims, signed purchases and documenter signatures; credit purchases require the buyer EIP-191 signature |
+| USDT credit purchase | Implemented, hidden | `POST /api/credits/purchase`; operator-gated via `TEST_BUY_CREDITS` / `SIVEL3_PURCHASE_WALLETS` until enabled; income-band prices |
+| On-chain pre-alert purchase (1 USDT) | Legacy | Retired in favour of the credit ledger; `tx_hash` is still accepted as `prealerta:legacy_usdt` |
+| Old paid human review + pre-alert | Superseded | Replaced by the `sin_caso` operator appeal (`POST /api/propuestas/apelacion`); no purchasable human review flow |
+| Direct citizen alerts (without a pre-alert) | Planned | No endpoint or flow yet; https://gitlab.com/pasosdeJesus/sivel3/-/issues/50 |
+| Country/role multipliers | Planned | No multiplier is applied yet (see §3) |
+| Monthly income cap and surplus redistribution | Planned | $1,500/month cap and redistribution policy target, not implemented; https://gitlab.com/pasosdeJesus/sivel3/-/issues/75 |
 
 ## 2. Pre-alert market and proposals
 
-A pre-alert moves through four stages from proposal to published case. The credit reward is paid **once**, when a documenter scores the alert 2–5. There are no additional rewards for pre-case or published case.
+A pre-alert moves from proposal to published case in these stages. The credit reward is paid **once**, when a documenter scores the alert 2–5. There are no additional rewards for pre-case or published case.
 
 ### 2.1 Stages
 
 | Stage | State | Who sees it | Who buys it | Price | Reward |
 |---|---|---|---|---|---|
-| **Pre-alert** | `pending` | Everyone: date and location | Anyone (author's priority window: 24 h) | 20 credits (analysis) + 20 credits (priority window) = 40; or 60 in the market | — |
+| **Draft** | `draft` | Only the author | Author (24 h priority) | 20 credits (analysis already paid) + 20 to acquire = 40 total | — |
+| **Pre-alert** | `pending` | Everyone: date and location | Anyone | 60 credits in the market | — |
 | **Alert** | `reserved` → `converted` | Buyer: everything; others: date and location | Buyer (citizen or documenter) | Already paid | — |
 | **Pre-case** | `paid` | Everyone: date and location; buyer: everything | — | — | 200–500 credits to the buyer, when the documenter scores 2–5 |
 | **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | — | — | — |
@@ -82,15 +93,14 @@ flowchart TD
     A[Proposal: URL or notes] -->|20 credits| B[Automatic analysis]
     B -->|Agent fails or duplicate| R1[Refund 20 credits]
     B -->|No case| R2[No refund + operator appeal]
-    B -->|Case found| C[Pre-alert pending]
-    C -->|Priority window 24h: +20 credits| D[Reserved]
-    C -->|General market: 60 credits| D
-    C -->|No purchase in 24h| E[Pending in market]
-    E -->|60 credits| D
+    B -->|Case found| C[Draft: 24 h priority window]
+    C -->|Author buys: +20 credits| D[Reserved]
+    C -->|Not bought in 24 h or author releases| E[Pending in market]
+    E -->|Anyone buys: 60 credits| D
     D -->|Buyer submits alert| F[Converted]
     F -->|Documenter scores 2–5| G[Paid + reward 200–500 credits]
     F -->|Documenter scores 0| H[Rejected]
-    G -->|Operator publishes| I[Published]
+    F -->|Documenter publishes| I[Published]
 ```
 
 ### 2.3 Prices
@@ -106,7 +116,7 @@ flowchart TD
 
 - **The reward is paid when the documenter scores the alert** (score 2–5). There is no reward for pre-case or published case.
 - **The author's priority window** is 24 h. If the author does not buy within that period, the pre-alert goes to the general market at 60 credits.
-- **The buyer** can be a citizen or a documenter. If it is a documenter, the alert is born `converted` with `origin='documenter'` and pays no citizen reward.
+- **The buyer** is the wallet that pays for and converts the alert (a documenter can buy too). Documenter-only paths are separate: a documenter's own alert (`POST /api/pre-alerts`, signed) is born `converted` with `origin='documenter'` and pays no citizen reward, and `POST /api/pre-alerts/:id/take` converts an expired market pre-alert to `converted` with `origin='documenter'` after 30 days.
 - **Score 0** rejects the alert, with no reward.
 - **The reward is an incentive, never income**: each purchase pays more than it charges (60 credits purchase vs. 200–500 reward), and the system issues credits that are spent within the platform.
 - **The agent's pre-alert** (`origin='agente'`) is born directly in the market (`pending`), with no priority window, and anyone can buy it.

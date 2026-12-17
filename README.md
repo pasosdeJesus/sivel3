@@ -27,7 +27,7 @@ The entire system operates from **[https://sivel.xyz](https://sivel.xyz)**.
 
 ---
 
-## 🚀 Current Status (February 2026)
+## 🚀 Current Status (December 2026)
 
 **SIVeL 3 is already live in production at [https://sivel.xyz](https://sivel.xyz)**
 
@@ -35,13 +35,20 @@ The entire system operates from **[https://sivel.xyz](https://sivel.xyz)**.
 
 | Component | Description |
 |-----------|-------------|
-| **Interactive Map** | Geospatial visualization of socio-political violence cases |
-| **Case Management** | Registration and consultation of documented cases, victims, acts |
-| **Regional Donation System** | Celo smart contract enabling region-specific donations |
+| **Interactive Map & Public Data** | Geospatial map on Kysely, public corpus window, counts and filters, anonymous daily limits (3 case details/day, 5 filter changes/day), row caps and access notice |
+| **Case Access & Export** | Case detail, structured case (10 credits), JSON/XRLAT relato export (50 credits), day pass (300 credits), API pack (500 credits = 1,000 calls) and `/api/v1/cases` |
+| **Credits & Quotas** | PostgreSQL credit ledger, per-operation gas schedule, 100 free credits/month per wallet (non-accumulable), signed operations and monthly documenter stipend |
+| **Pre-alert Market & Proposals** | AI-agent pre-alerts, citizen proposals from URL or notes, 24 h priority window, credit purchases, documenter scoring/rewards and public alerts |
+| **Victim Support** | Victim accreditation by documenter/operator, free detail of cases where the victim appears, USDT Restoration Fund payout and queue |
+| **Regional Donations & SBTs** | `SIVeL3RegionalDonationV2` (90% region / 10% SLEARN cashback), donor and role SBT credentials |
+| **Transparency & Sustainability** | Public unified tithe ledger (`/api/transparency/tithe`), operator-managed split of credit income and configurable credit purchase bands |
+| **Wallet, Session & Identity** | In-app wallet first plus external EIP-6963, SIWE site session, EIP-191 action signatures and learn.tg KYC/claims |
+
+**Pending or planned:** direct citizen alerts without a pre-alert, victim welcome bonus in credits, country/role price multipliers, the $1,500/month operator income cap and surplus redistribution. Details in [doc/design.md](doc/design.md).
 
 ### 📊 Current Data:
 
-- **Documented cases:** ~500 cases from the first semester of 2025 in Colombia
+- **Public corpus:** cases from the CINEP Human Rights Data Bank, bounded by the configurable public window (`PUBLIC_CASES_FROM` / `PUBLIC_CASES_TO`); the map serves plottable cases with at least one act and a location.
 - **Source:** Open data from CINEP Human Rights Data Bank
 - **Active regions:** 2 (Colombia, Israel/Palestine*)
 
@@ -58,7 +65,7 @@ To understand the heart and direction of SIVeL 3, consult these foundational doc
 | **[PRINCIPLES.md](PRINCIPLES.md)** | **Ethical and foundational principles** (includes biblical foundation) | Team, collaborators, partners |
 | **[VISION.md](VISION.md)** | **Long-term strategic vision** and Web3 sustainability model (English) | Donors, technical community, institutional partners |
 | **[VISION-es.md](VISION-es.md)** | Spanish version of the strategic vision | Spanish-speaking partners, documenters, churches |
-| **[doc/design.md](doc/design.md)** | **Operational design details**: access tiers, credit gas schedule and prices, victim fund, tithe and distribution implementation | Developers, operators, reviewers |
+| **[doc/design.md](doc/design.md)** | **Operational design details and implementation status**: access tiers, credit gas schedule and prices, victim fund, tithe and distribution implementation | Developers, operators, reviewers |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | **Detailed technical architecture** (monorepo, contracts, migration) | Developers |
 | **[doc/environments.md](doc/environments.md)** | **Production site and test site, chains, wallets, deploy constraints, and health checks** | Operators, developers |
 
