@@ -3,15 +3,16 @@ política
 
 ## 1. Principios fundamentales
 
-SIVeL 3 se rige por los 4 principios formulados por el sacerdote Javier Giraldo y uno agregado de sostenibilidad:
+SIVeL 3 se rige por los 4 principios basados en los de PRINCIPIOS.md:
 
 - **Máxima accesibilidad**: la información sobre violaciones de derechos humanos
   pertenece a las víctimas y a la sociedad. El acceso básico debe ser gratuito y
-  abierto: el mapa, los conteos y los agregados son siempre gratuitos, y víctimas y
-  público general tienen cuotas gratuitas de fichas de caso (las víctimas, además,
-  gratis el detalle de los casos donde figuren). El acceso estructurado, masivo o
-  automatizado se financia con créditos. El código fuente está licenciado bajo ISC y
-  los datos bajo CC BY.
+  abierto: el mapa con sus conteos es siempre gratuito y el
+  público general tiene cuotas gratuitas para filtrar y acceder a las 
+  fichas de casos (las víctimas pueden acceder a sus casos siempre, sin 
+  cuotas). El acceso estructurado, masivo o automatizado se financia 
+  con créditos.
+  El código fuente está licenciado bajo ISC y los datos bajo CC BY.
 - **Confidencialidad de las fuentes**: por seguridad personal.
 - **No comercialización de los datos de las víctimas**: los ingresos provienen
   de servicios institucionales y créditos, no de la venta de información.
@@ -39,7 +40,7 @@ SIVeL 3 es un protocolo Web3 diseñado para transformar la documentación
 se sostiene con un modelo híbrido que combina donaciones, servicios de 
 valor agregado para usuarios institucionales, un sistema de créditos y un 
 mercado de pre-alertas donde los ciudadanos compran y mejoran alertas 
-generadas por IA. Las operaciones iniciales son financiadas con ingresos 
+generadas por IA. Las operaciones iniciales son financiadas con un fondo
 personales del operador hasta que el modelo alcance ingresos sostenibles.
 
 El sistema permite que un **agente de IA** detecte eventos potenciales en
