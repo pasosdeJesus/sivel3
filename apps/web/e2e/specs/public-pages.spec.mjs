@@ -117,6 +117,24 @@ async function checkWidenedRangeNotice(page, base) {
       els[i].dispatchEvent(new Event('change', { bubbles: true }))
     })
   })
+  const conservaValores = await page
+    .waitForFunction(
+      () => {
+        const valores = [...document.querySelectorAll('input[type="date"]')].map((el) => el.value)
+        return valores.includes('1990-01-01') && valores.includes('2030-12-31')
+      },
+      { timeout: 5000 },
+    )
+    .then(() => true, () => false)
+  if (conservaValores) ok('los filtros de fecha conservan lo escrito (no son de sólo lectura)')
+  else fail('los filtros de fecha revertieron lo escrito (se comportan como de sólo lectura)')
+
+  // Los filtros son un borrador hasta pulsar «Filtrar»; el botón vive en la
+  // versión desktop oculta por CSS en el viewport por defecto, así que se clickea
+  // por DOM. La cuota de cambios de filtro se intercepta abajo para no gastarla.
+  await page
+    .$eval('[data-testid="filtrar-desktop"]', (el) => el.click())
+    .catch(() => fail('no se encontró el botón Filtrar'))
 
   const mostrado = await page
     .waitForSelector('[data-testid="mapa-aviso-acceso"]', { timeout: 30000 })
@@ -149,6 +167,23 @@ async function main() {
 
   const browser = await launchBrowser(env.headless)
   const page = await browser.newPage()
+  // El cambio de filtro anónimo tiene cuota diaria por IP en /api/cases/filtro.
+  // Se permite en la prueba para ejercer el aviso de acceso sin gastar la cuota
+  // compartida del equipo; el resto de peticiones pasan sin cambios.
+  await page.setRequestInterception(true)
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/api/cases/filtro')) {
+      req
+        .respond({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ permitido: true }),
+        })
+        .catch(() => {})
+    } else {
+      req.continue().catch(() => {})
+    }
+  })
   try {
     await goto(page, `${base}/en/cases/osmmap`)
     if (!(await waitForText(page, 'Map of Cases'))) {
@@ -180,10 +215,16 @@ async function main() {
       fail('wallet profile page did not render its heading')
     } else {
       const loaded = await page.waitForFunction(
-        () =>
-          !document.body.innerText.includes('Loading...') &&
-          (document.body.innerText.includes('Activity') ||
-            document.body.innerText.includes('not found')),
+        () => {
+          const texto = document.body.innerText
+          if (texto.includes('Loading...')) return false
+          return (
+            texto.includes('Activity') ||
+            texto.includes('not found') ||
+            texto.includes('Total Donated') ||
+            texto.includes('Donations')
+          )
+        },
         { timeout: 60000 },
       ).then(() => true, () => false)
       if (loaded) ok('wallet profile page loaded its data')

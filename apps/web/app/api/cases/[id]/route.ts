@@ -141,7 +141,7 @@ export async function GET(
         {
           error:
             cuota.code === 'cuota_detalle'
-              ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera (16 al mes) para ver más.'
+              ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera para ver más.'
               : 'No te quedan créditos para más detalles. Vuelve el próximo periodo.',
           code: cuota.code,
           limite: cuota.code === 'cuota_detalle' ? LIMITES.anonimo : LIMITES.billetera,

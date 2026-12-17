@@ -28,6 +28,7 @@ async function main() {
     await checkPage(`/${locale}/stats`)
     await checkPage(`/${locale}/dashboard`)
     await checkPage(`/${locale}/documenter`)
+    await checkPage(`/${locale}/proponer`)
     await checkPage(`/${locale}/wallet/${WALLET}`)
   }
 

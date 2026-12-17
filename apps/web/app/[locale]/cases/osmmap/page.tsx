@@ -262,7 +262,7 @@ export default function OSMMapPage() {
 
   const commonProps = {
     counts,
-    filters: appliedFilters,
+    filters,
     departments,
     categories,
     allegedPerpetrators,

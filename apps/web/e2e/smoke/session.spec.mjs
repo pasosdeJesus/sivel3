@@ -7,9 +7,9 @@
 //   DELETE /api/session          → 200 y borra la cookie (`Max-Age=0`)
 //
 // Y comprueba la matriz de requisitos en su lado seguro: comprar una prealerta que no
-// existe **sin sesión** sigue su curso (404) en vez de bloquearse por reclamo
-// (`https://gitlab.com/pasosdeJesus/m/-/work_items/78` §2.5): la degradación no cambia
-// quién puede comprar.
+// existe **sin sesión** no se bloquea por reclamo (`https://gitlab.com/pasosdeJesus/m/-/work_items/78` §2.5).
+// La firma EIP-191 del comprador se exige antes de buscar la prealerta, así que la
+// petición sin firma termina en 401 `sin_firma` (nunca en 403 por la matriz).
 //
 //   SITE_URL=https://sivel.xyz:9001 make test-smoke
 import { fail, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
@@ -130,10 +130,12 @@ async function main() {
     })
     if (compra.status === 404) {
       ok('comprar sin sesión sigue su curso (404 de la prealerta inexistente, no 403 de reclamo)')
+    } else if (compra.status === 401 && compra.json?.code === 'sin_firma') {
+      ok('comprar sin sesión pasa la matriz y exige firma del comprador (401 sin_firma)')
     } else if (compra.status === 403) {
       ok(`comprar sin sesión pide identidad (403 ${compra.json?.code})`)
     } else {
-      fail(`esperaba 404 (o 403 de reclamo), llegó ${compra.status} ${JSON.stringify(compra.json)}`)
+      fail(`esperaba 404, 401 sin_firma o 403 de reclamo, llegó ${compra.status} ${JSON.stringify(compra.json)}`)
     }
   }
 
