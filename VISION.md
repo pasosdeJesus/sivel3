@@ -24,7 +24,7 @@ below, and adds a fifth operator principle.
 - **Non-commercialization of victims' data**: income comes from institutional
   services and credits, not from selling information.
 - **Alignment with Customary International Humanitarian Law**: classification
-  follows the Noche y Niebla conceptual framework 2026.
+  follows the Noche y Niebla conceptual framework until 2026.
 - **Social co-responsibility in sustaining memory** (the operator's principle,
   not Giraldo's): the memory of political violence is a common good that 
   belongs to the victims and to society. Sustaining it must not fall 
@@ -44,10 +44,10 @@ hybrid model that combines donations, value-added services using a credit
 system and a pre-alert market where citizens buy and improve AI-generated 
 alerts.
 Initial operations are paid from the operator's personal fund until either the
-model reaches sustainable income or the fund is depleted
+model reaches sustainable income or the fund is depleted.
 
 The system lets citizens propose pre-alerts and an AI agent operated by Pasos
-de Jesús detects potential events in public sources and analyze citizen
+de Jesús detects potential events in public sources and analyzes citizen
 proposals; citizen witnesses verify and improve those alerts, are rewarded for
 their contributions, professional researchers get a path to valuable data, and
 an immutable, blockchain-certified record of events is established on the 
@@ -89,28 +89,27 @@ blockchain.
       donations to their case, and for future reparations or assistance 
       without having to keep their personal information online. If security 
       or privacy so requires, they can ask for the victim's name to be 
-      anonymized on casos published at sivel.xyz (permanently or temporarily).
+      anonymized on cases published at sivel.xyz (permanently or temporarily).
       **Accredited victims have free access to the detail of every case 
       where they appear as victims, with no quota and no credits.**
 
 ### 3.2 Operational roles
 
-- **AI agent (sivel3agent)**: operated by Pasos de Jesús, it runs locally and
-  securely. It monitors public sources (news, RSS, APIs) to detect potential 
-  human rights violations and also analyzes citizen proposals (URL or notes) 
-  to build a case when possible. It generates pre-alerts (structured 
-  JSON reports following the SIVeL methodology and the Noche y Niebla
-  conceptual framework) and publishes them on sivel.xyz. This component
-  is not part of SIVeL but the pre-alerts it produces are in the public
-  domain available on sivel.xyz."
+- **AI agent (sivel3agent)**: external component operated by Pasos de Jesús, 
+  it runs locally and securely. It monitors public sources (news, RSS, APIs) 
+  to detect potential human rights violations and also analyzes citizen 
+  proposals (URL or notes) to build a case when possible. It generates 
+  pre-alerts (structured JSON reports following the SIVeL methodology and 
+  the Noche y Niebla conceptual framework) and publishes them on sivel.xyz
+  as public domain items.
 - **Documenters**: investigate citizen alerts, turn them into structured 
   cases and take part in peer review. Their role depends on their effective 
   work on the platform, not only on trust. They receive a higher quota of
-  monthly credits as well as an stipend in USDT or if the cases per month
-  are under a threshold they recieve a compensation in USDT according to 
-  the amount of cases and the work on thema; if there is no enough USDT in 
-  the fund, they receive the equivalent in credits. Concrete amounts are 
-  proposed in doc/design.md, subject to change.
+  monthly credits as well as a stipend in USDT or if the cases per month
+  are under a threshold they receive a compensation in USDT according to 
+  the amount of cases and the work on them; if there is no enough USDT in 
+  the regional fund, they receive the equivalent in credits. Concrete 
+  amounts are proposed in doc/design.md, subject to change.
 - **Regional publishing validators** (for example the CINEP Political 
   Violence Data Bank in Colombia): a recognized human rights organization 
   of the region that performs the final audit for its region, 
@@ -135,14 +134,16 @@ Pre-alerts come from citizens (proposals by URL or notes) and from the
 external AI agent (described in §3.2). Citizens can (1) send a proposal of
 prealert for analysis and if it is a prealert, acquire it during a priority
 window --after that window the prealert enters the general pre-alert market, 
-(2) buy a pre-alert in the general market and receive a reward in USDT from 
-the regional fund (or credits if there is not enough USDt in the fund) for 
-a verified alert. Prices are in doc/design.md subject to change.
+(2) buy a pre-alert in the general market and if it becomes an alert after
+a documenter scoring, receive a reward in USDT from the regional fund 
+(or credits if there is not enough USDT in the fund).
+Prices are in doc/design.md subject to change.
 
 Users browse pre-alerts on an interactive map. To access the full details 
 they pay in credits; after the purchase they investigate, improve and submit 
 the pre-alert as a citizen alert. If a documenter verifies it, the citizen 
-receives the reward in USDT from the regional fund.
+receives the reward in USDT from the regional fund (or the equivalent in
+credits if there is not enough USDT in the fund).
 
 
 ## 5. Financial model and revenue distribution
@@ -168,7 +169,7 @@ not distribute money again.
 | :---- | :---- | :---- |
 | **CINEP Data Bank** | 20% | Data access, conceptual framework, internal process. Subject to it continuing to produce information and keep its ethical principles. |
 | **Pasos de Jesús (operator)** | 30% | Capped at **$1,500 USD per month**. Operation, development, hosting, AI agent, seed capital. |
-| **Regional funds** | 30% | To pay alerts and cases to citizens and documenters. |
+| **Regional funds** | 30% | To pay alerts and cases to citizens and documenters of all the regions. |
 | **Restoration Fund (victims)** | 10% | Welcome bonus, reparations, commemorative events, memory reforestation. |
 | **Church Fund** | 10% | Verified pacifist churches (through learn.tg). |
 
