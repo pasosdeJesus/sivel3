@@ -46,11 +46,11 @@ alerts.
 Initial operations are paid from the operator's personal fund until either the
 model reaches sustainable income or the fund is depleted.
 
-The system lets citizens propose pre-alerts and an AI agent operated by Pasos
-de Jesús detects potential events in public sources and analyzes citizen
-proposals; citizen witnesses verify and improve those alerts, are rewarded for
-their contributions, professional researchers get a path to valuable data, and
-an immutable, blockchain-certified record of events is established on the 
+Citizens can propose pre-alerts, and an AI agent operated by Pasos de Jesús
+monitors public sources to detect potential human rights violations and analyzes
+citizen proposals. Citizen witnesses verify and improve those alerts and are
+rewarded for their contributions; professional researchers get a path to
+valuable data; and an immutable record of events is certified on the Celo
 blockchain.
 
 ## 3. Ecosystem actors and roles
@@ -64,34 +64,34 @@ blockchain.
 - **General public (with an unverified wallet)**: full access with a free 
   monthly credit allowance. 
 - **General public (with a verified wallet)**: full access with a welcome 
-  bonus of credits and a free monthly credit allowance. Within this tier
-    - **Citizens (reporters)**: browse the available pre-alerts, buy access to 
-      a pre-alert with credits, investigate the event with their own sources, 
-      improve the pre-alert with verified information (photos, exact location,
-      testimonies other press sources) and submit it as a **citizen alert**.
-      If a documenter verifies the alert (score 2–5), the citizen receives a 
-      reward in USDT from the regional fund; if there is no USDT in the fund,
-      they receive the equivalent in credits. They can also submit direct 
-      pre-alerts if they have first-hand information about a case the AI 
-      agent has not found. A proposal (URL or notes) costs credits for the 
-      automatic analysis; if the agent fails or the case is already 
-      duplicated the credits are refunded, if no case is found they are not 
-      refunded and an operator appeal is offered. When the pre-alert is not
-      duplicated the author has a first-priority window to acquire it 
-      before it goes to the market.
-    - **Victims or relatives**: can **register** and **claim a case** that 
-      already exists (already published by Noche y Niebla) and meet a 
-      documenter or validator to have it verified. Accreditation is tied to 
-      the victim's person record in the case database. By doing so they can 
-      receive support from the victims fund in USDT when available; if the 
-      fund is short at the moment of accreditation, they wait in a queue 
-      until there is availability. Their wallets are recorded for possible 
-      donations to their case, and for future reparations or assistance 
-      without having to keep their personal information online. If security 
-      or privacy so requires, they can ask for the victim's name to be 
-      anonymized on cases published at sivel.xyz (permanently or temporarily).
-      **Accredited victims have free access to the detail of every case 
-      where they appear as victims, with no quota and no credits.**
+  bonus of credits and a free monthly credit allowance.
+- **Citizens (reporters)**: any wallet, verified or not, can act as a citizen;
+  learn.tg verification is not required. They browse the available pre-alerts,
+  buy access to a pre-alert with credits, investigate the event with their own
+  sources, improve the pre-alert with verified information (photos, exact
+  location, testimonies, and other press sources) and submit it as a
+  **citizen alert**. If a documenter verifies the alert (score 2–5), the
+  citizen receives a reward in USDT from the regional fund; if there is no
+  USDT in the fund, they receive the equivalent in credits. They can also
+  submit direct pre-alerts if they have first-hand information about a case
+  the AI agent has not found. A proposal (URL or notes) costs credits for the
+  automatic analysis; if the agent fails or the case is already duplicated the
+  credits are refunded, if no case is found they are not refunded and an
+  operator appeal is offered. When the pre-alert is not duplicated the author
+  has a first-priority window to acquire it before it goes to the market.
+- **Victims or relatives**: they must first be verified in learn.tg; then they
+  can **register** and **claim a case** that already exists (already published
+  by Noche y Niebla) and meet a documenter or validator to have it verified.
+  Accreditation is tied to the victim's person record in the case database.
+  By doing so they can receive support from the victims fund in USDT when
+  available; if the fund is short at the moment of accreditation, they wait in
+  a queue until there is availability. Their wallets are recorded for possible
+  donations to their case, and for future reparations or assistance without
+  having to keep their personal information online. If security or privacy so
+  requires, they can ask for the victim's name to be anonymized on cases
+  published at sivel.xyz (permanently or temporarily). **Accredited victims
+  have free access to the detail of every case where they appear as victims,
+  with no quota and no credits.**
 
 ### 3.2 Operational roles
 
@@ -102,14 +102,18 @@ blockchain.
   pre-alerts (structured JSON reports following the SIVeL methodology and 
   the Noche y Niebla conceptual framework) and publishes them on sivel.xyz
   as public domain items.
-- **Documenters**: investigate citizen alerts, turn them into structured 
-  cases and take part in peer review. Their role depends on their effective 
-  work on the platform, not only on trust. They receive a higher quota of
-  monthly credits as well as a stipend in USDT or if the cases per month
-  are under a threshold they receive a compensation in USDT according to 
-  the amount of cases and the work on them; if there is no enough USDT in 
-  the regional fund, they receive the equivalent in credits. Concrete 
-  amounts are proposed in doc/design.md, subject to change.
+- **Documenters**: investigate citizen alerts, turn them into structured
+  cases and take part in peer review. Their role depends on their effective
+  work on the platform, not only on trust. Documenters also buy pre-alerts from
+  the general market with credits under the same conditions as any other
+  wallet; their documenter compensation is separate. They receive a higher
+  quota of monthly credits plus a USDT compensation from their regional fund.
+  The per-case payment depends on whether the documenter starts from an alert to
+  convert it into a pre-case or from a pre-alert, and the monthly payment is
+  capped by the stipend; these are parameters defined in `doc/design.md`. This is
+  separate from the credits citizens pay to build a pre-alert from a URL or a
+  case. If the regional fund lacks USDT, documenters receive the equivalent in
+  credits.
 - **Regional publishing validators** (for example the CINEP Political 
   Violence Data Bank in Colombia): a recognized human rights organization 
   of the region that performs the final audit for its region, 
@@ -130,20 +134,38 @@ blockchain.
 
 ## 4. Pre-alert market
 
-Pre-alerts come from citizens (proposals by URL or notes) and from the 
-external AI agent (described in §3.2). Citizens can (1) send a proposal of
-prealert for analysis and if it is a prealert, acquire it during a priority
-window --after that window the prealert enters the general pre-alert market, 
-(2) buy a pre-alert in the general market and if it becomes an alert after
-a documenter scoring, receive a reward in USDT from the regional fund 
-(or credits if there is not enough USDT in the fund).
-Prices are in doc/design.md subject to change.
+Pre-alerts come from citizens (proposals by URL or notes) and from the external
+AI agent (described in §3.2). Users browse pre-alerts on an interactive map;
+to access the full details everyone, including documenters, pays in credits.
+Citizens can:
 
-Users browse pre-alerts on an interactive map. To access the full details 
-they pay in credits; after the purchase they investigate, improve and submit 
-the pre-alert as a citizen alert. If a documenter verifies it, the citizen 
-receives the reward in USDT from the regional fund (or the equivalent in
-credits if there is not enough USDT in the fund).
+1. send a proposal for pre-alert analysis; when a case is found and is not
+   duplicated, the author has a priority window to acquire it before it enters
+   the general pre-alert market;
+2. buy a pre-alert in the general market or acquire their own during the
+   priority window, investigate the event, improve the alert and submit it as
+   a **citizen alert**. If a documenter verifies it (score 2–5), the citizen
+   receives a reward in USDT from the regional fund (or the equivalent in
+   credits if there is not enough USDT in the fund).
+
+```mermaid
+flowchart TD
+    P[Citizen proposal: URL or notes] --> A[AI analysis]
+    A -->|Agent fails or duplicate| R[Credits refunded]
+    A -->|No case found| O[No refund, operator appeal]
+    A -->|Case found| D[Private pre-alert: author priority]
+    G[External AI agent] --> M[Public pre-alert market]
+    D -->|Author buys during priority| S[Reserved pre-alert]
+    D -->|Window expires or author releases| M
+    M -->|Any wallet buys with credits| S
+    S -->|Buyer investigates and submits| C[Citizen alert]
+    C -->|Documenter score 0| X[Rejected]
+    C -->|Documenter score 2–5| V[Verified alert]
+    V --> W[Reward from regional fund: USDT or credits]
+    V --> U[Published alert]
+```
+
+Prices are in `doc/design.md`, subject to change.
 
 
 ## 5. Financial model and revenue distribution
@@ -153,10 +175,14 @@ through contributions. Every operation has a cost measured by the resource
 it consumes and is only charged if it succeeds; the concrete schedule, 
 prices and refunds are in `doc/design.md`.
 
-**Regional donations** are reserved to pay citizen alerts of the region and 
-the stipends of the documenters of that region. From every donation, 
-when the backend verifies it, **10% goes as cashback to the donor in SLEARN** 
-and **90% to the region's fund**.
+**Regional donations** are reserved to pay citizen alerts of the region and
+the stipends of the documenters of that region. From every donation, when the
+backend verifies it, **10% goes as cashback to the donor in SLEARN** and
+**90% to the region's fund**. Each regional fund has two income sources: 90%
+of its regional donations and its share of the 30% of credit purchase income;
+and two outflows: rewards for verified citizen alerts and stipends/compensation
+for its documenters. The regional funds live in the regional donation contract,
+with separate balances per region.
 
 The percentages in the following table apply to **what is raised by 
 buying credits** (and, when they exist, by subscriptions): it is the new 
@@ -169,13 +195,13 @@ not distribute money again.
 | :---- | :---- | :---- |
 | **CINEP Data Bank** | 20% | Data access, conceptual framework, internal process. Subject to it continuing to produce information and keep its ethical principles. |
 | **Pasos de Jesús (operator)** | 30% | Capped at **$1,500 USD per month**. Operation, development, hosting, AI agent, seed capital. |
-| **Regional funds** | 30% | To pay alerts and cases to citizens and documenters of all the regions. |
+| **Regional funds** | 30% | Separate balances inside the regional donation contract; each receives its share of this 30% plus 90% of its regional donations and pays citizen alert rewards and documenter stipends/compensation. |
 | **Restoration Fund (victims)** | 10% | Welcome bonus, reparations, commemorative events, memory reforestation. |
 | **Church Fund** | 10% | Verified pacifist churches (through learn.tg). |
 
 **Cap mechanism:** if 30% of the monthly credit income for PdJ exceeds $1,500 
 USD, the surplus is distributed equally among the Restoration Fund, the 
-Church Fund and each active regional contract.
+Church Fund and each active regional fund.
 
 **Adjustments:** Pasos de Jesús may change the percentages to address 
 operational, ethical or legal concerns, informing all users of the platform.
