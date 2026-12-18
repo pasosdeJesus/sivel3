@@ -65,9 +65,12 @@ blockchain.
   monthly credit allowance. 
 - **General public (with a verified wallet)**: full access with a welcome 
   bonus of credits and a free monthly credit allowance.
-- **Citizens (reporters)**: any wallet, verified or not, can act as a citizen;
-  learn.tg verification is not required. They browse the available pre-alerts,
-  buy access to a pre-alert with credits, investigate the event with their own
+- **Citizens (reporters and reviewers)**: any wallet, verified or not, can 
+  propose pre-alerts (to preserve anonymous reporting). Buying a pre-alert 
+  (either their own in the priority window or one in the general market)
+  with credits and receiving USDT rewards requires learn.tg verification. 
+  They browse the available pre-alerts, buy access to a pre-alert with 
+  credits, investigate the event with their own
   sources, improve the pre-alert with verified information (photos, exact
   location, testimonies, and other press sources) and submit it as a
   **citizen alert**. If a documenter verifies the alert (score 2–5), the

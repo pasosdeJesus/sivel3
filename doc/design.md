@@ -17,35 +17,16 @@ Related documents:
 | Tier | Access | Current parameters | Audience |
 |---|---|---|---|
 | **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
-| **General public (unverified wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits; 10 credits to see case details; at most 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
-| **General public (verified wallet)** | Same as an unverified wallet plus a welcome bonus of 400 credits | Welcome bonus of 400 credits; at most 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
-| **Citizens (reporters)** | Any wallet, verified or not: propose pre-alerts, buy pre-alerts, submit citizen alerts, receive rewards | Proposal costs 60 credits for automatic analysis (refunded if the agent fails or the case is duplicated); reward in USDT from the regional fund (or credits if there is no USDT) when a documenter verifies the alert (score 2–5) | Any wallet user (verified or not) |
+| **General public (unverified wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits each; case details 10 credits each; maxi 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
+| **General public (verified wallet)** | Same as an unverified wallet plus a welcome bonus of 400 credits | Welcome bonus of 400 credits; max. 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
+| **Citizens (report)** | Any wallet, verified or not: propose pre-alerts | Proposal costs 60 credits for automatic analysis (refunded if the agent fails or the case is duplicated) | Any wallet user (verified or not) |
+| **Citizens (review)** | Buy pre-alerts, reviews them and receive USDT rewards | Requires learn.tg verification; reward in USDT from the regional fund (or credits if there is no USDT) when a documenter verifies the alert (score 2–5) | Wallet users verified in learn.tg |
+| **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
+| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
+| **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
+| **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
 | **Documenters** | Investigate citizen alerts, turn them into structured cases, take part in peer review; buy pre-alerts under the same conditions as any wallet | Higher monthly credit quota plus USDT compensation from the regional fund; per-case payment depends on whether they start from an alert or a pre-alert; monthly payment capped by the stipend; parameters in `doc/design.md` | Documenters (role depends on effective work, not only trust) |
-| **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
-| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
-| **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
-| **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
 | **Operator (Pasos de Jesús)** | Operates the platform, the AI agent and the regional funds | 30% of credit purchases, capped at $1,500 USD/month | Pasos de Jesús |
-
-
-| Tier | Access | Current parameters | Audience |
-| :---- | :---- | :---- | :---- |
-| **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
-| **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
-| **General public (unverified wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits each; case sheets after the monthly quota; 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
-| **General public (verified wallet)** | Same as an unverified wallet plus a welcome bonus of credits | Welcome bonus amount and conditions pending definition; 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
-| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
-| **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
-| **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
-
-Citizens (reporters) can act with any wallet, verified or not: learn.tg verification is
-not required to propose or buy pre-alerts. Victim accreditation requires the wallet to be
-verified in learn.tg first and is performed by a documenter or by the operator, never
-self-declared by the wallet. It is keyed by the `msip_persona.id` (`person_id`) the victim
-appears with in `sivel2_gen_victima`; the accredited wallet can read `GET /api/cases/:id`
-for free for every case where that `person_id` appears as a victim, and pays normally for
-other cases, purchases and credit operations. The full API and authentication rules are in
-`apps/web/doc/API.md` and the victim accreditation requirement.
 
 Access rules:
 
@@ -58,6 +39,8 @@ Access rules:
   reconnects (balance query, or lazily before a charged operation) and at least one month
   has passed since the last reload, the balance is topped up to 100 (leftover free credits
   do not accumulate; purchased credits keep their value). There is no calendar-month cron.
+- Proposing pre-alerts is anonymous (any wallet, verified or not). Buying a 
+  pre-alert and receiving USDT rewards requires learn.tg verification.
 - **Accredited victims are exempt** from the allowance and from credits only for the detail
   of every case where their `person_id` is a victim.
 - **The map is never limited**: zoom, pan and its count aggregates are free and only
@@ -83,14 +66,14 @@ those are authoritative.
 | Victim accreditation and fund | Implemented | Keyed by `person_id`, free detail of cases where the person is a victim, USDT welcome payout/queue in `victim_fund_payout` |
 | Victim learn.tg verification prerequisite | Pending | `VISION.md` §3.1 requires the wallet to be verified in learn.tg before accreditation; current accreditation does not enforce it |
 | Verified-wallet welcome bonus in credits | Pending definition | `VISION.md` §3.1; amount and conditions to be defined |
-| Regional fund rewards and documenter compensation | Pending | `VISION.md` §3.1/§4/§5: USDT from the regional fund, with credits fallback; current code pays citizen rewards in ledger credits and documenters a 4,000-credit monthly stipend |
+| Regional fund rewards and documenter compensation | Pending | `VISION.md` §3.1/§4/§5: USDT from the regional fund, with credits fallback; documenter per-case payment min(cases × fee, stipend) (7 − score for a scored alert, 6 for a new case or an agent pre-alert); current code pays citizen rewards in ledger credits and documenters a 4,000-credit monthly stipend |
 | Site session and requirement matrix | Implemented | SIWE `sivel3_sesion`, learn.tg claims, signed purchases and documenter signatures; credit purchases require the buyer EIP-191 signature |
 | USDT credit purchase | Implemented, hidden | `POST /api/credits/purchase`; operator-gated via `TEST_BUY_CREDITS` / `SIVEL3_PURCHASE_WALLETS` until enabled; income-band prices |
 | On-chain pre-alert purchase (1 USDT) | Legacy | Retired in favour of the credit ledger; `tx_hash` is still accepted as `prealerta:legacy_usdt` |
-| Old paid human review + pre-alert | Superseded | Replaced by the `sin_caso` operator appeal (`POST /api/propuestas/apelacion`); no purchasable human review flow |
 | Direct citizen pre-alerts (without an existing pre-alert) | Planned | No endpoint or flow yet; https://gitlab.com/pasosdeJesus/sivel3/-/issues/50 |
 | Country/role multipliers | Planned | No multiplier is applied yet (see §3) |
 | Monthly income cap and surplus redistribution | Planned | $1,500/month cap and redistribution policy target, not implemented; https://gitlab.com/pasosdeJesus/sivel3/-/issues/75 |
+| Citizen propose (anonymous) vs. buy (verified) | Partially implemented | Propose is anonymous (any wallet); buying a pre-alert and receiving USDT rewards requires learn.tg verification, which is not enforced yet for buyers (see "Victim learn.tg verification prerequisite" and "Regional fund rewards") |
 
 ## 2. Pre-alert market and proposals
 
@@ -98,30 +81,38 @@ A pre-alert moves from proposal to published case in these stages. The reward is
 
 ### 2.1 Stages
 
-| Stage | State | Who sees it | Who buys it | Price | Reward |
-|---|---|---|---|---|---|
-| **Draft** | `draft` | Only the author | Author (24 h priority) | 20 credits (analysis already paid) + 20 to acquire = 40 total | — |
-| **Pre-alert** | `pending` | Everyone: date and location | Anyone | 60 credits in the market | — |
-| **Alert** | `reserved` → `converted` | Buyer: everything; others: date and location | Buyer (citizen or documenter) | Already paid | — |
-| **Pre-case** | `paid` | Everyone: date and location; buyer: everything | — | — | USDT from the regional fund (credits fallback); amount/equivalence pending (currently 200–500 credits) |
-| **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | — | — | — |
+| Stage | State | Who sees it | View price | Who acquires | Acquisition price | Validity | Reward |
+|---|---|---|---|---|---|---|---|
+| **Draft** | `draft` | Only the author | — | Author (24 h priority window) | 50 credits (analysis) + 10 credits (convert to alert) = 60 | 24 h priority window | — |
+| **Pre-alert** | `pending` | Everyone: date and location; buyer: everything | 20 credits (anyone) | Anyone | 50 credits (includes viewing) + 20 credits (convert to alert) = 70 | 3 days as temporary owner; if not converted, returns to the market with no refund | — |
+| **Alert** | `reserved` → `converted` | Everyone: date and location; buyer: everything | 40 credits (anyone) | Documenters only | 100 credits | — | **Paid when a documenter acquires and scores it (score 2–5): USDT from the regional fund, or credits if there is not enough USDT** |
+| **Pre-case** | `paid` | Everyone: date and location; buyer: everything | 60 credits (anyone) | Verifier only | 0 credits (initially) | — | — |
+| **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | 20 credits (anyone) | No one | — | — | — |
+
 
 ### 2.2 Flow
 
 ```mermaid
 flowchart TD
-    A[Proposal: URL or notes] -->|20 credits| B[Automatic analysis]
-    B -->|Agent fails or duplicate| R1[Refund 20 credits]
+    A[Proposal: URL or notes] -->|50 credits| B[Automatic analysis]
+    B -->|Agent fails or duplicate| R1[Refund 50 credits]
     B -->|No case| R2[No refund + operator appeal]
     B -->|Case found| C[Draft: 24 h priority window]
-    C -->|Author buys: +20 credits| D[Reserved]
-    C -->|Not bought in 24 h or author releases| E[Pending in market]
-    E -->|Anyone buys: 60 credits| D
-    D -->|Buyer submits alert| F[Converted]
-    F -->|Documenter scores 2–5| G[Paid + reward from regional fund]
-    F -->|Documenter scores 0| H[Rejected]
-    F -->|Documenter publishes| I[Published]
+    C -->|Author converts: +10 credits| D[Pre-alert acquired]
+    C -->|Not acquired in 24 h or author releases| E[Pending in market]
+    E -->|Anyone acquires: 50 credits| D
+    E -->|Anyone views: 20 credits| V1[View only]
+    D -->|Buyer converts: +20 credits| F[Alert]
+    F -->|Anyone views: 40 credits| V2[View only]
+    F -->|Documenter acquires: 100 credits| G[Documenter scores]
+    G -->|Score 2–5| H[Paid + reward from regional fund]
+    G -->|Score 0| X[Rejected]
+    F -->|Documenter publishes| I[Published case]
+    I -->|Anyone views: 20 credits| V3[View only]
+    H -->|Pre-case: view 60 credits, verifier acquires 0 credits| PC[Pre-case]
+    PC -->|Verifier publishes| I
 ```
+
 
 ### 2.3 Prices
 
