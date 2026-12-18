@@ -1774,6 +1774,40 @@ CREATE TABLE public.credential_metadata (
 
 
 --
+-- Name: credit_api_key; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credit_api_key (
+    id integer NOT NULL,
+    key_hash character varying(64) NOT NULL,
+    wallet character varying(42) NOT NULL,
+    calls_remaining integer DEFAULT 0 NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL,
+    revoked_at timestamp without time zone
+);
+
+
+--
+-- Name: credit_api_key_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.credit_api_key_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: credit_api_key_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.credit_api_key_id_seq OWNED BY public.credit_api_key.id;
+
+
+--
 -- Name: credit_balance; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1781,6 +1815,18 @@ CREATE TABLE public.credit_balance (
     wallet character varying(42) NOT NULL,
     credits integer DEFAULT 0 NOT NULL,
     updated_at timestamp without time zone DEFAULT '2026-11-25 14:46:51.799996'::timestamp without time zone
+);
+
+
+--
+-- Name: credit_day_pass; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.credit_day_pass (
+    wallet character varying(42) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL
 );
 
 
@@ -1794,7 +1840,10 @@ CREATE TABLE public.credit_ledger (
     delta integer NOT NULL,
     reason character varying(40) NOT NULL,
     reference character varying(120) NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-11-25 14:46:51.799996'::timestamp without time zone
+    created_at timestamp without time zone DEFAULT '2026-11-25 14:46:51.799996'::timestamp without time zone,
+    gas_version integer,
+    rule character varying(80),
+    usdt_micro bigint
 );
 
 
@@ -3780,6 +3829,44 @@ UNION
 
 
 --
+-- Name: notifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notifications (
+    id integer NOT NULL,
+    kind character varying(40) NOT NULL,
+    recipient character varying(40) DEFAULT 'operator'::character varying NOT NULL,
+    wallet character varying(42),
+    title text NOT NULL,
+    body text,
+    payload jsonb,
+    reference character varying(150),
+    read_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:08.264396'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.notifications_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
 -- Name: persona_nomap; Type: MATERIALIZED VIEW; Schema: public; Owner: -
 --
 
@@ -3818,7 +3905,11 @@ CREATE TABLE public.pre_alert (
     citizen_notes text,
     origin character varying(20) DEFAULT 'agent'::character varying NOT NULL,
     published_at timestamp without time zone,
-    published_by character varying(42)
+    published_by character varying(42),
+    price_credits integer,
+    price_rule character varying(80),
+    exclusive_until timestamp without time zone,
+    priority_until timestamp without time zone
 );
 
 
@@ -3840,6 +3931,43 @@ CREATE SEQUENCE public.pre_alert_id_seq
 --
 
 ALTER SEQUENCE public.pre_alert_id_seq OWNED BY public.pre_alert.id;
+
+
+--
+-- Name: pre_alert_note; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pre_alert_note (
+    id integer NOT NULL,
+    pre_alert_id integer NOT NULL,
+    kind character varying(20) DEFAULT 'proposal'::character varying NOT NULL,
+    ciphertext text NOT NULL,
+    iv character varying(32) NOT NULL,
+    auth_tag character varying(32) NOT NULL,
+    key_version integer DEFAULT 1 NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-18 11:34:16.65211'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-18 11:34:16.65211'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: pre_alert_note_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.pre_alert_note_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: pre_alert_note_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.pre_alert_note_id_seq OWNED BY public.pre_alert_note.id;
 
 
 --
@@ -5202,6 +5330,44 @@ CREATE TABLE public.sivel2_gen_vinculoestado (
 
 
 --
+-- Name: tithe_transfer; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tithe_transfer (
+    id integer NOT NULL,
+    source_tx_hash character varying(66) NOT NULL,
+    kind character varying(20) NOT NULL,
+    amount_micro bigint NOT NULL,
+    destination character varying(42),
+    status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
+    tx_hash character varying(66),
+    error text,
+    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: tithe_transfer_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.tithe_transfer_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: tithe_transfer_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.tithe_transfer_id_seq OWNED BY public.tithe_transfer.id;
+
+
+--
 -- Name: transaction; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5244,6 +5410,59 @@ CREATE SEQUENCE public.transaction_id_seq
 --
 
 ALTER SEQUENCE public.transaction_id_seq OWNED BY public.transaction.id;
+
+
+--
+-- Name: victim_accreditation; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.victim_accreditation (
+    wallet character varying(42) NOT NULL,
+    person_id integer NOT NULL,
+    accredited_by character varying(64) NOT NULL,
+    accredited_via character varying(20) NOT NULL,
+    accredited_at timestamp without time zone DEFAULT '2026-12-16 20:15:02.942528'::timestamp without time zone NOT NULL,
+    revoked_at timestamp without time zone,
+    revoked_by character varying(64),
+    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:02.942528'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: victim_fund_payout; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.victim_fund_payout (
+    id integer NOT NULL,
+    wallet character varying(42) NOT NULL,
+    amount_micro bigint NOT NULL,
+    status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
+    tx_hash character varying(66),
+    error text,
+    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
+    paid_at timestamp without time zone
+);
+
+
+--
+-- Name: victim_fund_payout_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.victim_fund_payout_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: victim_fund_payout_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.victim_fund_payout_id_seq OWNED BY public.victim_fund_payout.id;
 
 
 --
@@ -5323,6 +5542,13 @@ ALTER SEQUENCE public.web_event_id_seq OWNED BY public.web_event.id;
 --
 
 ALTER TABLE ONLY public.credential_emission ALTER COLUMN id SET DEFAULT nextval('public.credential_emission_id_seq'::regclass);
+
+
+--
+-- Name: credit_api_key id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_api_key ALTER COLUMN id SET DEFAULT nextval('public.credit_api_key_id_seq'::regclass);
 
 
 --
@@ -5613,10 +5839,24 @@ ALTER TABLE ONLY public.msip_vereda ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: notifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
+
+
+--
 -- Name: pre_alert id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.pre_alert ALTER COLUMN id SET DEFAULT nextval('public.pre_alert_id_seq'::regclass);
+
+
+--
+-- Name: pre_alert_note id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pre_alert_note ALTER COLUMN id SET DEFAULT nextval('public.pre_alert_note_id_seq'::regclass);
 
 
 --
@@ -5690,10 +5930,24 @@ ALTER TABLE ONLY public.sivel2_gen_resagresion ALTER COLUMN id SET DEFAULT nextv
 
 
 --
+-- Name: tithe_transfer id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tithe_transfer ALTER COLUMN id SET DEFAULT nextval('public.tithe_transfer_id_seq'::regclass);
+
+
+--
 -- Name: transaction id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.transaction ALTER COLUMN id SET DEFAULT nextval('public.transaction_id_seq'::regclass);
+
+
+--
+-- Name: victim_fund_payout id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.victim_fund_payout ALTER COLUMN id SET DEFAULT nextval('public.victim_fund_payout_id_seq'::regclass);
 
 
 --
@@ -5783,6 +6037,22 @@ ALTER TABLE ONLY public.credential_metadata
 
 
 --
+-- Name: credit_api_key credit_api_key_key_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_api_key
+    ADD CONSTRAINT credit_api_key_key_hash_key UNIQUE (key_hash);
+
+
+--
+-- Name: credit_api_key credit_api_key_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_api_key
+    ADD CONSTRAINT credit_api_key_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: credit_balance credit_balance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5791,19 +6061,19 @@ ALTER TABLE ONLY public.credit_balance
 
 
 --
+-- Name: credit_day_pass credit_day_pass_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.credit_day_pass
+    ADD CONSTRAINT credit_day_pass_pkey PRIMARY KEY (wallet);
+
+
+--
 -- Name: credit_ledger credit_ledger_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.credit_ledger
     ADD CONSTRAINT credit_ledger_pkey PRIMARY KEY (id);
-
-
---
--- Name: credit_ledger credit_ledger_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.credit_ledger
-    ADD CONSTRAINT credit_ledger_reference_key UNIQUE (reference);
 
 
 --
@@ -6351,6 +6621,22 @@ ALTER TABLE ONLY public.msip_vereda
 
 
 --
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: notifications notifications_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_reference_key UNIQUE (reference);
+
+
+--
 -- Name: sivel2_gen_pconsolidado pconsolidado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6364,6 +6650,14 @@ ALTER TABLE ONLY public.sivel2_gen_pconsolidado
 
 ALTER TABLE ONLY public.pre_alert
     ADD CONSTRAINT pre_alert_event_hash_key UNIQUE (event_hash);
+
+
+--
+-- Name: pre_alert_note pre_alert_note_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pre_alert_note
+    ADD CONSTRAINT pre_alert_note_pkey PRIMARY KEY (id);
 
 
 --
@@ -6903,6 +7197,14 @@ ALTER TABLE ONLY public.sivel2_gen_tviolencia
 
 
 --
+-- Name: tithe_transfer tithe_transfer_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tithe_transfer
+    ADD CONSTRAINT tithe_transfer_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: transaction transaction_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6916,6 +7218,30 @@ ALTER TABLE ONLY public.transaction
 
 ALTER TABLE ONLY public.usuario
     ADD CONSTRAINT usuario_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: victim_accreditation victim_accreditation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.victim_accreditation
+    ADD CONSTRAINT victim_accreditation_pkey PRIMARY KEY (wallet);
+
+
+--
+-- Name: victim_fund_payout victim_fund_payout_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.victim_fund_payout
+    ADD CONSTRAINT victim_fund_payout_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: victim_fund_payout victim_fund_payout_wallet_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.victim_fund_payout
+    ADD CONSTRAINT victim_fund_payout_wallet_key UNIQUE (wallet);
 
 
 --
@@ -6986,6 +7312,20 @@ CREATE INDEX idx_credential_emission_wallet ON public.credential_emission USING 
 
 
 --
+-- Name: idx_credit_api_key_wallet; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_credit_api_key_wallet ON public.credit_api_key USING btree (wallet);
+
+
+--
+-- Name: idx_credit_ledger_reason_usdt; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_credit_ledger_reason_usdt ON public.credit_ledger USING btree (reason, created_at);
+
+
+--
 -- Name: idx_credit_ledger_wallet; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6993,10 +7333,24 @@ CREATE INDEX idx_credit_ledger_wallet ON public.credit_ledger USING btree (walle
 
 
 --
+-- Name: idx_notifications_recipient_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_recipient_created ON public.notifications USING btree (recipient, created_at);
+
+
+--
 -- Name: idx_pre_alert_event_hash; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_pre_alert_event_hash ON public.pre_alert USING btree (event_hash);
+
+
+--
+-- Name: idx_pre_alert_note_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pre_alert_note_created_at ON public.pre_alert_note USING btree (created_at);
 
 
 --
@@ -7021,6 +7375,13 @@ CREATE INDEX idx_pre_alert_status ON public.pre_alert USING btree (status);
 
 
 --
+-- Name: idx_tithe_transfer_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_tithe_transfer_status ON public.tithe_transfer USING btree (status);
+
+
+--
 -- Name: idx_transaction_fecha; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7039,6 +7400,20 @@ CREATE INDEX idx_transaction_hash_tx ON public.transaction USING btree (hash_tx)
 --
 
 CREATE INDEX idx_transaction_wallet ON public.transaction USING btree (wallet);
+
+
+--
+-- Name: idx_victim_accreditation_person; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_victim_accreditation_person ON public.victim_accreditation USING btree (person_id);
+
+
+--
+-- Name: idx_victim_fund_payout_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_victim_fund_payout_status ON public.victim_fund_payout USING btree (status);
 
 
 --
@@ -7543,6 +7918,27 @@ CREATE INDEX sivel2_gen_victima_id_vinculoestado ON public.sivel2_gen_victima US
 --
 
 CREATE INDEX sivel2_gen_victima_orientacionsexual ON public.sivel2_gen_victima USING btree (orientacionsexual);
+
+
+--
+-- Name: uq_credit_ledger_wallet_reference; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_credit_ledger_wallet_reference ON public.credit_ledger USING btree (wallet, reference);
+
+
+--
+-- Name: uq_pre_alert_note_alert_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_pre_alert_note_alert_kind ON public.pre_alert_note USING btree (pre_alert_id, kind);
+
+
+--
+-- Name: uq_tithe_transfer_source_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_tithe_transfer_source_kind ON public.tithe_transfer USING btree (source_tx_hash, kind);
 
 
 --
@@ -8897,6 +9293,14 @@ ALTER TABLE ONLY public.msip_persona
 
 ALTER TABLE ONLY public.msip_persona
     ADD CONSTRAINT persona_tdocumento_id_fkey FOREIGN KEY (tdocumento_id) REFERENCES public.msip_tdocumento(id);
+
+
+--
+-- Name: pre_alert_note pre_alert_note_pre_alert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pre_alert_note
+    ADD CONSTRAINT pre_alert_note_pre_alert_id_fkey FOREIGN KEY (pre_alert_id) REFERENCES public.pre_alert(id) ON DELETE CASCADE;
 
 
 --

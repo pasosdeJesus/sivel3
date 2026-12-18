@@ -79,9 +79,25 @@ export interface CredentialMetadata {
   updated_at: Generated<Timestamp>;
 }
 
+export interface CreditApiKey {
+  calls_remaining: Generated<number>;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  key_hash: string;
+  revoked_at: Timestamp | null;
+  wallet: string;
+}
+
 export interface CreditBalance {
   credits: Generated<number>;
   updated_at: Generated<Timestamp | null>;
+  wallet: string;
+}
+
+export interface CreditDayPass {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  updated_at: Generated<Timestamp>;
   wallet: string;
 }
 
@@ -791,16 +807,17 @@ export interface Nobelicas {
   caso_id: number | null;
 }
 
-export interface PreAlertNote {
-  auth_tag: string;
-  ciphertext: string;
+export interface Notifications {
+  body: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<number>;
-  iv: string;
-  key_version: Generated<number>;
-  kind: Generated<string>;
-  pre_alert_id: number;
-  updated_at: Generated<Timestamp>;
+  kind: string;
+  payload: Json | null;
+  read_at: Timestamp | null;
+  recipient: Generated<string>;
+  reference: string | null;
+  title: string;
+  wallet: string | null;
 }
 
 export interface PreAlert {
@@ -819,6 +836,7 @@ export interface PreAlert {
   origin: Generated<string>;
   price_credits: number | null;
   price_rule: string | null;
+  priority_until: Timestamp | null;
   published_at: Timestamp | null;
   published_by: string | null;
   publisher_wallet: string;
@@ -831,6 +849,18 @@ export interface PreAlert {
   status: Generated<string>;
   tx_hash: string | null;
   updated_at: Generated<Timestamp | null>;
+}
+
+export interface PreAlertNote {
+  auth_tag: string;
+  ciphertext: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  iv: string;
+  key_version: Generated<number>;
+  kind: Generated<string>;
+  pre_alert_id: number;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface Region {
@@ -1405,6 +1435,19 @@ export interface Sivel2GenVinculoestado {
   updated_at: Timestamp | null;
 }
 
+export interface TitheTransfer {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  destination: string | null;
+  error: string | null;
+  id: Generated<number>;
+  kind: string;
+  source_tx_hash: string;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Transaction {
   amount: Numeric;
   balance_impact: Numeric;
@@ -1456,6 +1499,29 @@ export interface Usuario {
   updated_at: Timestamp | null;
 }
 
+export interface VictimAccreditation {
+  accredited_at: Generated<Timestamp>;
+  accredited_by: string;
+  accredited_via: string;
+  person_id: number;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  updated_at: Generated<Timestamp>;
+  wallet: string;
+}
+
+export interface VictimFundPayout {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  id: Generated<number>;
+  paid_at: Timestamp | null;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+  wallet: string;
+}
+
 export interface ViewQuota {
   count: Generated<number>;
   id: Generated<number>;
@@ -1484,7 +1550,9 @@ export interface DB {
   cben2: Cben2;
   credential_emission: CredentialEmission;
   credential_metadata: CredentialMetadata;
+  credit_api_key: CreditApiKey;
   credit_balance: CreditBalance;
+  credit_day_pass: CreditDayPass;
   credit_ledger: CreditLedger;
   cvt1: Cvt1;
   heb412_gen_campohc: Heb412GenCampohc;
@@ -1546,6 +1614,7 @@ export interface DB {
   msip_ubicacionpre: MsipUbicacionpre;
   msip_vereda: MsipVereda;
   nobelicas: Nobelicas;
+  notifications: Notifications;
   pre_alert: PreAlert;
   pre_alert_note: PreAlertNote;
   region: Region;
@@ -1613,8 +1682,11 @@ export interface DB {
   sivel2_gen_victimacolectiva: Sivel2GenVictimacolectiva;
   sivel2_gen_victimacolectiva_vinculoestado: Sivel2GenVictimacolectivaVinculoestado;
   sivel2_gen_vinculoestado: Sivel2GenVinculoestado;
+  tithe_transfer: TitheTransfer;
   transaction: Transaction;
   usuario: Usuario;
+  victim_accreditation: VictimAccreditation;
+  victim_fund_payout: VictimFundPayout;
   view_quota: ViewQuota;
   web_event: WebEvent;
 }
