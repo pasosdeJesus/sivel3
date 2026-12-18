@@ -28,6 +28,7 @@ next-patch-check:
 	  exit 1; }; \
 	echo "next-patch-check: patch applied"
 
+.PHONY: native-sodium
 native-sodium:
 	sh bin/build-sodium-xchacha
 
