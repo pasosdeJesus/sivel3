@@ -17,7 +17,7 @@ abajo y añade un quinto principio del operador.
   créditos. El código fuente de SIVeL está licenciado bajo ISC y los datos bajo
   CC BY o dominio público.
 - **Confidencialidad de las fuentes**: la reserva de fuentes aplica a las fuentes
-  directas (testimonios, víctimas, organizaciones). La fuente periodística de un
+  directas (testimonios, víctimas, organizaciones y notas ciudadanas). La fuente periodística de un
   caso no está sujeta a esta reserva, salvo cuando involucra a un periodista
   local o comunitario en riesgo. Ver
   [Prácticas de seguridad](ARCHITECTURE.md#security-practices).

@@ -238,6 +238,7 @@ credit and subscription income (`VISION.md` §6).
 - **Continuous Security Audits:** Especially for smart contracts and backend services.
 - **Recommended Secure Platform:** We contribute to the development of **`Aprendiendo de Jesús` (adJ)**, based on OpenBSD. In its default configuration, all databases and backups are encrypted.
 - **Client-Side Security:** We strongly recommend users connect through secure operating systems (e.g., Ubuntu or other Linux distributions).
+- **Confidentiality of citizen notes:** notes provided by citizens are direct sources; they are stored encrypted at rest in `pre_alert_note` with XChaCha20-Poly1305 (libsodium of adJ, `SIVEL3_NOTES_KEY`), never written to logs or public APIs, and only readable by the operator and the documenter reviewing/scoring the alert. Implementation details are in `doc/design.md`.
 
 A critical security failure is one that can be exploited on the stable version of our software when operating on the recommended platform (default configuration of `adJ`, available at http://aprendiendo.pasosDeJesus.org).
 

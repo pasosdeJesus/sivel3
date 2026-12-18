@@ -17,7 +17,7 @@ below, and adds a fifth operator principle.
   source code of SIVeL is licensed under ISC and the data under 
   CC BY or public domain.
 - **Confidentiality of sources**: The reservation of sources applies to direct
-  sources (testimonies, victims, organizations). The press source of a case is
+  sources (testimonies, victims, organizations and citizen notes). The press source of a case is
   not subject to this reservation, except when it involves a local or community
   journalist at risk. See 
   [Security Practices](ARCHITECTURE.md#security-practices).
