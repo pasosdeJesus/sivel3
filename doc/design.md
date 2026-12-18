@@ -15,6 +15,20 @@ Related documents:
 ## 1. Access tiers and limits
 
 | Tier | Access | Current parameters | Audience |
+|---|---|---|---|
+| **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
+| **General public (unverified wallet)** | Whole map, case details and free monthly allowance | Filter changes 2 credits; 10 credits to see case details; at most 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
+| **General public (verified wallet)** | Same as an unverified wallet plus a welcome bonus of 400 credits | Welcome bonus of 400 credits; at most 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
+| **Citizens (reporters)** | Any wallet, verified or not: propose pre-alerts, buy pre-alerts, submit citizen alerts, receive rewards | Proposal costs 60 credits for automatic analysis (refunded if the agent fails or the case is duplicated); reward in USDT from the regional fund (or credits if there is no USDT) when a documenter verifies the alert (score 2–5) | Any wallet user (verified or not) |
+| **Documenters** | Investigate citizen alerts, turn them into structured cases, take part in peer review; buy pre-alerts under the same conditions as any wallet | Higher monthly credit quota plus USDT compensation from the regional fund; per-case payment depends on whether they start from an alert or a pre-alert; monthly payment capped by the stipend; parameters in `doc/design.md` | Documenters (role depends on effective work, not only trust) |
+| **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
+| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
+| **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
+| **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
+| **Operator (Pasos de Jesús)** | Operates the platform, the AI agent and the regional funds | 30% of credit purchases, capped at $1,500 USD/month | Pasos de Jesús |
+
+
+| Tier | Access | Current parameters | Audience |
 | :---- | :---- | :---- | :---- |
 | **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
 | **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
@@ -46,7 +60,7 @@ Access rules:
   do not accumulate; purchased credits keep their value). There is no calendar-month cron.
 - **Accredited victims are exempt** from the allowance and from credits only for the detail
   of every case where their `person_id` is a victim.
-- **The map is never limited**: zoom, pan, counts and aggregates are free and only
+- **The map is never limited**: zoom, pan and its count aggregates are free and only
   rate-capped. Anonymous daily limits count filter changes and case details once each,
   not per tile or per request.
 - **When the anonymous limits are spent** the site asks for a wallet; from there operations
