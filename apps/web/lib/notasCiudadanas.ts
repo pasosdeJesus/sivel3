@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
 /**
@@ -36,10 +35,23 @@ interface SodiumXchachaAddon {
 
 let addon: SodiumXchachaAddon | null = null
 
+function requerirDeNode(): NodeRequire {
+  const getBuiltinModule = (
+    process as unknown as { getBuiltinModule?: (id: string) => unknown }
+  ).getBuiltinModule
+  const modulo = getBuiltinModule?.('node:module') as
+    | { createRequire?: (filename: string) => NodeRequire }
+    | undefined
+  if (typeof modulo?.createRequire !== 'function') {
+    throw new NotaCiudadanaError('process.getBuiltinModule no está disponible para cargar el addon')
+  }
+  return modulo.createRequire(path.join(process.cwd(), 'package.json'))
+}
+
 function cargarAddon(): SodiumXchachaAddon {
   if (addon) return addon
   const ruta = path.resolve(process.cwd(), 'native', 'sodium_xchacha.node')
-  const require = createRequire(import.meta.url)
+  const require = requerirDeNode()
   try {
     const mod = require(ruta) as Partial<SodiumXchachaAddon>
     if (typeof mod.encrypt !== 'function' || typeof mod.decrypt !== 'function') {
@@ -54,6 +66,14 @@ function cargarAddon(): SodiumXchachaAddon {
   }
 }
 
+export type EstadoNotasCifradas =
+  | { ok: true }
+  | {
+      ok: false
+      motivo: 'key_faltante' | 'key_invalida' | 'addon_no_disponible'
+      detalle: string
+    }
+
 function leerLlave(): Buffer {
   const cruda = (process.env[NOTAS_KEY_ENV] || '').trim()
   if (!cruda) throw new NotaCiudadanaError(`${NOTAS_KEY_ENV} no está configurada`)
@@ -66,15 +86,36 @@ function leerLlave(): Buffer {
   return llave
 }
 
-/** `true` si hay llave válida y el addon libsodium XChaCha20-Poly1305 disponible. */
-export function notasCifradasConfiguradas(): boolean {
+/** Diagnóstico seguro (sin exponer la llave) de por qué el resguardo no está listo. */
+export function estadoNotasCifradas(): EstadoNotasCifradas {
+  const cruda = (process.env[NOTAS_KEY_ENV] || '').trim()
+  if (!cruda) {
+    return { ok: false, motivo: 'key_faltante', detalle: `${NOTAS_KEY_ENV} no está configurada` }
+  }
   try {
     leerLlave()
-    cargarAddon()
-    return true
-  } catch {
-    return false
+  } catch (error) {
+    return {
+      ok: false,
+      motivo: 'key_invalida',
+      detalle: error instanceof Error ? error.message : String(error),
+    }
   }
+  try {
+    cargarAddon()
+  } catch (error) {
+    return {
+      ok: false,
+      motivo: 'addon_no_disponible',
+      detalle: error instanceof Error ? error.message : String(error),
+    }
+  }
+  return { ok: true }
+}
+
+/** `true` si hay llave válida y el addon libsodium XChaCha20-Poly1305 disponible. */
+export function notasCifradasConfiguradas(): boolean {
+  return estadoNotasCifradas().ok
 }
 
 /** Cifra una nota y devuelve las partes que se guardan en `pre_alert_note`. */

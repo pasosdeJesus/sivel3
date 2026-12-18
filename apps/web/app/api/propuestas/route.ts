@@ -9,7 +9,7 @@ import {
   acreditar,
 } from '@/lib/creditos'
 import { GAS } from '@/lib/precios'
-import { cifrarNota, notasCifradasConfiguradas } from '@/lib/notasCiudadanas'
+import { cifrarNota, estadoNotasCifradas } from '@/lib/notasCiudadanas'
 import { PRECIO_AUTOR_REGLA, fechaFinPrioridad } from '@/lib/prealerts'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
@@ -138,8 +138,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (texto.length > MAX_TEXTO) {
     return errorJson(422, 'texto_largo', `Las notas superan ${MAX_TEXTO} caracteres`)
   }
-  if (texto && !notasCifradasConfiguradas()) {
-    return errorJson(503, 'notas_no_configuradas', 'El resguardo cifrado de notas no está configurado')
+  if (texto) {
+    const estadoNotas = estadoNotasCifradas()
+    if (!estadoNotas.ok) {
+      console.error('[propuestas] notas no disponibles:', estadoNotas.motivo, estadoNotas.detalle)
+      return NextResponse.json(
+        {
+          error: 'El resguardo cifrado de notas no está configurado',
+          code: 'notas_no_configuradas',
+          motivo: estadoNotas.motivo,
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
   }
 
   const db = newKyselyPostgresql()

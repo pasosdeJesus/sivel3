@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { descifrarNota, notasCifradasConfiguradas } from '@/lib/notasCiudadanas'
+import { descifrarNota, estadoNotasCifradas } from '@/lib/notasCiudadanas'
 import { autorizarDocumentador, mensajeLeerNota } from '@/lib/prealertaFirma'
 
 /**
@@ -48,8 +48,17 @@ export async function GET(
   const denegado = await autorizar(req, id)
   if (denegado) return denegado
 
-  if (!notasCifradasConfiguradas()) {
-    return error(503, 'notas_no_configuradas', 'El resguardo cifrado de notas no está configurado')
+  const estadoNotas = estadoNotasCifradas()
+  if (!estadoNotas.ok) {
+    console.error('[operator/citizen-notes] notas no disponibles:', estadoNotas.motivo, estadoNotas.detalle)
+    return NextResponse.json(
+      {
+        error: 'El resguardo cifrado de notas no está configurado',
+        code: 'notas_no_configuradas',
+        motivo: estadoNotas.motivo,
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
   }
 
   try {
