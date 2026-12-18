@@ -1,0 +1,30 @@
+#!/bin/sh
+# Compila el addon N-API que usa la libsodium de adJ (/usr/local) para
+# XChaCha20-Poly1305 (nonce de 24 bytes). No busca rutas alternativas: en adJ las
+# cabeceras de Node y libsodium están en /usr/local/include y la librería en
+# /usr/local/lib.
+set -eu
+
+cd "$(dirname "$0")/.." || exit 1
+
+if ! command -v cc >/dev/null 2>&1; then
+  echo "build-sodium-xchacha: falta cc" >&2
+  exit 1
+fi
+if [ ! -f /usr/local/include/node/node_api.h ]; then
+  echo "build-sodium-xchacha: faltan cabeceras de Node en /usr/local/include/node" >&2
+  exit 1
+fi
+if [ ! -f /usr/local/include/sodium.h ]; then
+  echo "build-sodium-xchacha: falta libsodium de adJ en /usr/local/include/sodium.h" >&2
+  exit 1
+fi
+
+mkdir -p native
+cc -shared -fPIC -O2 \
+  -I/usr/local/include/node -I/usr/local/include \
+  native/sodium_xchacha.c \
+  -L/usr/local/lib -lsodium \
+  -o native/sodium_xchacha.node
+
+echo "build-sodium-xchacha: native/sodium_xchacha.node listo"

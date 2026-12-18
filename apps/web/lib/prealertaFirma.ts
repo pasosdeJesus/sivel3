@@ -21,6 +21,10 @@ export function mensajeDespublicar(id: number, timestamp: number, nonce: string)
   return `despublicar:${id}:${timestamp}:${nonce}`
 }
 
+export function mensajeLeerNota(id: number, timestamp: number, nonce: string): string {
+  return `nota:${id}:${timestamp}:${nonce}`
+}
+
 export type ResultadoFirma = { ok: true; wallet: string } | { ok: false; respuesta: NextResponse }
 
 /** Acción de la matriz a la que corresponde el mensaje firmado. */

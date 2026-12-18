@@ -791,6 +791,18 @@ export interface Nobelicas {
   caso_id: number | null;
 }
 
+export interface PreAlertNote {
+  auth_tag: string;
+  ciphertext: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  iv: string;
+  key_version: Generated<number>;
+  kind: Generated<string>;
+  pre_alert_id: number;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PreAlert {
   bought_at: Timestamp | null;
   buyer_wallet: string | null;
@@ -1535,6 +1547,7 @@ export interface DB {
   msip_vereda: MsipVereda;
   nobelicas: Nobelicas;
   pre_alert: PreAlert;
+  pre_alert_note: PreAlertNote;
   region: Region;
   schema_migrations: SchemaMigrations;
   site_nonces: SiteNonces;

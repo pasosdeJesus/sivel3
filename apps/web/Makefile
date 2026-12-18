@@ -28,11 +28,15 @@ next-patch-check:
 	  exit 1; }; \
 	echo "next-patch-check: patch applied"
 
+native-sodium:
+	sh bin/build-sodium-xchacha
+
 all:
 	./bin/m env:check
 	pnpm i
 	$(MAKE) eng-build
 	$(MAKE) swc-wasm next-patch-check
+	$(MAKE) native-sodium
 	sh -c 'ulimit -d 7340032; ulimit -n 16384 2>/dev/null || ulimit -n 8192 2>/dev/null || true; pnpm build'
 
 type:
@@ -44,10 +48,10 @@ type-check-tests:
 format:
 	pnpm format
 
-test:
+test: native-sodium
 	pnpm test
 
-dev:
+dev: native-sodium
 	./bin/dev
 
 # The WASM SWC build needs a large data segment on OpenBSD. Raise it to 12 GiB
@@ -65,7 +69,7 @@ ULIMIT_D ?= 12582912
 # puerto, arranca en su propia sesión y espera a que responda. Antes terminaba en
 # `./bin/start ... &`, así que `make` daba el despliegue por bueno aunque el proceso
 # muriera con EADDRINUSE y el sitio siguiera sirviendo la compilación vieja.
-prod: prod-check eng-build swc-wasm next-patch-check
+prod: native-sodium prod-check eng-build swc-wasm next-patch-check
 	sh -c 'cur=$$(ulimit -d 2>/dev/null || echo 0); \
 	  if [ "$$cur" != unlimited ] && [ "$$cur" -lt $(ULIMIT_D) ]; then \
 	    ulimit -d $(ULIMIT_D) 2>/dev/null || true; \

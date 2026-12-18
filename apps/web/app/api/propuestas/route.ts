@@ -9,6 +9,7 @@ import {
   acreditar,
 } from '@/lib/creditos'
 import { GAS } from '@/lib/precios'
+import { cifrarNota, notasCifradasConfiguradas } from '@/lib/notasCiudadanas'
 import { PRECIO_AUTOR_REGLA, fechaFinPrioridad } from '@/lib/prealerts'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
@@ -136,6 +137,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (texto.length > MAX_TEXTO) {
     return errorJson(422, 'texto_largo', `Las notas superan ${MAX_TEXTO} caracteres`)
+  }
+  if (texto && !notasCifradasConfiguradas()) {
+    return errorJson(503, 'notas_no_configuradas', 'El resguardo cifrado de notas no está configurado')
   }
 
   const db = newKyselyPostgresql()
@@ -307,23 +311,40 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const prioridadHasta = fechaFinPrioridad()
-    const insertada = await db
-      .insertInto('pre_alert')
-      .values({
-        event_hash: eventHash,
-        json_data: JSON.stringify(jsonData) as any,
-        status: 'draft',
-        origin: 'citizen',
-        publisher_wallet: wallet,
-        source_urls: JSON.stringify(url ? [url] : []) as any,
-        source_summary: url ? 'Propuesta del ciudadano (URL)' : 'Propuesta del ciudadano (notas)',
-        price_credits: GAS.prealerta_autor,
-        price_rule: PRECIO_AUTOR_REGLA,
-        priority_until: prioridadHasta as any,
-        exclusive_until: prioridadHasta as any,
-      } as any)
-      .returning(['id', 'status'])
-      .executeTakeFirst()
+    const notaCifrada = texto ? cifrarNota(texto) : null
+    const insertada = await db.transaction().execute(async (trx) => {
+      const fila = await trx
+        .insertInto('pre_alert')
+        .values({
+          event_hash: eventHash,
+          json_data: JSON.stringify(jsonData) as any,
+          status: 'draft',
+          origin: 'citizen',
+          publisher_wallet: wallet,
+          source_urls: JSON.stringify(url ? [url] : []) as any,
+          source_summary: url ? 'Propuesta del ciudadano (URL)' : 'Propuesta del ciudadano (notas)',
+          price_credits: GAS.prealerta_autor,
+          price_rule: PRECIO_AUTOR_REGLA,
+          priority_until: prioridadHasta as any,
+          exclusive_until: prioridadHasta as any,
+        } as any)
+        .returning(['id', 'status'])
+        .executeTakeFirst()
+      if (fila && notaCifrada) {
+        await trx
+          .insertInto('pre_alert_note')
+          .values({
+            pre_alert_id: fila.id,
+            kind: 'proposal',
+            ciphertext: notaCifrada.ciphertext,
+            iv: notaCifrada.iv,
+            auth_tag: notaCifrada.auth_tag,
+            key_version: notaCifrada.key_version,
+          })
+          .execute()
+      }
+      return fila
+    })
 
     if (!insertada) {
       await reembolsarAnalisis()

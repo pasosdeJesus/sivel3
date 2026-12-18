@@ -18,6 +18,8 @@ pnpm install
 # Vendored engines (packages/generated/*) resolve from their built `dist/`
 # (gitignored), so build them before Next starts.
 make eng-build
+# Addon N-API sobre libsodium del sistema (XChaCha20-Poly1305 para notas).
+make native-sodium
 # Next 16 on OpenBSD (R-#71): `pnpm install` wipes the WASM binding, so restore it
 # and fail if the code-frame patch came off.
 make swc-wasm next-patch-check

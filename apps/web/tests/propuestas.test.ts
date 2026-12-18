@@ -52,45 +52,47 @@ vi.mock('@/.config/kysely.config', () => ({
 }))
 
 function crearDb(opciones: { cuota?: number; existente?: unknown; insertada?: unknown }) {
-  const capturado: Record<string, any> = {}
+  const capturado: { porTabla: Record<string, any>; [key: string]: any } = { porTabla: {} }
   const colaSeleccion: unknown[] = []
   colaSeleccion.push({ total: String(opciones.cuota ?? 0) })
   colaSeleccion.push(opciones.existente ?? null)
 
-  const constructor = (): any => {
+  const cadenaSelect: any = {
+    select: () => cadenaSelect,
+    where: () => cadenaSelect,
+    orderBy: () => cadenaSelect,
+    limit: () => cadenaSelect,
+    executeTakeFirst: async () => colaSeleccion.shift() ?? null,
+  }
+
+  const cadenaInsert = (tabla: string): any => {
     const cadena: any = {
-      select: () => cadena,
-      where: () => cadena,
       values: (valores: any) => {
-        capturado.valores = valores
+        capturado.porTabla[tabla] = valores
         return cadena
       },
       onConflict: () => cadena,
       returning: () => cadena,
-      executeTakeFirst: async () => {
-        if (capturado.fase === 'insertar') return opciones.insertada ?? null
-        capturado.fase = 'seleccion'
-        return colaSeleccion.shift() ?? null
-      },
+      execute: async () => undefined,
+      executeTakeFirst: async () =>
+        tabla === 'pre_alert' ? (opciones.insertada ?? null) : undefined,
     }
     return cadena
   }
 
-  return {
-    db: {
-      selectFrom: (tabla: string) => {
-        capturado.tablaSeleccion = tabla
-        capturado.fase = 'seleccion'
-        return constructor()
-      },
-      insertInto: (tabla: string) => {
-        capturado.tabla = tabla
-        capturado.fase = 'insertar'
-        return constructor()
-      },
+  const db: any = {
+    selectFrom: (tabla: string) => {
+      capturado.tablaSeleccion = tabla
+      return cadenaSelect
     },
-    capturado,
+    insertInto: (tabla: string) => {
+      capturado.tabla = tabla
+      return cadenaInsert(tabla)
+    },
   }
+  db.transaction = () => ({ execute: async (cb: (trx: any) => unknown) => cb(db) })
+
+  return { db, capturado }
 }
 
 function sha256Hex(texto: string): string {
@@ -153,11 +155,13 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     creditosControl.saldo = 100
     creditosControl.gastos = []
     creditosControl.devoluciones = []
+    process.env.SIVEL3_NOTES_KEY = Buffer.alloc(32, 7).toString('base64')
     const { resetRateLimits } = await import('@/lib/rateLimit')
     resetRateLimits()
   })
 
   afterEach(() => {
+    delete process.env.SIVEL3_NOTES_KEY
     vi.clearAllMocks()
   })
 
@@ -191,15 +195,17 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
       regla: 'propuesta:analisis:20',
       gasVersion: 2,
     })
-    expect(fake.capturado.tabla).toBe('pre_alert')
-    expect(fake.capturado.valores.status).toBe('draft')
-    expect(fake.capturado.valores.origin).toBe('citizen')
-    expect(fake.capturado.valores.publisher_wallet).toBe(CIUDADANO.address.toLowerCase())
-    expect(fake.capturado.valores.source_urls).toBe('["https://ejemplo.test/nota"]')
-    expect(fake.capturado.valores.event_hash).toMatch(/^0x[0-9a-f]{64}$/)
-    expect(fake.capturado.valores.price_credits).toBe(20)
-    expect(fake.capturado.valores.price_rule).toBe('prealerta:autor:20')
-    expect(fake.capturado.valores.priority_until).toBeInstanceOf(Date)
+    expect(fake.capturado.porTabla.pre_alert).toBeTruthy()
+    const preAlert = fake.capturado.porTabla.pre_alert
+    expect(preAlert.status).toBe('draft')
+    expect(preAlert.origin).toBe('citizen')
+    expect(preAlert.publisher_wallet).toBe(CIUDADANO.address.toLowerCase())
+    expect(preAlert.source_urls).toBe('["https://ejemplo.test/nota"]')
+    expect(preAlert.event_hash).toMatch(/^0x[0-9a-f]{64}$/)
+    expect(preAlert.price_credits).toBe(20)
+    expect(preAlert.price_rule).toBe('prealerta:autor:20')
+    expect(preAlert.priority_until).toBeInstanceOf(Date)
+    expect(fake.capturado.porTabla.pre_alert_note).toBeUndefined()
 
     const extraer = mockLlamarAgente.mock.calls[2][0]
     expect(extraer.ruta).toBe('/api/revision/extraer')
@@ -221,11 +227,38 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     const res = await (POST as Ruta['POST'])(req)
 
     expect(res.status).toBe(201)
-    expect(fake.capturado.valores.source_urls).toBe('[]')
-    expect(fake.capturado.valores.source_summary).toBe('Propuesta del ciudadano (notas)')
+    expect(fake.capturado.porTabla.pre_alert.source_urls).toBe('[]')
+    expect(fake.capturado.porTabla.pre_alert.source_summary).toBe('Propuesta del ciudadano (notas)')
+    const nota = fake.capturado.porTabla.pre_alert_note
+    expect(nota.pre_alert_id).toBe(22)
+    expect(nota.kind).toBe('proposal')
+    expect(nota.ciphertext).toBeTruthy()
+    expect(nota.iv).toBeTruthy()
+    expect(nota.auth_tag).toBeTruthy()
+    expect(nota.key_version).toBe(1)
+    expect(JSON.stringify(nota)).not.toContain('x'.repeat(200))
     const extraer = mockLlamarAgente.mock.calls[0][0]
     expect(extraer.ruta).toBe('/api/revision/extraer')
     expect(JSON.parse(extraer.cuerpo)).toMatchObject({ origen: 'notas' })
+  })
+
+  it('falla cerrado si no hay llave para cifrar notas', async () => {
+    const fake = crearDb({ insertada: { id: 23, status: 'draft' } })
+    estado.db = fake.db
+    delete process.env.SIVEL3_NOTES_KEY
+
+    const { POST } = await import('@/app/api/propuestas/route')
+    const cuerpo = JSON.stringify({ texto: 'x'.repeat(200) })
+    const req = new NextRequest('http://localhost/api/propuestas', {
+      method: 'POST',
+      headers: await firmar(cuerpo),
+      body: cuerpo,
+    })
+    const res = await (POST as Ruta['POST'])(req)
+    expect(res.status).toBe(503)
+    expect((await res.json()).code).toBe('notas_no_configuradas')
+    expect(mockLlamarAgente).not.toHaveBeenCalled()
+    expect(creditosControl.gastos).toHaveLength(0)
   })
 
   it('responde 422 sin_caso no reembolsable y ofrece apelación', async () => {

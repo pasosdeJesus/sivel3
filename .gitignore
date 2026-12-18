@@ -115,6 +115,7 @@ I*.md
 .agents
 skills-lock.json
 apps/web/db/backups
+apps/web/native/*.node
 chrome.core
 *bak
 ref

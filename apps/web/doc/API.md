@@ -277,6 +277,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); charge and key creation run in one transaction; a repeated reference answers `409 referencia_repetida` |
 | `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
+| `/api/operator/citizen-notes/[preAlertId]` | GET | Decrypted read of citizen proposal notes stored in `pre_alert_note`: operator (`x-credits-secret`) or documenter EIP-191 signature (`nota:{id}:{ts}:{nonce}`, `X-Documenter-*`). Requires `SIVEL3_NOTES_KEY` and returns `no-store`; prototype of the operator/documenter panel |
 
 ### Assistant proxy (`/api/asistente/[...ruta]`)
 
@@ -367,7 +368,11 @@ sólo él lo ve durante 24 h, puede adquirirlo por **20 créditos** (`POST /:id/
 liberarlo antes (`POST /:id/release`); si no lo adquiere, pasa al mercado por **60
 créditos**. Cuota: 5 por billetera y día; la UI vive en `/[locale]/proponer` y el
 mapa enlaza allí. La información que el ciudadano suministre se supone **de dominio
-público y de autoría anónima** (la UI lo advierte antes de enviar).
+público y de autoría anónima** (la UI lo advierte antes de enviar). Las notas
+aportadas se guardan cifradas en `pre_alert_note` (XChaCha20-Poly1305 de
+libsodium vía addon N-API con
+`SIVEL3_NOTES_KEY`); sin llave, las propuestas por notas fallan cerradas con `503
+notas_no_configuradas`.
 
 `GET /api/alerts` y `GET /api/alerts/:id` son públicas y sólo devuelven alertas
 `published`: el caso propuesto, la fuente y las fechas. La proyección vive en
