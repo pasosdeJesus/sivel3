@@ -107,10 +107,9 @@ flowchart TD
     F -->|Documenter acquires: 100 credits| G[Documenter scores]
     G -->|Score 2–5| H[Paid + reward from regional fund]
     G -->|Score 0| X[Rejected]
-    F -->|Documenter publishes| I[Published case]
     I -->|Anyone views: 20 credits| V3[View only]
     H -->|Pre-case: view 60 credits, verifier acquires 0 credits| PC[Pre-case]
-    PC -->|Verifier publishes| I
+    PC -->|Verifier publishes| I[Published case]
 ```
 
 
