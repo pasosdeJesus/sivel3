@@ -22,8 +22,8 @@ Related documents:
 | **Citizens (report)** | Any wallet, verified or not: propose pre-alerts | Proposal costs 60 credits for automatic analysis (refunded if the agent fails or the case is duplicated) | Any wallet user (verified or not) |
 | **Citizens (review)** | Buy pre-alerts, reviews them and receive USDT rewards | Requires learn.tg verification; reward in USDT from the regional fund (or credits if there is no USDT) when a documenter verifies the alert (score 2–5) | Wallet users verified in learn.tg |
 | **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
-| **Basic researcher** (verified wallet) | Professional fee + API | Purchased credits | Academics, journalists |
-| **Professional** (verified wallet) | Expanded professional fee + full API | Purchased credits | NGOs, security companies |
+| **Basic researcher** (verified wallet) | Professional fee | Purchased credits | Academics, journalists |
+| **Professional** (verified wallet) | Expanded professional fee | Purchased credits | NGOs, security companies |
 | **Institutional** (verified wallet of the representative) | Custom (bulk export, priority support) | Purchased credits | Governments, universities |
 | **Documenters** | Investigate citizen alerts, turn them into structured cases, take part in peer review; buy pre-alerts under the same conditions as any wallet | Higher monthly credit quota plus USDT compensation from the regional fund; per-case payment depends on whether they start from an alert or a pre-alert; monthly payment capped by the stipend; parameters in `doc/design.md` | Documenters (role depends on effective work, not only trust) |
 | **Operator (Pasos de Jesús)** | Operates the platform, the AI agent and the regional funds | 30% of credit purchases, capped at $1,500 USD/month | Pasos de Jesús |
@@ -58,7 +58,7 @@ those are authoritative.
 | :---- | :---- | :---- |
 | Public map and case detail | Implemented | `/api/cases/datos-osm`, `/api/cases/counts`, `/api/cases/:id`, `/api/cases/ventana`; public window, 3 details/day anonymous, 16/24 per month with session, row caps and access notice |
 | Pre-alert market and citizen proposals | Implemented | Off-chain states (`draft`/`pending`/`reserved`/`converted`/`paid`/`rejected`/`published`); signed proposals, buys, conversions and scores; 24 h author priority; documenter take after 30 days; public `/api/alerts` |
-| Credits, quotas and paid operations | Implemented | `credit_ledger` via `lib/cobros.ts`; gas schedule; 100-credit monthly allowance; day pass, API pack, `/api/v1/cases`, structured case, JSON/XRLAT export, filter changes |
+| Credits, quotas and paid operations | Implemented | `credit_ledger` via `lib/cobros.ts`; gas schedule; 100-credit monthly allowance;  structured case, JSON/XRLAT export, filter changes |
 | SBT credentials | Implemented | `PasosDeJesusCredentials` ERC-1155; metadata, breakdown, leaderboard and wallet profile (`apps/web/doc/sbts.md`) |
 | Regional donations and SLEARN cashback | Implemented | `POST /api/donations/assign`: 90% to `SIVeL3RegionalDonationV2`, 10% to SLEARN (22:1); regional balances are kept separate per region inside the contract |
 | Unified tithe and transparency | Implemented | Current code: 5% church + 5% Restoration Fund obligations in `tithe_transfer`, pending retries, `GET /api/transparency/tithe` without `source_tx_hash` |
@@ -81,13 +81,14 @@ A pre-alert moves from proposal to published case in these stages. The reward is
 
 ### 2.1 Stages
 
-| Stage | State | Who sees it | View price | Who acquires | Acquisition price | Validity | Reward |
-|---|---|---|---|---|---|---|---|
-| **Draft** | `draft` | Only the author | — | Author (24 h priority window) | 50 credits (analysis) + 10 credits (convert to alert) = 60 | 24 h priority window | — |
-| **Pre-alert** | `pending` | Everyone: date and location; buyer: everything | 20 credits (anyone) | Anyone | 50 credits (includes viewing) + 20 credits (convert to alert) = 70 | 3 days as temporary owner; if not converted, returns to the market with no refund | — |
-| **Alert** | `reserved` → `converted` | Everyone: date and location; buyer: everything | 40 credits (anyone) | Documenters only | 100 credits | — | **Paid when a documenter acquires and scores it (score 2–5): USDT from the regional fund, or credits if there is not enough USDT** |
-| **Pre-case** | `paid` | Everyone: date and location; buyer: everything | 60 credits (anyone) | Verifier only | 0 credits (initially) | — | — |
-| **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | 20 credits (anyone) | No one | — | — | — |
+| Stage | State | Who sees it | View price | Who acquires | Acquisition price | Conversion price | Validity | Reward |
+|---|---|---|---|---|---|---|---|---|
+| **Alert Draft** | `draft` | Only the author | — | Author (24 h priority window) | 0 credits (already paid 50 for analysis) | 10 credits (convert to alert) | 24 h priority window | — |
+| **Pre-alert** | `pending` | Everyone: date and location; buyer: everything | 20 credits (anyone) | Anyone | 50 credits (includes viewing) | 20 credits (convert to alert) | 3 days as temporary owner; if not converted, returns to the market with no refund | — |
+| **Alert** | `reserved` → `converted` | Everyone: date and location; buyer: everything | 40 credits (anyone) | Documenters only | 100 credits | 50 credits (convert to pre-case) | — | Paid when a documenter acquires and scores it (score 2–5): USDT from the regional fund, or credits if there is not enough USDT |
+| **Alert acquired** (documenter) | `documenter_acquired` | Documenter: all; others: date and location | — | Documenters only | 50 credits (from own proposal) | 50 credits (convert to pre-case) | — | — |
+| **Pre-case** | `paid` | Everyone: date and location; buyer: everything | 60 credits (anyone) | Verifier only | 0 credits (initially) | — | — | — |
+| **Published case** | `published` | Everyone: date, location, facts, alleged perpetrators, victims and acts | 10 credits (anyone) | No one | — | — | — | — |
 
 
 ### 2.2 Flow
@@ -97,19 +98,20 @@ flowchart TD
     A[Proposal: URL or notes] -->|50 credits| B[Automatic analysis]
     B -->|Agent fails or duplicate| R1[Refund 50 credits]
     B -->|No case| R2[No refund + operator appeal]
-    B -->|Case found| C[Draft: 24 h priority window]
-    C -->|Author converts: +10 credits| D[Pre-alert acquired]
+    B -->|Case found| C[Alert Draft: 24 h priority window]
+    C -->|Author acquires: 0 credits| D[Pre-alert acquired]
     C -->|Not acquired in 24 h or author releases| E[Pending in market]
-    E -->|Anyone acquires: 50 credits| D
+    AG[External AI agent] -->|Publishes pre-alert| E
     E -->|Anyone views: 20 credits| V1[View only]
-    D -->|Buyer converts: +20 credits| F[Alert]
+    E -->|Citizen acquires: 50 credits| D
+    D -->|Author converts: +10 credits| F[Alert]
+    D -->|Market buyer converts: +20 credits| F
     F -->|Anyone views: 40 credits| V2[View only]
-    F -->|Documenter acquires: 100 credits| G[Documenter scores]
-    G -->|Score 2–5| H[Paid + reward from regional fund]
-    G -->|Score 0| X[Rejected]
-    I -->|Anyone views: 20 credits| V3[View only]
-    H -->|Pre-case: view 60 credits, verifier acquires 0 credits| PC[Pre-case]
+    F -->|Documenter acquires: 100 credits| DA[Alert acquired: documenter]
+    DOC[Documenter proposal: URL or notes] -->|50 credits| DA
+    DA -->|Documenter converts to pre-case: 50 credits| PC[Pre-case]
     PC -->|Verifier publishes| I[Published case]
+    I -->|Anyone views: 10 credits| V3[View only]
 ```
 
 
@@ -117,20 +119,32 @@ flowchart TD
 
 | Operation | Cost / reward | What it includes |
 |---|---|---|
-| Send proposal (URL or notes) | **20 credits** | Automatic AI analysis; refunded if the agent fails or the case is already duplicated, not refunded on `sin_caso` (which offers an operator appeal) |
-| Acquire the author's pre-alert (24 h priority) | **20 credits** additional | 40 total versus 60 in the market; 24 h priority |
-| Buying a pre-alert in the market | **60 credits** | Full view of the proposed case |
-| Reward for a verified alert | **USDT from the regional fund** (credits fallback) | Score 2–5; amount/equivalence pending definition (currently 200–500 credits) |
+| **Send proposal (URL or notes)** | **50 credits** | Automatic AI analysis; refunded if the agent fails or the case is already duplicated; not refunded on `sin_caso` (which offers an operator appeal) |
+| **Convert Alert Draft to alert (author, 24 h priority window)** | **10 credits** additional | 60 total (50 analysis + 10 conversion); 24 h priority |
+| **View a pre-alert** | **20 credits** | Anyone can see the full details |
+| **Acquire a pre-alert in the market** | **50 credits** (includes viewing) | Temporary owner for 3 days; if not converted, returns to the market with no refund |
+| **Convert a pre-alert to an alert (author, priority window)** | **10 credits** additional | 60 total (50 analysis + 10 conversion) |
+| **Convert a pre-alert to an alert (market buyer)** | **20 credits** additional | 70 total (50 acquisition + 20 conversion) |
+| **View an alert** | **40 credits** | Anyone can see the full details |
+| **Acquire an alert (documenters only)** | **100 credits** | Documenter acquires the alert to convert it into a pre-case |
+| **Documenter proposal (URL or notes)** | **50 credits** | Automatic AI analysis of URL or notes provided by the documenter; refunded if the agent fails or the case is already duplicated; not refunded on `sin_caso` (which offers an operator appeal); if a case is found, it becomes an "alert acquired" for the documenter |
+| **Convert an alert acquired (documenter) to a pre-case** | **50 credits** | Documenter converts the acquired alert into a pre-case |
+| **View a pre-case** | **60 credits** | Anyone can see the full details |
+| **Acquire a pre-case (verifier only)** | **0 credits** (initially) | Verifier acquires the pre-case |
+| **View a published case** | **20 credits** | Anyone can see the full details |
+| **Reward for a verified alert** | **USDT from the regional fund** (credits fallback) | Score 2–5; amount/equivalence pending definition (currently 200–500 credits) |
 
 ### 2.4 Rules
 
 - **The reward is paid when the documenter scores the alert** (score 2–5), in USDT from the regional fund or the equivalent in credits if the fund lacks USDT. There is no reward for pre-case or published case.
-- **The author's priority window** is 24 h. If the author does not buy within that period, the pre-alert goes to the general market at 60 credits.
-- **The buyer** is the wallet that pays for and converts the alert (a documenter can buy too). Documenter-only paths are separate: a documenter's own alert (`POST /api/pre-alerts`, signed) is born `converted` with `origin='documenter'` and pays no citizen reward, and `POST /api/pre-alerts/:id/take` converts an expired market pre-alert to `converted` with `origin='documenter'` after 30 days.
+- **The author's priority window** is 24 h. If the author does not acquire within that period, the pre-alert goes to the general market at **50 credits**.
+- **The buyer** of a pre-alert is a citizen (any wallet, verified or not). **Documenters do not acquire pre-alerts** (they can view them for 20 credits); they acquire alerts (100 credits) or create their own acquired alert from a proposal (50 credits), and then convert it to a pre-case (50 credits).
+- **Documenter-only paths**: a documenter's own proposal (URL or notes) becomes an "alert acquired" for the documenter (50 credits); a documenter can also acquire an existing alert (100 credits) and convert it to a pre-case (50 credits). `POST /api/pre-alerts/:id/take` converts an expired market pre-alert to `converted` with `origin='documenter'` after 30 days.
 - **Score 0** rejects the alert, with no reward.
-- **The reward is an incentive, never income**: the USDT comes from the regional fund when available, and the credits fallback is issued by the system; the USDT amount and credit equivalence are pending definition.
 - **The agent's pre-alert** (`origin='agente'`) is born directly in the market (`pending`), with no priority window, and anyone can buy it.
 - **The old paid human review + pre-alert flow** is superseded by the `sin_caso` operator appeal notification (`POST /api/propuestas/apelacion`); no purchasable human review flow is implemented.
+
+Eso elimina la regla redundante y conserva las demás. ¿Quieres que revise alguna otra sección de `design.md` o pasamos a la siguiente?
 
 ### 2.5 References
 
@@ -140,85 +154,62 @@ flowchart TD
 - `app/api/pre-alerts/[id]/score/route.ts`: documenter scoring and reward.
 
 
+Aquí está la sección 3 completa, en inglés, con las gas rules y el rate limiting en dos subsecciones separadas. He incorporado los ajustes que hicimos: case sheet y view published case unificados en 10 créditos, structured case en 10 créditos, export en 50 créditos, sin consultation day, sin API, y con los límites por hora/día que discutimos.
+
+---
+
 ## 3. Credit operation gas schedule
 
-Inspired by EVM gas: each operation has a cost measured by the resource it consumes,
-and **it is only charged if the operation succeeds**.
+Inspired by EVM gas: each operation has a cost measured by the resource it consumes, and **it is only charged if the operation succeeds**.
 
 | Operation | Credits | What it includes |
-| :---- | :---- | :---- |
+|---|---|---|
 | Map with filters and aggregates | **0** (rate capped) | Public shop window; zoom and pan free |
 | Filter change | **2** with wallet; **5/day free** without wallet | Anonymous: 5 applied changes/day per IP; with wallet: 2 credits per applied change; only when the filter changes, not on pan or zoom |
-| Case sheet | **4** | Date, location, facts, alleged perpetrators, number of victims, acts with category and sources; after the monthly free quota of the wallet (16, or 24 verified) |
+| Case sheet | **10** | Date, location, facts, alleged perpetrators, number of victims, acts with category and sources; charged after the monthly free credit allowance is spent |
 | Structured case | **10** | The case sheet plus victim records (affiliation, social sector, profession, age range, sex, sexual orientation, ethnicity, church, organization, armed organization, state link, children, notes), collective victims, acts with alleged perpetrator, context and observations. Names only if the victim did not ask for anonymity; the document is not published |
 | Export (JSON or XRLAT) | **50** | The structured case, serialized |
-| Consultation day | **300** | 24 h without counting per case (reference: CINEP press archive, COP 12,000/day) |
-| API | **0.5 per call; 500 per 1,000** | Automated access |
-| Send proposal (URL or notes) | **20** | Automatic AI analysis; refunded if the agent fails or the case is already duplicated, not refunded on `sin_caso` (which offers an operator appeal) |
-| Acquire the author's pre-alert (24 h) | **20** | Additional to the 20 of the analysis (40 total versus 60 in the market); 24 h priority |
-| Buying a pre-alert in the market | **60 credits** | Full view of the proposed case; applies to any wallet, including documenters |
-| Reward for a verified alert | **USDT from the regional fund** (credits fallback) | Score 2–5; amount/equivalence pending definition (currently 200–500 credits) |
 
-Gas rules:
+### 3.1 Gas rules
 
-- Every wallet receives **100 free credits per month** (not accumulable): when the wallet
-  reconnects and at least one month has passed since the last reload, the balance is topped
-  up to 100, so without purchases it never exceeds 100.
-- A **verified wallet** (learn.tg) also receives a welcome bonus of credits; its amount and
-  conditions are pending definition (`VISION.md` §3.1).
-- Accredited victims must be verified in learn.tg before accreditation and are exempt only
-  from the detail of cases where their `person_id` is a victim.
-- The debit happens when the operation completes, with an idempotent reference scoped to
-  the wallet; every debit stores the rule applied and the **version of the table** (like an
-  EVM gas schedule).
-- Country and role are planned to multiply the gas, not the unit; no multiplier is
-  implemented yet. learn.tg already returns `countryId` (passport nationality) in its
-  verification; SIVeL 3's `/api/verify` currently discards the country on purpose (data
-  minimization), so it would have to be extended for professional users.
-- There are no refunds, except the proposal analysis when the agent fails or the case is
-  already duplicated.
-- Anonymous visitors have their own daily limits without credits: **3 case details** and
-  **5 filter changes per day**.
+- Every wallet receives **100 free credits per month** (not accumulable): when the wallet reconnects and at least one month has passed since the last reload, the balance is topped up to 100, so without purchases it never exceeds 100. **Per-IP limit**: at most 3 wallets with an active free allowance per IP, or at most 300 free credits consumed per IP per day, to prevent abuse through multiple wallets.
+- A **verified wallet** (learn.tg) also receives a welcome bonus of **400 credits** (amount and conditions subject to change).
+- Accredited victims must be verified in learn.tg before accreditation and are exempt only from the detail of cases where their `person_id` is a victim; they pay normally for purchases and other credit operations.
+- The debit happens when the operation completes, with an idempotent reference scoped to the wallet; every debit stores the rule applied and the **version of the table** (like an EVM gas schedule).
+- There are no refunds, except the proposal analysis when the agent fails or the case is already duplicated.
+- Anonymous visitors have their own daily limits without credits: **3 case details** and **5 filter changes per day per IP**.
+- **API access is not offered at this time**; researchers or institutions that need automated or bulk access can write to info@pasosdeJesus.org.
+
+### 3.2 Rate limits
+
+| Operation | Per wallet | Per IP | Justification |
+|---|---|---|---|
+| **Case sheet** (10 credits) | 30/hour, 150/day | 100/hour, 300/day | 30/hour is a realistic reading pace (one sheet every 2 minutes). 150/day covers an intense day. Per IP, 300/day is 0.75% of the 40,000 corpus. |
+| **Structured case** (10 credits) | 15/hour, 75/day | 50/hour, 150/day | Heavier (includes victims, acts, context), so half of case sheet. 15/hour is a detailed analysis pace. |
+| **Export** (50 credits) | 10/day, 50/week | 30/day, 100/week | Exporting is expensive (50 credits) and is a bulk extraction vector. 10/day per wallet is enough for a researcher; 30/day per IP stops an attacker with multiple wallets. |
+| **Proposals** (50 credits) | — | 5/day general public, 60/day documenters | Consistent with the anonymous filter limit (5/day per IP) and documenter volume. |
+| **Free allowance** (100 credits/month) | 100 credits/month | 3 wallets with active free allowance per IP, or 300 free credits consumed per IP/day | Prevents abuse through multiple wallets. |
+
 
 ## 4. Buying credits
 
-- Credits are bought with USDT through `POST /api/credits/purchase`, which requires
-  `CREDITS_TREASURY_ADDRESS` before being enabled.
-- The purchase is **hidden** (2026-12-14) and enabled only for wallets in
-  `TEST_BUY_CREDITS`, or in the temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when
-  defined.
+- Credits are bought with USDT through `POST /api/credits/purchase`, which requires `CREDITS_TREASURY_ADDRESS` before being enabled.
+- The purchase is **hidden** (2026-12-14) and enabled only for wallets in `TEST_BUY_CREDITS`, or in the temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined.
 - Free, earned or granted credits can be spent without any whitelist.
 - Later, USDT may be acquired with Nequi-Bancolombia through an outsourced service.
 
 ### Credit purchase pricing
 
-The credit purchase price varies with the income band published by learn.tg
-(`gniBand` + `bandCutsVersion`): the price is `gniBandAverage ÷ 25,541.21` USDT per 100
-credits, rounded to 0.05 and floored at 0.10. With 2026-11 data this gives 0.10 · 0.15 ·
-0.35 · 1.00 · 2.75, and 3.05 when unverified (10% over the most expensive band).
+The credit purchase price varies with the income band published by learn.tg (`gniBand` + `bandCutsVersion`): the price is `gniBandAverage ÷ 25,541.21` USDT per 100 credits, rounded to 0.05 and floored at 0.10. With 2026-11 data this gives 0.10 · 0.15 · 0.35 · 1.00 · 2.75, and 3.05 when unverified (10% over the most expensive band).
 
-`gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never receives
-the country or the exact GNI. The divisor is the band-4 average, chosen so that Colombia
-pays 1.00 USDT per 100 credits. Operations cost the same credits worldwide. The reward is
-paid in USDT from the regional fund (or credits fallback); its amount and credit
-equivalence are pending definition (current implementation: 200–500 credits). That USDT
-from buying credits is what is split according to the table in `VISION.md` §6.
+`gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never receives the country or the exact GNI. The divisor is the band-4 average, chosen so that Colombia pays 1.00 USDT per 100 credits. Operations cost the same credits worldwide. The reward for a verified alert is paid in USDT from the regional fund (score 2–5 USDT, or the equivalent in credits if the fund lacks USDT); its amount is the score (2–5 USDT). That USDT from buying credits is what is split according to the table in `VISION.md` §6.
+
 
 ## 5. Victim fund
 
-The Restoration Fund receives the **10%** tithe from credit purchase income (`VISION.md`
-§6; the current code still transfers 5% until the aligned requirement lands) and also funds
-victim support. An accredited victim (verified in learn.tg first) receives a welcome payout
-of up to 5 USDT by default (`VICTIM_FUND_PAYOUT_USDT`, the configured value is capped at
-5 USDT); if the fund has balance, the payout is sent when the victim is accredited. If the
-fund is short or its key is not configured, the victim waits in the `victim_fund_payout`
-queue. The queue is retried when the fund receives new income, on the next accreditation,
-or through `POST /api/victims/fund/process` with `x-credits-secret`. Stale claims in
-`pagando` are recovered after a timeout by checking the transaction hash. A welcome bonus
-in credits for verified wallets is pending definition (see §1).
+The Restoration Fund receives the **10%** tithe from credit purchase income (`VISION.md` §6; the current code still transfers 5% until the aligned requirement lands) and also funds victim support. An accredited victim (verified in learn.tg first) receives a welcome payout of up to 5 USDT by default (`VICTIM_FUND_PAYOUT_USDT`, the configured value is capped at 5 USDT); if the fund has balance, the payout is sent when the victim is accredited. If the fund is short or its key is not configured, the victim waits in the `victim_fund_payout` queue. The queue is retried when the fund receives new income, on the next accreditation, or through `POST /api/victims/fund/process` with `x-credits-secret`. Stale claims in `pagando` are recovered after a timeout by checking the transaction hash. The **welcome bonus in credits (400 credits)** applies to verified wallets in learn.tg (see §1), not to accredited victims; accredited victims receive the USDT payout described above.
 
-Implementation details, migrations and invariants are in the corresponding requirements
-and in `lib/fondos.ts`.
+Implementation details, migrations and invariants are in the corresponding requirements and in `lib/fondos.ts`.
 
 ## 6. Financial distribution implementation
 
@@ -251,21 +242,12 @@ and in `lib/fondos.ts`.
   alert), with no on-chain transaction and without touching `SIVeL3RewardEscrow`.
   `VISION.md` §3.1/§4/§5 targets USDT rewards from the regional fund, with credits as
   fallback when the fund lacks USDT; that change is pending definition in a requirement.
-- Documenter compensation is currently a 4,000-credit monthly stipend. `VISION.md` §3.2
-  targets USDT compensation from the regional fund: per case, `7 - score` when the
-  documenter uses an alert to convert it into a pre-case (score 5 pays 2 USDT, score 3
-  pays 4 USDT) and 6 USDT when the documenter uses a pre-alert; the monthly payment is
-  the minimum of the stipend and the
-  month's per-case payments, with the stipend starting at 300 USDT and potentially varying
-  by region in the future. Citizens separately pay credits to build a pre-alert from a URL
-  or a case; if the regional fund lacks USDT, documenters receive the equivalent in
-  credits. The implementation and exact unit/rounding details are pending a requirement.
+-Documenter compensation is currently a 4,000-credit monthly stipend. VISION.md §3.2 targets USDT compensation from the regional fund: per case, 7 - score when the documenter uses an alert to convert it into a pre-case (score 5 pays 2 USDT, score 3 pays 4 USDT) and 6 USDT when the documenter uses a pre-alert; the monthly payment is the minimum of the stipend and the month's per-case payments, with the stipend initially set at 300 USDT and potentially varying by region in the future. Citizens separately pay credits to build a pre-alert from a URL or notes; if the regional fund lacks USDT, documenters receive the equivalent in credits."
+
 
 ## 7. Export and license
 
-**Cases** are CC BY and therefore can be exported and copied (with the request that the
-license not be changed); what does not allow copying is the **CINEP press archive**, which
-is another matter.
+**Cases** are CC BY and therefore can be exported and copied.
 
 ## 8. Canonical credit endpoints
 
@@ -281,14 +263,8 @@ wallet-scoped idempotent reference).
 - **Export**: `GET /api/cases/:id/export` uses `lib/exportacion.ts` and emits the relato
   JSON (`doc/relato.schema.json`) or the XRLAT XML of DTD `relatos-099`, charging 50 credits
   per call unless an `idempotency-key` is sent.
-- **Consultation day**: `GET/POST /api/credits/day-pass` uses `credit_day_pass` and
-  charges 300 credits, enabling 24 h without per-case quota or detail charges. A repeated
-  reference does not renew the pass (`duplicada: true`); it returns the current pass state.
-- **API pack**: `GET/POST /api/credits/api-pack` charges 500 credits for 1,000 calls and
-  returns one API key per purchase; a repeated reference answers `409
-  referencia_repetida` and does not create another key.
 - **Tithe transparency**: `GET /api/transparency/tithe` exposes `tithe_transfer` rows
   (amount, destination, status and transfer hash; never `source_tx_hash`), with no personal
   data. The current endpoint reports 5% church + 5% Restoration; `VISION.md` §6 targets
-  10% + 10% (pending). API pack and day pass charge and side effect run in one DB
-  transaction.
+  10% + 10% (pending).
+- API endpoints (not offered at this time): the API endpoints (/api/v1/cases, api-pack, and any other API-level access) are disabled for now. Researchers or institutions that need API-level access can write to vtamara@pasosdeJesus.org to discuss their needs.
