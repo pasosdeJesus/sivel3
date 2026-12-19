@@ -125,8 +125,11 @@ specs. Treat it as a **test** key: it only holds testnet funds.
   by default; it is enabled only for `TEST_BUY_CREDITS` (comma-separated
   wallets, `*` in a sandbox; otherwise `404 compra_no_disponible`). The optional
   `SIVEL3_PURCHASE_WALLETS` temporary test list is also honored when defined
-  (`403 compras_no_habilitadas` outside it). Free, earned or granted credits can
-  be spent normally without being in the list.
+  (`403 compras_no_habilitadas` outside it). Only wallets verified in learn.tg with
+  a valid income band can buy: unverified wallets answer `403
+  missing_claim:passport_consistent` and missing/outdated bands `503
+  banda_no_disponible`, both before the on-chain transfer is checked. Free, earned
+  or granted credits can be spent normally without being in the list.
 - **Unified tithe (5% churches + 5% Restoration Fund)**: when a credit purchase is
   verified, `POST /api/credits/purchase` transfers 5% of the USDT paid to the
   learn.tg church fund address (`LEARNTG_CHURCH_FUND_ADDRESS`) and 5% to the

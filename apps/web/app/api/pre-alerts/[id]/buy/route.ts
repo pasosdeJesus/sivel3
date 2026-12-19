@@ -23,10 +23,10 @@ const ERC20_ABI = parseAbi([
 ])
 
 /**
- * Compra en USDT de 1 USDT fijo: **legado**. VISION.md §5 y R-#72 pasan la compra
- * de prealertas a créditos con precio variable; esta verificación sigue aceptando
- * un `tx_hash` para no romper clientes anteriores y la reserva queda marcada con
- * `price_rule = 'prealerta:legacy_usdt'`.
+ * Compra en USDT de 1 USDT fijo: **legado**, característica por eliminarse en las
+ * fuentes. VISION.md §5 y R-#72 pasan la compra de prealertas a créditos con precio
+ * variable; esta verificación sigue aceptando un `tx_hash` para no romper clientes
+ * anteriores y la reserva queda marcada con `price_rule = 'prealerta:legacy_usdt'`.
  */
 async function verifyPreAlertPurchase(
   txHash: string,
@@ -239,7 +239,7 @@ export async function POST(
     const esAutorPrioritario =
       preAlert.status === 'draft' && publicador === wallet && prioridadVigente(preAlert)
 
-    // El pago: créditos (VISION.md §5) o, como legado, un `tx_hash` de 1 USDT.
+    // El pago: créditos (VISION.md §5) o, como legado por eliminarse, un `tx_hash` de 1 USDT.
     let txHash: string | null = null
     let priceCredits = 0
     let priceRule: string

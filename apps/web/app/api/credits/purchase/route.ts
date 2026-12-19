@@ -9,7 +9,7 @@ import {
   registrarDiezmoCompra,
 } from '@/lib/fondos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
-import { creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
+import { BANDAS_CORTES_VERSION, creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
 import { compraHabilitadaPara, cuerpoCompraBloqueada } from '@/lib/purchaseGate'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
@@ -23,10 +23,12 @@ import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
  * `tx_hash`: reintentar la misma transacción no acredita dos veces.
  *
  * El precio del crédito depende de la **banda de ingreso** que publica learn.tg
- * (learn.tg R-#312/R-#313, VISION.md §7): el servidor consulta `/api/verify` con su llave
- * de socio y no recibe la banda del cliente. Sin verificar se aplica la tarifa mayor
- * (3,05 USDT por 100 créditos) y una versión de cortes desconocida tampoco habilita una
- * banda vieja. El asiento guarda la regla y `gas_version`.
+ * (learn.tg R-#312/R-#313, VISION.md §5): el servidor consulta `/api/verify` con su llave
+ * de socio y no recibe la banda del cliente. Solo compran billeteras verificadas en
+ * learn.tg; sin verificación se responde `403 missing_claim:passport_consistent` antes de
+ * verificar el pago. Si learn.tg no entrega una banda válida o la versión de cortes no es
+ * la conocida, se falla cerrado con `503 banda_no_disponible`. El asiento guarda la regla
+ * y `gas_version`.
  */
 export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-purchase', limit: 20, windowMs: 60_000 })
@@ -73,6 +75,32 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // Solo billeteras verificadas en learn.tg con banda de ingreso válida pueden comprar.
+  // La banda la resuelve el servidor con su llave de socio, no el cliente. Sin verificación
+  // no hay compra; si learn.tg no entrega banda o cambió la versión de cortes, se falla
+  // cerrado antes de verificar el pago en cadena.
+  const identidad = await identidadEnLearnTg(wallet)
+  if (!identidad.verificado) {
+    return NextResponse.json(
+      {
+        error: 'Verifica tu identidad en learn.tg para comprar créditos',
+        code: 'missing_claim:passport_consistent',
+      },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  const banda = identidad.banda
+  const bandCutsVersion = identidad.bandCutsVersion
+  if (!banda || bandCutsVersion !== BANDAS_CORTES_VERSION) {
+    return NextResponse.json(
+      {
+        error: 'learn.tg no publicó una banda de ingreso válida para esta billetera',
+        code: 'banda_no_disponible',
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+
   const pago = await verificarTransferenciaUSDT(txHash, {
     hacia: tesoreria,
     desde: wallet,
@@ -85,18 +113,16 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // Banda de ingreso: la resuelve el servidor con su llave de socio, no el cliente.
-  const identidad = await identidadEnLearnTg(wallet)
   const creditos = creditosPorUsdt(
     pago.monto ?? 0,
-    identidad.banda,
-    identidad.bandCutsVersion,
+    banda,
+    bandCutsVersion,
     identidad.promedioBanda,
   )
   if (creditos <= 0) {
     return NextResponse.json({ error: 'El pago no alcanza un crédito', code: 'pago_minimo' }, { status: 422 })
   }
-  const regla = reglaCompra(identidad.banda, identidad.bandCutsVersion)
+  const regla = reglaCompra(banda, bandCutsVersion)
 
   try {
     const db = newKyselyPostgresql()
@@ -129,8 +155,8 @@ export async function POST(req: NextRequest) {
         wallet,
         creditos,
         regla,
-        gniBand: identidad.banda,
-        bandCutsVersion: identidad.bandCutsVersion,
+        gniBand: banda,
+        bandCutsVersion,
         duplicada: resultado.duplicada,
         saldo: resultado.saldo,
       },

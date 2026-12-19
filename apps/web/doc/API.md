@@ -269,7 +269,7 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/cases/filtro` | POST | Counts/charges one map **filter change** (`VISION.md` §5, R-#17): anonymous 5/day per IP, then `402 cuota_filtro` with `requiere_billetera: true`; with a session wallet it charges `GAS.filtro` (2 credits) with the monthly free allowance first (`402 creditos_insuficientes`). The client calls it once per applied filter (the «Filtrar» button), never per keystroke, pan or zoom; if the quota table fails it fails open (`degradado: true`) |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
 | `/api/credits/balance` | GET | Credit balance of a wallet; reloads the free allowance up to 100 when at least one month has passed since the last reload (checked on wallet reconnect/balance query, VISION.md §5) |
-| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00), 3.05 when unverified; idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version`. Also records/attempts the unified tithe (5% to `LEARNTG_CHURCH_FUND_ADDRESS`, 5% to the Restoration Fund wallet from `RESTORATION_FUND_PRIVATE_KEY`) in `tithe_transfer`, retries pending tithe obligations and retries the victim payout queue; missing addresses/keys leave rows `pendiente` without blocking the purchase |
+| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). The wallet must be verified in learn.tg (`identidadEnLearnTg().verificado`); an unverified wallet answers `403 missing_claim:passport_consistent` before the on-chain check. Requires a valid `gniBand` with known `bandCutsVersion`; a missing or outdated band answers `503 banda_no_disponible`. Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00); there is no unverified tariff. Idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version`. Also records/attempts the unified tithe (5% to `LEARNTG_CHURCH_FUND_ADDRESS`, 5% to the Restoration Fund wallet from `RESTORATION_FUND_PRIVATE_KEY`) in `tithe_transfer`, retries pending tithe obligations and retries the victim payout queue; missing addresses/keys leave rows `pendiente` without blocking the purchase |
 | `/api/credits/tithe/process` | POST | Operator retry of pending `tithe_transfer` obligations (`x-credits-secret`); returns `{ enviados, pendientes }` |
 | `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
@@ -413,9 +413,13 @@ con `x-credits-secret` (sin token, sin cadena). La compra con USDT
 (`POST /api/credits/purchase`) **está oculta** (decisión 2026-12-14): sólo la habilitan
 las billeteras de `TEST_BUY_CREDITS` (o la lista temporal `SIVEL3_PURCHASE_WALLETS` si
 está definida); las demás reciben `404 compra_no_disponible` (o `403
-compras_no_habilitadas`). Para las habilitadas sigue el precio de banda de learn.tg
-(`gniBandAverage ÷ 25.541,21`, 3,05 USDT/100 créditos sin verificar) y exige
-`CREDITS_TREASURY_ADDRESS` (sin ella responde `503` en vez de inventar un destino).
+compras_no_habilitadas`). Para las habilitadas exige verificación en learn.tg y una
+banda de ingreso válida (la resuelve el servidor con la llave de socio): sin verificación
+responde `403 missing_claim:passport_consistent` antes de consultar la cadena, y sin banda
+o con cortes de otra versión responde `503 banda_no_disponible`. El precio es el de la
+banda (`gniBandAverage ÷ 25.541,21`, piso 0.10, redondeo 0.05; no hay tarifa para no
+verificados) y exige `CREDITS_TREASURY_ADDRESS` (sin ella responde `503` en vez de inventar
+un destino).
 
 **Diezmo y Fondo de Restauración (R-#18/R-#19).** Cada compra de créditos verificada
 registra en `tithe_transfer` dos obligaciones idempotentes por `(source_tx_hash, kind)`:
@@ -436,7 +440,7 @@ siguiente acreditación o con `POST /api/victims/fund/process`.
 
 `GET /api/verify?wallet=0x…` answers whether the wallet is verified on learn.tg and its
 **income band** (the map uses it to invite visitors to verify; `/api/credits/purchase`
-uses it to price credits). The signing happens server-side (`lib/learnTgPartner.ts`) with
+requires `verified=true` and uses the band to price credits). The signing happens server-side (`lib/learnTgPartner.ts`) with
 the **dedicated partner key** (`LEARNTG_AUTHPARTNER_PRIVATE_KEY`; `LEARNTG_ADDRESS`
 decides which key signs, with fallback `PRIVATE_KEY` then
 `SIVEL3_MESSAGES_PRIVATE_KEY`), the result is cached for five minutes and **every failure
@@ -445,7 +449,8 @@ is a `false`** (no key, timeout, `403`, invalid body), so no SBT is minted on an
 Since learn.tg R-#313 the answer is `{verified, gniBand, bandCutsVersion}` (plus
 `gniBandAverage`, which stays server-side): the country, the exact GNI and any personal
 data are discarded. sivel3 keeps `BANDAS_CORTES_VERSION = 1` in `lib/precios.ts`; a band
-published with other cuts is **not** used silently, the unverified price applies instead.
+published with other cuts is **not** used silently: the purchase fails closed with `503
+banda_no_disponible` until the table is updated.
 The endpoint is rate limited (60/min per IP) and rejects calls declared as cross-site
 (`Sec-Fetch-Site`), but a header-less client cannot be told apart: the real contract is
 the signed claims token of `m/REQ/78`, whose verifier (`@pasosdejesus/m/auth/claims`)

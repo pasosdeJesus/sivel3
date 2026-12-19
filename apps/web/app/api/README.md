@@ -29,7 +29,7 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/credits/history` | GET | Ledger movements with `rule`/`gas_version` | Kysely → PostgreSQL |
 | `/api/credits/day-pass` | GET/POST | 300-credit day pass using `credit_day_pass` (24 h without per-case quota; charge and pass in one transaction; see `doc/design.md` §8) | Kysely → PostgreSQL |
 | `/api/credits/api-pack` | GET/POST | 500-credit API pack (1,000 calls, one key per wallet; charge and key in one transaction) | Kysely → PostgreSQL |
-| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury): verifies payment, credits credits, records/sends 5% church + 5% Restoration Fund tithe, retries pending tithe obligations and victim payout queue | Viem + Kysely + PostgreSQL |
+| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury) requiring learn.tg verification and a valid income band: rejects unverified wallets (403 `missing_claim:passport_consistent`) and missing/outdated bands (503 `banda_no_disponible`) before checking the transfer; then verifies payment, credits credits, records/sends 5% church + 5% Restoration Fund tithe, retries pending tithe obligations and victim payout queue | Viem + Kysely + PostgreSQL |
 | `/api/credits/tithe/process` | POST | Operator retry of pending tithe obligations (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
 | `/api/transparency/tithe` | GET | Public tithe transparency read (`tithe_transfer`: amount, destination, status, transfer hash; no purchase hash) | Kysely → PostgreSQL |
 | `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator/documenter accreditation and revocation; POST triggers Restoration Fund payout or queue (`fondo_victima`) | Kysely + Viem |

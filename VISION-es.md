@@ -61,15 +61,18 @@ eventos se certifica en la blockchain de Celo.
   cambios de filtro y detalles de caso mientras siga anónimo; al agotarse
   cualquiera de los dos cupos, el sitio pide una billetera. Sin créditos.
 - **Público general (con billetera sin verificar)**: acceso completo con una
-  cuota mensual gratuita de créditos.
+  cuota mensual gratuita de créditos; no puede comprar créditos (comprar créditos
+  requiere verificación en learn.tg).
 - **Público general (con billetera verificada)**: acceso completo con un bono de
-  bienvenida de créditos y una cuota mensual gratuita de créditos.
+  bienvenida de créditos y una cuota mensual gratuita de créditos; puede comprar
+  créditos al precio de su banda de ingreso.
 - **Ciudadanos (denunciantes)**: cualquier billetera, verificada o no, puede
-  actuar como ciudadano; no se requiere verificación en learn.tg. Navegan las
-  prealertas disponibles, compran acceso a una prealerta con créditos, investigan
-  el evento con sus propias fuentes, mejoran la prealerta con información
-  verificada (fotos, ubicación exacta, testimonios y otras fuentes periodísticas)
-  y la envían como **alerta ciudadana**. Si un documentador verifica la alerta
+  proponer prealertas (para preservar el reporte anónimo); comprar una prealerta
+  con créditos y recibir recompensas en USDT requiere verificación en learn.tg.
+  Navegan las prealertas disponibles, compran acceso a una prealerta con créditos,
+  investigan el evento con sus propias fuentes, mejoran la prealerta con
+  información verificada (fotos, ubicación exacta, testimonios y otras fuentes
+  periodísticas) y la envían como **alerta ciudadana**. Si un documentador verifica la alerta
   (puntaje 2–5), el ciudadano recibe una recompensa en USDT del fondo regional;
   si no hay USDT en el fondo, recibe el equivalente en créditos. También pueden
   enviar prealertas directas si tienen información de primera mano sobre un caso
@@ -193,8 +196,8 @@ separados por región.
 Los porcentajes de la siguiente tabla se aplican a **lo que se recauda por
 comprar créditos** (y, cuando existan, por suscripciones): es el dinero nuevo que
 entra a sivel.xyz. **No** se aplican a las donaciones regionales ni a la reserva
-SLEARN. Comprar una prealerta, una ficha de caso, una exportación o un día de
-consulta consume créditos que ya se compraron; no vuelve a distribuir dinero.
+SLEARN. Comprar una prealerta, una ficha de caso o una exportación consume
+créditos que ya se compraron; no vuelve a distribuir dinero.
 
 | Destinatario | Porcentaje de las compras de créditos | Notas |
 | :---- | :---- | :---- |
@@ -225,8 +228,11 @@ sistema. Los detalles técnicos están en `doc/design.md`.
 
 ## 6. Sostenibilidad
 
-- **Comprar créditos con USDT será la entrada real de dinero.** Los requisitos
-  operativos para habilitar las compras están documentados en `doc/design.md` y
+- **Comprar créditos con USDT será la entrada real de dinero.** Comprar créditos
+  requiere verificación en learn.tg, que proporciona la banda de ingreso usada
+  para tarifarlos; una billetera sin verificar conserva el acceso gratuito y sus
+  créditos mensuales gratuitos, sin tarifa de compra. Los requisitos operativos
+  para habilitar las compras están documentados en `doc/design.md` y
   `doc/environments.md`.
 - **El precio de compra del crédito varía según la banda de ingreso** publicada
   por learn.tg, de modo que los países de menores ingresos pagan menos y

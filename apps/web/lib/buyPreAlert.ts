@@ -3,7 +3,7 @@
 // Compra de una prealerta con créditos (VISION.md §5, R-#72): ya no hay
 // transferencia USDT ni gas. El backend cobra los créditos de la billetera
 // compradora, guarda `price_credits`/`price_rule` y responde 402 cuando no alcanza.
-// La compra en USDT de 1 USDT queda como legado en el API (requiere `tx_hash`).
+// La compra en USDT de 1 USDT queda como legado en el API, característica por eliminarse en las fuentes (requiere `tx_hash`).
 
 import { avisarCreditos } from '@/lib/creditosEventos'
 import { debugLog, logger } from '@/lib/debug'

@@ -52,18 +52,18 @@ describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
     expect(bandaValida('sin banda')).toBeNull()
   })
 
-  it('convierte la banda en USDT por 100 créditos, sin verificar la tarifa mayor', () => {
+  it('convierte la banda en USDT por 100 créditos y exige banda', () => {
     expect(usdtPorCreditos(100, 1)).toBe(0.1)
     expect(usdtPorCreditos(100, 3)).toBe(0.35)
     expect(usdtPorCreditos(100, 5)).toBe(2.75)
-    expect(usdtPorCreditos(100, null)).toBe(3.05)
+    expect(() => usdtPorCreditos(100, null)).toThrow()
     expect(usdtPorCreditos(400, 5)).toBe(11)
   })
 
-  it('convierte USDT a créditos según la banda y aplica 3,05 sin verificar', () => {
+  it('convierte USDT a créditos según la banda verificada', () => {
     expect(creditosPorUsdt(2, 3, 1)).toBe(571)
     expect(creditosPorUsdt(1, 1, 1)).toBe(1000)
-    expect(creditosPorUsdt(2, null, null)).toBe(65)
+    expect(() => creditosPorUsdt(2, null, null)).toThrow()
     expect(creditosPorUsdt(0, 1, 1)).toBe(0)
     expect(creditosPorUsdt(-1, 1, 1)).toBe(0)
   })
@@ -85,18 +85,18 @@ describe('precio del crédito por banda publicada por learn.tg (R-#72, learn.tg 
     expect(reglaCompra(4, 1)).toBe('compra:banda:4@1')
   })
 
-  it('cae a la tarifa sin verificar sin banda o con cortes de otra versión', () => {
-    expect(precioCredito100(null, 1)).toBe(3.05)
-    expect(precioCredito100(4, null)).toBe(3.05)
-    expect(precioCredito100(5, 2)).toBe(3.05)
-    expect(reglaCompra(null, 1)).toBe('compra:sin_verificar')
-    expect(reglaCompra(5, 2)).toBe('compra:sin_verificar:cortes:2')
+  it('falla cerrado sin banda o con cortes de otra versión', () => {
+    expect(() => precioCredito100(null, 1)).toThrow()
+    expect(() => precioCredito100(4, null)).toThrow()
+    expect(() => precioCredito100(5, 2)).toThrow()
+    expect(() => reglaCompra(null, 1)).toThrow()
+    expect(() => reglaCompra(5, 2)).toThrow()
   })
 
   it('acredita créditos hacia abajo para no regalar saldo', () => {
-    // 2 USDT: 200 créditos en la banda 4 (1,00 por 100) y 65 sin verificar (3,05).
+    // 2 USDT: 200 créditos en la banda 4 (1,00 por 100).
     expect(creditosPorUsdt(2, 4, 1)).toBe(200)
-    expect(creditosPorUsdt(2, null, null)).toBe(65)
+    expect(() => creditosPorUsdt(2, null, null)).toThrow()
     expect(creditosPorUsdt(0.005, 4, 1)).toBe(0)
     expect(creditosPorUsdt(0.01, 4, 1)).toBe(1)
     expect(creditosPorUsdt(1, 1, 1)).toBe(1000)
@@ -111,7 +111,7 @@ describe('precio del crédito a partir del promedio de GNI de la banda', () => {
     expect(precioDesdePromedioGni(9513.48)).toBe(0.35)
     expect(precioDesdePromedioGni(25541.21)).toBe(1)
     expect(precioDesdePromedioGni(70514.33)).toBe(2.75)
-    expect(precioDesdePromedioGni(0)).toBe(3.05)
+    expect(() => precioDesdePromedioGni(0)).toThrow()
   })
 
   it('con promedio publicado manda el promedio, no la tabla de respaldo', () => {

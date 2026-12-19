@@ -5,13 +5,13 @@
 // Los códigos son estables porque los consume el navegador: `missing_wallet`,
 // `missing_claim:<nombre>`, `claims_stale` y `no_documenter`.
 //
-// Migración sin cambiar la población (decisión 2026-12-13): el único requisito de reclamo
-// que sivel3 aplica hoy es `claim:passport_consistent` (comprar una prealerta). Con sesión y
-// reclamos vigentes se aplica el token; sin sesión se consulta el canal viejo (`GET
-// /api/verify`), que sólo puede confirmar. Como ese canal colapsa «no verificado» y «no se
-// pudo comprobar» en el mismo `false`, un «no» sin sesión **degrada** (deja pasar y lo
-// registra) en vez de bloquear: si bloqueara, una caída del emisor apagaría las compras.
-// Las acciones con `alNoSaber: 'cerrar'` sí fallan cerrado.
+// Migración sin cambiar la población (decisión 2026-12-13): el requisito de reclamo que
+// sivel3 aplica hoy es `claim:passport_consistent` (comprar una prealerta y comprar
+// créditos). Con sesión y reclamos vigentes se aplica el token; sin sesión se consulta el
+// canal viejo (`GET /api/verify`), que sólo puede confirmar. Como ese canal colapsa «no
+// verificado» y «no se pudo comprobar» en el mismo `false`, comprar prealerta con
+// `alNoSaber: 'degradar'` deja pasar y lo registra, mientras que comprar créditos falla
+// cerrado (`alNoSaber: 'cerrar'`).
 import { NextResponse, type NextRequest } from 'next/server'
 import type { ClaimName } from '@pasosdejesus/m/auth'
 
@@ -71,7 +71,9 @@ export const MATRIZ: Record<Accion, EntradaMatriz> = {
   'prealerta:calificar': { requisitos: ['documenter'] },
   'prealerta:tomar': { requisitos: ['documenter'] },
   'propuesta:crear': { requisitos: ['wallet'] },
-  'creditos:comprar': { requisitos: ['wallet'] },
+  'creditos:comprar': {
+    requisitos: ['wallet', 'claim:passport_consistent'],
+  },
   'documenter:acreditar': {
     requisitos: ['wallet', 'claim:passport_consistent'],
   },

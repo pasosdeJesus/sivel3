@@ -71,13 +71,10 @@ export const PRECIO_CREDITO100_PISO = 0.1
 /** El precio se redondea a múltiplos de 0,05 USDT. */
 export const PRECIO_CREDITO100_PASO = 0.05
 
-/** Billetera sin verificar: 10% sobre la banda más cara (2,75 ⇒ 3,05; VISION.md §7). */
-export const USDT_POR_100_CREDITOS_SIN_VERIFICAR = 3.05
-
 /** `promedio ÷ 25.541,21`, redondeado a 0,05 y con piso 0,10. */
 export function precioDesdePromedioGni(promedioBanda: number): number {
   if (!Number.isFinite(promedioBanda) || promedioBanda <= 0) {
-    return USDT_POR_100_CREDITOS_SIN_VERIFICAR
+    throw new Error('promedio de GNI inválido')
   }
   const crudo = promedioBanda / GNI_ANCLA_CREDITO100
   const pasos = Math.round(crudo / PRECIO_CREDITO100_PASO)
@@ -92,10 +89,11 @@ export function bandaValida(valor: unknown): BandaIngreso | null {
     : null
 }
 
-/** USDT que cuestan `creditos` en la banda dada; sin banda, tarifa sin verificar. */
+/** USDT que cuestan `creditos` en la banda dada; exige una banda verificada. */
 export function usdtPorCreditos(creditos: number, banda: BandaIngreso | null): number {
   if (!Number.isFinite(creditos) || creditos < 0) return 0
-  const por100 = banda ? USDT_POR_100_CREDITOS[banda] : USDT_POR_100_CREDITOS_SIN_VERIFICAR
+  if (!banda) throw new Error('banda de ingreso requerida')
+  const por100 = USDT_POR_100_CREDITOS[banda]
   return Math.round(((por100 * creditos) / 100) * 100) / 100
 }
 
@@ -103,17 +101,18 @@ export function usdtPorCreditos(creditos: number, banda: BandaIngreso | null): n
  * USDT por 100 créditos según la banda que publica learn.tg (`gniBand` +
  * `bandCutsVersion`, learn.tg R-#312/R-#313). El precio sale de `promedioBanda ÷ 25.541,21`
  * cuando learn.tg publica el promedio de la banda; si no, se usa la tabla de respaldo.
- * Si la versión de los cortes no es la que esta tabla conoce, **no se aplica una banda
- * vieja en silencio**: se cobra la tarifa sin verificar hasta revisar la tabla
- * (VISION.md §7, R-#72).
+ * Solo compran billeteras verificadas con una banda y una versión de cortes conocidas:
+ * sin banda o con cortes de otra versión falla cerrado, nunca aplica una banda vieja en
+ * silencio (VISION.md §5, R-#72).
  */
 export function precioCredito100(
   banda: BandaIngreso | null,
   bandCutsVersion: number | null | undefined,
   promedioBanda: number | null | undefined = null,
 ): number {
-  if (!banda || bandCutsVersion !== BANDAS_CORTES_VERSION) {
-    return USDT_POR_100_CREDITOS_SIN_VERIFICAR
+  if (!banda) throw new Error('banda de ingreso requerida')
+  if (bandCutsVersion !== BANDAS_CORTES_VERSION) {
+    throw new Error('versión de cortes de GNI no soportada')
   }
   if (typeof promedioBanda === 'number' && promedioBanda > 0) {
     return precioDesdePromedioGni(promedioBanda)
@@ -141,9 +140,9 @@ export function reglaCompra(
   banda: BandaIngreso | null,
   bandCutsVersion: number | null | undefined,
 ): string {
-  if (!banda) return 'compra:sin_verificar'
+  if (!banda) throw new Error('banda de ingreso requerida')
   if (bandCutsVersion !== BANDAS_CORTES_VERSION) {
-    return `compra:sin_verificar:cortes:${bandCutsVersion ?? 'desconocidos'}`
+    throw new Error('versión de cortes de GNI no soportada')
   }
   return `compra:banda:${banda}@${BANDAS_CORTES_VERSION}`
 }

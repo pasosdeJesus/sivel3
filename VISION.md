@@ -62,9 +62,11 @@ blockchain.
   changes and case details while it stays anonymous; when either allowance is
   spent, the site asks for a wallet. No credits.
 - **General public (with an unverified wallet)**: full access with a free 
-  monthly credit allowance. 
+  monthly credit allowance; cannot buy credits (buying credits requires
+  learn.tg verification).
 - **General public (with a verified wallet)**: full access with a welcome 
-  bonus of credits and a free monthly credit allowance.
+  bonus of credits and a free monthly credit allowance; can buy credits at
+  their income-band price.
 - **Citizens (reporters and reviewers)**: any wallet, verified or not, can 
   propose pre-alerts (to preserve anonymous reporting). Buying a pre-alert 
   (either their own in the priority window or one in the general market)
@@ -194,9 +196,8 @@ with separate balances per region.
 The percentages in the following table apply to **what is raised by 
 buying credits** (and, when they exist, by subscriptions): it is the new 
 money entering sivel.xyz. They do **not** apply to regional donations or 
-to the SLEARN reserve. Buying a pre-alert, a case sheet, an export or a 
-consultation day consumes credits that were already bought; it does 
-not distribute money again.
+to the SLEARN reserve. Buying a pre-alert, a case sheet or an export consumes
+credits that were already bought; it does not distribute money again.
 
 | Recipient | Percentage of credit purchases | Notes |
 | :---- | :---- | :---- |
@@ -226,9 +227,11 @@ Technical details are in doc/design.md.
 
 ## 6. Sustainability
 
-- **Buying credits with USDT will be the real money intake.** The operational 
-  requirements for enabling purchases are documented in `doc/design.md` and 
-  `doc/environments.md`.
+- **Buying credits with USDT will be the real money intake.** Buying credits
+  requires learn.tg verification, which provides the income band used to price
+  them; an unverified wallet keeps its free access and free monthly credits
+  without a purchase tariff. The operational requirements for enabling
+  purchases are documented in `doc/design.md` and `doc/environments.md`.
 - **The purchase price of the credit varies with the income band** published 
   by learn.tg, so lower-income countries pay less and **Colombia is the 
   reference price**. Operations cost the same credits worldwide and 
