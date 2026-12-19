@@ -133,6 +133,11 @@ eventos se certifica en la blockchain de Celo.
   micro-reparaciones a víctimas registradas en la plataforma. Reciben
   reconocimiento y créditos de cortesía.
 
+**Acceso por API:** el acceso por API no se ofrece actualmente. Está reservado
+para desarrollo futuro; investigadores o instituciones que necesiten acceso
+automatizado o masivo pueden escribir a info@pasosdeJesus.org para conversar
+sobre sus necesidades y posibles acuerdos.
+
 ## 4. Mercado de prealertas
 
 Las prealertas provienen de los ciudadanos (propuestas por URL o notas) y del

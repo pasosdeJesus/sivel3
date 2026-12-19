@@ -135,6 +135,10 @@ blockchain.
   micro-reparations to victims registered on the platform. They receive
   recognition and courtesy credits.
 
+**API access:** API access is not offered at this time. It is reserved for future
+development; researchers or institutions that need automated or bulk access can write
+to info@pasosdeJesus.org to discuss their needs and possible arrangements.
+
 ## 4. Pre-alert market
 
 Pre-alerts come from citizens (proposals by URL or notes) and from the external
