@@ -16,6 +16,7 @@ const control = {
   acreditacionInput: null as any,
   cola: 0,
   diezmosPendientes: 0,
+  tier: 'standard' as 'standard' | 'basic_researcher' | 'professional' | 'institutional',
 }
 
 vi.mock('@/.config/kysely.config', () => ({ newKyselyPostgresql: () => ({}) }))
@@ -40,6 +41,10 @@ vi.mock('@/lib/fondos', () => ({
     return { pagados: 0, pendientes: 0 }
   },
 }))
+vi.mock('@/lib/tiers', async () => {
+  const real = await vi.importActual<typeof import('@/lib/tiers')>('@/lib/tiers')
+  return { ...real, tierDeWallet: async () => control.tier }
+})
 vi.mock('@/lib/creditos', async () => {
   const real = await vi.importActual<typeof import('@/lib/creditos')>('@/lib/creditos')
   return {
@@ -79,6 +84,7 @@ describe('compra de créditos con USDT', () => {
     control.acreditacionInput = null
     control.cola = 0
     control.diezmosPendientes = 0
+    control.tier = 'standard'
   })
 
   afterEach(() => {
@@ -142,6 +148,44 @@ describe('compra de créditos con USDT', () => {
     expect(repetida.res.status).toBe(200)
     expect(repetida.body.duplicada).toBe(true)
     expect(repetida.body.saldo).toBe(200)
+  })
+
+  it('aplica el multiplicador del nivel profesional asignado por el servidor', async () => {
+    process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
+    control.identidad = { verificado: true, banda: 4, promedioBanda: 25541.21, bandCutsVersion: 1 }
+    control.tier = 'professional'
+    control.pago = { ok: true, monto: 2 }
+
+    const { res, body } = await comprar({ wallet: WALLET, txHash: TX })
+    expect(res.status).toBe(200)
+    // Precio base 1,00 × 1,25 = 1,25 USDT/100 → 2 USDT dan 160 créditos.
+    expect(body.creditos).toBe(160)
+    expect(body.tier).toBe('professional')
+    expect(body.precio_100_usdt).toBe(1.25)
+    expect(body.regla).toBe('compra:banda:4@1:rol:professional')
+    expect(control.acreditacionInput).toMatchObject({
+      motivo: 'compra',
+      creditos: 160,
+      regla: 'compra:banda:4@1:rol:professional',
+    })
+  })
+
+  it('ignora cualquier rol declarado por el cliente', async () => {
+    process.env.CREDITS_TREASURY_ADDRESS = '0x1111111111111111111111111111111111111111'
+    control.identidad = { verificado: true, banda: 4, promedioBanda: 25541.21, bandCutsVersion: 1 }
+    control.tier = 'standard'
+    control.pago = { ok: true, monto: 2 }
+
+    const { res, body } = await comprar({
+      wallet: WALLET,
+      txHash: TX,
+      rol: 'institutional',
+      tier: 'institutional',
+      country: 'XX',
+    })
+    expect(res.status).toBe(200)
+    expect(body.creditos).toBe(200)
+    expect(body.regla).toBe('compra:banda:4@1')
   })
 
   it('falla cerrado si los cortes de la banda no son la versión conocida', async () => {

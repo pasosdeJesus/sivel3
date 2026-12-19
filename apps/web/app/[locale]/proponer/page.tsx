@@ -13,7 +13,7 @@ const tS = {
     intro:
       'Paste the URL of a news story or your own notes describing an event of political violence. The documentation assistant reads it and creates a private pre-alert: only you see it until you decide to acquire it.',
     costNote:
-      'Sending costs 20 credits for the automatic analysis. If the agent fails, they are returned; if the result is “no case”, the 20 credits are non-refundable. If the model finds a case, you can acquire the pre-alert for 20 more credits during 24 hours; after that it goes to the market for 60 credits.',
+      'Sending costs 50 credits for the automatic analysis. If the agent fails or the case is duplicated, they are returned; if the result is “no case”, the 50 credits are non-refundable. If the model finds a case, you can acquire the pre-alert for 0 credits and convert it for 10 during 24 hours; after that it goes to the market for 50 credits.',
     modeUrl: 'News URL',
     modeNotas: 'My notes',
     urlLabel: 'URL of the news story',
@@ -25,16 +25,16 @@ const tS = {
     submitting: 'Analyzing… (this can take up to a minute)',
     success: 'Pre-alert ready',
     priorityHint:
-      'You have 24 h of priority to acquire it for 20 credits (only you see the case until then). If you do not acquire it, it moves to the market for 60 credits.',
-    acquire: 'Acquire pre-alert for 20 credits',
+      'You have 24 h of priority to acquire it for 0 credits and convert it for 10 (only you see the case until then). If you do not acquire it, it moves to the market for 50 credits.',
+    acquire: 'Acquire pre-alert (0 credits)',
     acquiring: 'Charging credits…',
     acquired: 'Pre-alert acquired. You can see and complete it in your dashboard.',
     release: 'No, move it to the market',
     releasing: 'Releasing…',
-    released: 'Pre-alert moved to the market (60 credits).',
+    released: 'Pre-alert moved to the market (50 credits).',
     noCaseTitle: 'No case was identified',
     noCase:
-      'The analysis used your 20 credits and is non-refundable. If you believe it is a case, send an appeal to the operator.',
+      'The analysis used your 50 credits and is non-refundable. If you believe it is a case, send an appeal to the operator.',
     appeal: 'Appeal to the operator',
     appealing: 'Sending appeal…',
     appealed: 'Appeal sent to the operator.',
@@ -51,7 +51,7 @@ const tS = {
     intro:
       'Pega el URL de una noticia o tus propios apuntes sobre un hecho de violencia política. El asistente de documentación lo lee y crea una prealerta privada: sólo tú la ves hasta que decidas adquirirla.',
     costNote:
-      'El envío cuesta 20 créditos por el análisis automático. Si el agente falla, se devuelven; si el resultado es «sin caso», los 20 créditos no son reembolsables. Si el modelo encuentra un caso, puedes adquirir la prealerta por 20 créditos más durante 24 horas; después pasa al mercado por 60 créditos.',
+      'El envío cuesta 50 créditos por el análisis automático. Si el agente falla o el caso ya está duplicado, se devuelven; si el resultado es «sin caso», los 50 créditos no son reembolsables. Si el modelo encuentra un caso, puedes adquirir la prealerta por 0 créditos y convertirla por 10 durante 24 horas; después pasa al mercado por 50 créditos.',
     modeUrl: 'URL de noticia',
     modeNotas: 'Mis notas',
     urlLabel: 'URL de la noticia',
@@ -63,16 +63,16 @@ const tS = {
     submitting: 'Analizando… (puede tardar hasta un minuto)',
     success: 'Prealerta lista',
     priorityHint:
-      'Tienes 24 h de prioridad para adquirirla por 20 créditos (sólo tú ves el caso hasta entonces). Si no la adquieres, pasa al mercado por 60 créditos.',
-    acquire: 'Adquirir prealerta por 20 créditos',
+      'Tienes 24 h de prioridad para adquirirla por 0 créditos y convertirla por 10 (sólo tú ves el caso hasta entonces). Si no la adquieres, pasa al mercado por 50 créditos.',
+    acquire: 'Adquirir prealerta (0 créditos)',
     acquiring: 'Cobrando créditos…',
     acquired: 'Prealerta adquirida. Puedes verla y completarla en tu tablero.',
     release: 'No, pasarla al mercado',
     releasing: 'Liberando…',
-    released: 'Prealerta pasada al mercado (60 créditos).',
+    released: 'Prealerta pasada al mercado (50 créditos).',
     noCaseTitle: 'No se identificó un caso',
     noCase:
-      'El análisis consumió tus 20 créditos y no es reembolsable. Si crees que sí es un caso, envía una apelación al operador.',
+      'El análisis consumió tus 50 créditos y no es reembolsable. Si crees que sí es un caso, envía una apelación al operador.',
     appeal: 'Enviar apelación al operador',
     appealing: 'Enviando apelación…',
     appealed: 'Apelación enviada al operador.',

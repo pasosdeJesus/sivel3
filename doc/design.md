@@ -63,23 +63,23 @@ those are authoritative.
 | Credits, quotas and paid operations | Implemented | `credit_ledger` via `lib/cobros.ts`; gas schedule; 100-credit monthly allowance;  structured case, JSON/XRLAT export, filter changes |
 | SBT credentials | Implemented | `PasosDeJesusCredentials` ERC-1155; metadata, breakdown, leaderboard and wallet profile (`apps/web/doc/sbts.md`) |
 | Regional donations and SLEARN cashback | Implemented | `POST /api/donations/assign`: 90% to `SIVeL3RegionalDonationV2`, 10% to SLEARN (22:1); regional balances are kept separate per region inside the contract |
-| Unified tithe and transparency | Implemented | Current code: 5% church + 5% Restoration Fund obligations in `tithe_transfer`, pending retries, `GET /api/transparency/tithe` without `source_tx_hash` |
-| 10% + 10% tithe and 30% regional share | Pending | `VISION.md` §5 target: 10% church, 10% Restoration Fund, 30% to regional funds; the current tithe is 5% + 5% and the credit-purchase share is not automated |
+| Unified tithe and transparency | Implemented | Current code: 10% church + 10% Restoration Fund obligations in `tithe_transfer`, pending retries, `GET /api/transparency/tithe` without `source_tx_hash` |
+| 10% + 10% tithe and 30% regional share | Implemented | 10% church, 10% Restoration Fund and 30% regional share per verified credit purchase (`regional_share_transfer`); pending rows retried by `POST /api/regions/payouts/process` |
 | Victim accreditation and fund | Implemented | Keyed by `person_id`, free detail of cases where the person is a victim, USDT welcome payout/queue in `victim_fund_payout` |
-| Victim learn.tg verification prerequisite | Pending | `VISION.md` §3.1 requires the wallet to be verified in learn.tg before accreditation; current accreditation does not enforce it |
-| Verified-wallet welcome bonus in credits | Pending implementation | `VISION.md` §3.1; the 400-credit bonus is defined in §1/§3.1 but the code does not credit it yet |
-| Regional fund rewards and documenter compensation | Pending | `VISION.md` §3.1/§4/§5: USDT from the regional fund, with credits fallback; documenter per-case payment 7 − score USDT from an alert (score 5 → 2 USDT, score 3 → 4 USDT) or 6 USDT from a pre-alert, capped monthly by the stipend (initially 300 USDT); current code pays citizen rewards in ledger credits and documenters a 4,000-credit monthly stipend |
+| Victim learn.tg verification prerequisite | Implemented | `VISION.md` §3.1 requires the wallet to be verified in learn.tg before accreditation; `POST /api/victims/accreditation` rejects unverified wallets with `403 missing_claim:passport_consistent` |
+| Verified-wallet welcome bonus in credits | Implemented | `VISION.md` §3.1; a verified wallet receives the one-time 400-credit bonus when querying `GET /api/credits/balance` (idempotent reference `bienvenida:<wallet>`) |
+| Regional fund rewards and documenter compensation | Implemented (code and tests) | `VISION.md` §3.1/§4/§5: USDT from the regional fund (`withdraw` of `SIVeL3RegionalDonationV2`) with credits fallback; documenter per-case payment 7 − score USDT from an alert (score 5 → 2 USDT, score 3 → 4 USDT) or 6 USDT from a pre-alert, capped monthly by the stipend (300 USDT by default); auditable in `regional_payout`, pending retries via `POST /api/regions/payouts/process`; small testnet payout still pending operator validation |
 | Site session and requirement matrix | Implemented | SIWE `sivel3_sesion`, learn.tg claims, signed purchases and documenter signatures; credit purchases require the buyer EIP-191 signature |
 | USDT credit purchase | Implemented, hidden | `POST /api/credits/purchase`; operator-gated via `TEST_BUY_CREDITS` / `SIVEL3_PURCHASE_WALLETS` until enabled; requires learn.tg verification and a valid income band; no unverified tariff |
-| On-chain pre-alert purchase (1 USDT) | Legacy, feature to be removed from sources | Retired in favour of the credit ledger; the `tx_hash` path (`prealerta:legacy_usdt`) remains in the source only until it is removed |
-| Direct citizen pre-alerts (without an existing pre-alert) | Planned | No endpoint or flow yet; https://gitlab.com/pasosdeJesus/sivel3/-/issues/50 |
-| Country/role multipliers | Planned | No multiplier is applied yet (see §4) |
-| Monthly income cap and surplus redistribution | Planned | $1,500/month cap and redistribution policy target, not implemented; https://gitlab.com/pasosdeJesus/sivel3/-/issues/75 |
-| Citizen propose (anonymous) vs. buy (verified) | Partially implemented | Propose is anonymous (any wallet); buying a pre-alert and receiving USDT rewards requires learn.tg verification, which is not enforced yet for buyers (see "Victim learn.tg verification prerequisite" and "Regional fund rewards") |
+| On-chain pre-alert purchase (1 USDT) | Removed | Retired in favour of the credit ledger; `POST /api/pre-alerts/:id/buy` rejects `tx_hash` with `410 legado_eliminado` |
+| Direct citizen pre-alerts (without an existing pre-alert) | Implemented | `POST /api/propuestas` creates the signed direct proposal with encrypted notes, 50-credit analysis, refunds and 24 h priority |
+| Country/role multipliers | Implemented | Server-side `professional_tier` assigned by the operator (`standard`, `basic_researcher`, `professional`, `institutional`) multiplies the USDT price per 100 credits; the income band already captures country differences without receiving the country (`GET /api/credits/price`) |
+| Monthly income cap and surplus redistribution | Implemented (code and tests) | `income_cap_period`/`income_cap_transfer`: monthly base from `credit_ledger.usdt_micro`, 30% PdJ capped at $1,500, surplus split equally among Restoration, Church and each active region; `POST /api/credits/cap/process` and `GET /api/transparency/income-cap`; 20% CINEP distribution still operator-manual |
+| Citizen propose (anonymous) vs. buy (verified) | Implemented | Propose is anonymous (any wallet); buying a pre-alert fails closed without learn.tg verification, and USDT rewards fall back to credits when the wallet is unverified or the regional fund lacks USDT |
 
 ## 2. Pre-alert market and proposals
 
-A pre-alert moves from proposal to published case in these stages. The reward is paid **once**, when a documenter scores the alert 2–5: in USDT from the regional fund (2–5 USDT, equal to the score), or the equivalent in credits if the fund lacks USDT. The current implementation credits `score × 100` (200–500) ledger credits; the credit equivalence is pending definition.
+A pre-alert moves from proposal to published case in these stages. The reward is paid **once**, when a documenter scores the alert 2–5: in USDT from the regional fund (2–5 USDT, equal to the score), or the equivalent in credits if the fund lacks USDT (the documented fallback is `score × 100`, 200–500 credits).
 
 ### 2.1 Stages
 
@@ -135,7 +135,7 @@ flowchart TD
 | **View a pre-case** | **60 credits** | Anyone can see the full details |
 | **Acquire a pre-case (verifier only)** | **0 credits** (initially) | Verifier acquires the pre-case |
 | **View a published case** | **10 credits** | Anyone can see the full details |
-| **Reward for a verified alert** | **2–5 USDT from the regional fund** (credits fallback) | USDT amount equals the score (2–5 USDT); if the fund lacks USDT, the equivalent in credits (current code: score × 100, 200–500) |
+| **Reward for a verified alert** | **2–5 USDT from the regional fund** (credits fallback) | USDT amount equals the score (2–5 USDT); if the fund lacks USDT, the equivalent in credits (credits fallback: score × 100, 200–500) |
 
 ### 2.4 Rules
 
@@ -200,14 +200,23 @@ Inspired by EVM gas: each operation has a cost measured by the resource it consu
 
 ### Credit purchase pricing
 
-The credit purchase price varies with the income band published by learn.tg (`gniBand` + `bandCutsVersion`): the price is `gniBandAverage ÷ 25,541.21` USDT per 100 credits, rounded to 0.05 and floored at 0.10. With 2026-11 data this gives 0.10 · 0.15 · 0.35 · 1.00 · 2.75. There is no unverified tariff: purchases require learn.tg verification and a valid band.
+The credit purchase price varies with the income band published by learn.tg (`gniBand` + `bandCutsVersion`): the base price is `gniBandAverage ÷ 25,541.21` USDT per 100 credits, rounded to 0.05 and floored at 0.10. With 2026-11 data this gives 0.10 · 0.15 · 0.35 · 1.00 · 2.75. A server-assigned professional tier multiplies that base price: `standard` and `basic_researcher` × 1.00, `professional` × 1.25, `institutional` × 1.50, rounded to 0.05; the tier comes from `professional_tier` (operator-managed) and the rule stored is `compra:banda:N@V:rol:<tier>` when not standard. The client never declares role, tier or country. There is no unverified tariff: purchases require learn.tg verification and a valid band.
 
-`gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never receives the country or the exact GNI. The divisor is the band-4 average, chosen so that Colombia pays 1.00 USDT per 100 credits. Operations cost the same credits worldwide. The reward for a verified alert is paid in USDT from the regional fund and equals the score (2–5 USDT), or the equivalent in credits if the fund lacks USDT (current code: score × 100 credits, 200–500). The USDT from buying credits is what is split according to the table in `VISION.md` §5.
+| Tier (`professional_tier.tier`) | Multiplier | Role / audience |
+|---|---|---|
+| `standard` | ×1.00 | Default wallet (no assigned tier) |
+| `basic_researcher` | ×1.00 | Verified basic researcher |
+| `professional` | ×1.25 | Verified professional (NGOs, security companies) |
+| `institutional` | ×1.50 | Verified institutional representative |
+
+`GET /api/credits/price?wallet=0x...` returns the band, tier, multiplier, price per 100 credits and rule before purchase; `POST /api/credits/tier` with `x-credits-secret` assigns or revokes the tier.
+
+`gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never receives the country or the exact GNI. The divisor is the band-4 average, chosen so that Colombia pays 1.00 USDT per 100 credits. Operations cost the same credits worldwide. The reward for a verified alert is paid in USDT from the regional fund and equals the score (2–5 USDT), or the equivalent in credits if the fund lacks USDT (score × 100 credits, 200–500). The USDT from buying credits is what is split according to the table in `VISION.md` §5.
 
 
 ## 5. Victim fund
 
-The Restoration Fund receives the **10%** share of credit purchase income (`VISION.md` §5; the current code still transfers 5% until the aligned requirement lands) and also funds victim support. An accredited victim (verified in learn.tg first) receives a welcome payout of up to 5 USDT by default (`VICTIM_FUND_PAYOUT_USDT`, the configured value is capped at 5 USDT); if the fund has balance, the payout is sent when the victim is accredited. If the fund is short or its key is not configured, the victim waits in the `victim_fund_payout` queue. The queue is retried when the fund receives new income, on the next accreditation, or through `POST /api/victims/fund/process` with `x-credits-secret`. Stale claims in `pagando` are recovered after a timeout by checking the transaction hash. The **welcome bonus in credits (400 credits)** applies to verified wallets in learn.tg (see §1), not to accredited victims; accredited victims receive the USDT payout described above.
+The Restoration Fund receives the **10%** share of credit purchase income (`VISION.md` §5) and also funds victim support. An accredited victim (verified in learn.tg first) receives a welcome payout of up to 5 USDT by default (`VICTIM_FUND_PAYOUT_USDT`, the configured value is capped at 5 USDT); if the fund has balance, the payout is sent when the victim is accredited. If the fund is short or its key is not configured, the victim waits in the `victim_fund_payout` queue. The queue is retried when the fund receives new income, on the next accreditation, or through `POST /api/victims/fund/process` with `x-credits-secret`. Stale claims in `pagando` are recovered after a timeout by checking the transaction hash. The **welcome bonus in credits (400 credits)** applies to verified wallets in learn.tg (see §1), not to accredited victims; accredited victims receive the USDT payout described above.
 
 Implementation details, migrations and invariants are in the corresponding requirements and in `lib/fondos.ts`.
 
@@ -220,30 +229,39 @@ Implementation details, migrations and invariants are in the corresponding requi
 - `SIVeL3RegionalDonationV2` is the regional donation contract with separate balances per
   region. Its target income is 90% of its regional donations plus its share of the 30% of
   credit purchases; its two outflows are citizen alert rewards and documenter
-  stipends/compensation. Currently the code only tracks donation balances (90% region /
-  10% SLEARN) and reserves them for regional documenter stipends; the credit-purchase share
-  and USDT payouts are pending.
+  stipends/compensation. The code tracks donation balances (90% region / 10% SLEARN), distributes the 30%
+  regional share of every verified credit purchase (`regional_share_transfer`,
+  `registrarParticipacionRegionalCompra`) and pays rewards/compensation from the
+  regional balances (`lib/fondosRegionales.ts`).
 - **Unified tithe implementation (2026-12-16):** each verified credit purchase records two
   idempotent obligations in `tithe_transfer` (one per `(source tx, kind)`) and attempts
   their transfer from the treasury (`CREDITS_TREASURY_PRIVATE_KEY`, falling back to
-  `PRIVATE_KEY`, whose derived address must match `CREDITS_TREASURY_ADDRESS`): the current
-  code sends **5% to learn.tg's church fund wallet** (`LEARNTG_CHURCH_FUND_ADDRESS`,
-  address only) and **5% to the Restoration Fund wallet** derived from
-  `RESTORATION_FUND_PRIVATE_KEY`. `VISION.md` §5 now targets **10% to each**. If an
+  `PRIVATE_KEY`, whose derived address must match `CREDITS_TREASURY_ADDRESS`): the code
+  sends **10% to learn.tg's church fund wallet** (`LEARNTG_CHURCH_FUND_ADDRESS`,
+  address only) and **10% to the Restoration Fund wallet** derived from
+  `RESTORATION_FUND_PRIVATE_KEY`, matching `VISION.md` §5. If an
   address or key is missing or the transfer fails, the row stays `pendiente` and the
   purchase is never lost. Pending tithe rows are retried on the next credit purchase and
   through `POST /api/credits/tithe/process` with `x-credits-secret`; stale claims in
   `enviando` are recovered after a timeout by checking the transaction hash. Regional
   donations keep their 10% SLEARN + 90% region split and do not enter the tithe.
-- The **cap mechanism** in `VISION.md` §5 (redistribution of the excess over $1,500
-  USD/month for PdJ) is a policy target and is not implemented yet; see
-  https://gitlab.com/pasosdeJesus/sivel3/-/issues/75.
-- Citizen rewards are currently credited in the ledger (200–500 credits per verified
-  alert), with no on-chain transaction and without touching `SIVeL3RewardEscrow`.
-  `VISION.md` §3.1/§4/§5 targets USDT rewards from the regional fund, with credits as
-  fallback when the fund lacks USDT; the USDT amount equals the score (2–5 USDT; see §2
-  and §4) and implementation is pending in a requirement.
-- **Documenter compensation** is currently a 4,000-credit monthly stipend. `VISION.md` §3.2 targets USDT compensation from the regional fund: per case, 7 − score USDT when the documenter uses an alert to convert it into a pre-case (score 5 pays 2 USDT, score 3 pays 4 USDT) and 6 USDT when the documenter uses a pre-alert; the monthly payment is the minimum of the stipend and the month's per-case payments, with the stipend initially set at 300 USDT and potentially varying by region in the future. Citizens separately pay credits to build a pre-alert from a URL or notes; if the regional fund lacks USDT, documenters receive the equivalent in credits.
+- **Monthly cap mechanism (R-#75):** `lib/topeIngresos.ts` computes each UTC month
+  from `credit_ledger.usdt_micro` (`reason='compra'`), applies the 30% nominal PdJ
+  share, caps it at $1,500 USD (`INCOME_CAP_USD`) and splits any surplus equally
+  among Restoration, Church and each active region in `income_cap_period` /
+  `income_cap_transfer`. `POST /api/credits/cap/process` runs it idempotently and
+  `GET /api/transparency/income-cap` exposes the audit; the 20% CINEP share remains
+  an operator-manual distribution.
+- **Citizen rewards (R-#78):** a verified alert scored 2–5 pays 2–5 USDT from the
+  region's `SIVeL3RegionalDonationV2` balance (`withdraw`) recorded in
+  `regional_payout`; if the wallet is not verified in learn.tg, the fund lacks
+  USDT or `REGIONAL_FUND_PRIVATE_KEY` is missing, the equivalent `score × 100`
+  credits are credited idempotently. `SIVeL3RewardEscrow` is not used.
+- **Documenter compensation (R-#78):** per case, 7 − score USDT from an alert or
+  6 USDT from a pre-alert, capped monthly by the stipend (`DOCUMENTER_STIPEND_USDT`,
+  300 USDT by default); it uses the same regional-fund/credits fallback and is
+  retried by `POST /api/regions/payouts/process`. The historical 4,000-credit
+  monthly stipend endpoint remains as the legacy credits fallback.
 
 
 ## 7. Export and license
@@ -267,6 +285,7 @@ wallet-scoped idempotent reference).
   per call unless an `idempotency-key` is sent.
 - **Tithe transparency**: `GET /api/transparency/tithe` exposes `tithe_transfer` rows
   (amount, destination, status and transfer hash; never `source_tx_hash`), with no personal
-  data. The current endpoint reports 5% church + 5% Restoration; `VISION.md` §5 targets
-  10% + 10% (pending).
+  data. The endpoint reports 10% church + 10% Restoration; regional payouts and the
+  30% regional share are exposed by `GET /api/transparency/regional-funds`, and the
+  income cap by `GET /api/transparency/income-cap`.
 - API endpoints (not offered at this time): the API endpoints (/api/v1/cases, api-pack, and any other API-level access) are disabled for now. Researchers or institutions that need API-level access can write to info@pasosdeJesus.org to discuss their needs.

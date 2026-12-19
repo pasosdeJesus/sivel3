@@ -2,10 +2,10 @@
 //
 // Comprobaciones de sólo lectura para el contrato público de las rutas que no
 // gastan créditos ni modifican datos:
-//   - /api/transparency/tithe es público, porcentajes 5/5, tope de `limit` 500,
+//   - /api/transparency/tithe es público, porcentajes 10/10, tope de `limit` 500,
 //     cacheable y sin `source_tx_hash`;
 //   - las rutas retiradas (consulta_dia, exportación legada) responden 404;
-//   - los procesos de diezmo y fondo exigen secreto de operador (401/503, nunca 200/500);
+//   - los procesos de diezmo, fondo, pagos regionales y tope exigen secreto de operador (401/503, nunca 200/500);
 //   - la acreditación de víctimas valida la billetera y exige firma del documentador;
 //   - los GET de créditos validan la billetera y no exponen datos personales;
 //   - structured/export exigen billetera (402) y validan el formato (400);
@@ -51,7 +51,7 @@ async function main() {
   // ── Transparencia del diezmo ──
   await espera('/api/transparency/tithe?limit=1', 200, (j, res) => {
     if (!j || typeof j !== 'object') return 'cuerpo no es JSON'
-    if (j.porcentajes?.church !== 5 || j.porcentajes?.restoration !== 5) {
+    if (j.porcentajes?.church !== 10 || j.porcentajes?.restoration !== 10) {
       return `porcentajes inesperados: ${JSON.stringify(j.porcentajes)}`
     }
     if (!Array.isArray(j.transferencias)) return 'falta el arreglo "transferencias"'
@@ -73,6 +73,9 @@ async function main() {
   await espera('/api/transparency/tithe?limit=999999', 200, (j) =>
     j?.limit === 500 ? null : `esperaba limit 500, llegó ${j?.limit}`,
   )
+  await espera('/api/transparency/regional-funds?limit=1', 200, (j) =>
+    Array.isArray(j?.pagos) && j?.limit === 1 ? null : `respuesta inesperada: ${JSON.stringify(j).slice(0, 160)}`,
+  )
 
   // ── Rutas retiradas ──
   await espera('/api/cases/999999/estructurado', 404)
@@ -84,6 +87,8 @@ async function main() {
   // ── Procesos de operador: nunca abiertos ──
   await rechazaPost('/api/credits/tithe/process', [503, 401])
   await rechazaPost('/api/victims/fund/process', [503, 401])
+  await rechazaPost('/api/regions/payouts/process', [503, 401])
+  await rechazaPost('/api/credits/cap/process', [503, 401])
 
   // ── Acreditación de víctimas ──
   await espera('/api/victims/accreditation?wallet=nope', 400, (j) =>
@@ -99,6 +104,9 @@ async function main() {
     wallet: WALLET,
     person_id: 1,
   })
+  await espera('/api/victims/anonymization?person_id=1', 200, (j) =>
+    typeof j?.activa === 'boolean' ? null : 'falta "activa" booleano',
+  )
 
   // ── Créditos: validación de billetera y estado de sólo lectura ──
   await espera('/api/credits/balance?wallet=nope', 400)

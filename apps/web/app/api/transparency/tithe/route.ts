@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const transferencias = await diezmosPublicos(newKyselyPostgresql(), limit)
     return NextResponse.json(
       {
-        porcentajes: { church: 5, restoration: 5 },
+        porcentajes: { church: 10, restoration: 10 },
         limit,
         transferencias,
       },

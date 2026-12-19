@@ -62,7 +62,6 @@ export const MATRIZ: Record<Accion, EntradaMatriz> = {
   'prealerta:listar': { requisitos: ['none'] },
   'prealerta:comprar': {
     requisitos: ['wallet', 'claim:passport_consistent'],
-    alNoSaber: 'degradar',
   },
   'prealerta:convertir': { requisitos: ['wallet'] },
   'prealerta:publicar': { requisitos: ['documenter'] },

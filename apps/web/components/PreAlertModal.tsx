@@ -192,7 +192,7 @@ export function PreAlertModal({
 
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">
-                    {t('price')}: {preAlert.price_credits ?? 100} créditos
+                    {t('price')}: {preAlert.price_credits ?? 50} créditos
                   </span>
                   <Button
                     size="sm"

@@ -22,10 +22,10 @@ import {
 
 /**
  * `POST /api/propuestas` — propuesta de ciudadano (R-#72): un URL de noticia o
- * notas propias se cobran 20 créditos por el análisis automático con el agente
+ * notas propias se cobran 50 créditos por el análisis automático con el agente
  * (si el agente falla o el caso ya está duplicado se devuelven; si resulta `sin_caso`
  * no se devuelven) y se convierten en un **borrador** de prealerta que sólo ve su autor,
- * con 24 h de prioridad para adquirirlo por 20 créditos adicionales.
+ * con 24 h de prioridad para adquirirlo por 0 créditos y convertirlo por 10 más.
  *
  * El ciudadano firma `propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}` con su
  * billetera (cabeceras `X-Citizen-*`); el sitio verifica la firma, pide el texto y

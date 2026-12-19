@@ -103,15 +103,15 @@ describe('lib/requisitos (matriz §2.5)', () => {
     expect(mocks.verificarEnLearnTg).not.toHaveBeenCalled()
   })
 
-  it('sin sesión usa el canal viejo y, si no confirma, degrada sin cambiar quién compra', async () => {
+  it('sin sesión usa el canal viejo y falla cerrado si no confirma', async () => {
     mocks.verificarEnLearnTg.mockResolvedValueOnce(true)
     const confirmada = await guardia('prealerta:comprar', { wallet: WALLET })
     expect(confirmada).toMatchObject({ ok: true, degradados: [] })
     expect(mocks.verificarEnLearnTg).toHaveBeenCalledWith(WALLET)
 
     mocks.verificarEnLearnTg.mockResolvedValueOnce(false)
-    const degradada = await guardia('prealerta:comprar', { wallet: WALLET })
-    expect(degradada).toMatchObject({ ok: true, degradados: ['claim:passport_consistent'] })
+    const cerrada = await guardia('prealerta:comprar', { wallet: WALLET })
+    expect(cerrada).toMatchObject({ ok: false, status: 403, code: 'claims_stale' })
   })
 
   it('con política de cerrar, un reclamo sin resolver responde claims_stale', async () => {
@@ -126,7 +126,7 @@ describe('lib/requisitos (matriz §2.5)', () => {
       wallet: WALLET,
       sesion: sesionVigente({ passport_consistent: true }, OTRA),
     })
-    expect(resultado).toMatchObject({ ok: true, degradados: ['claim:passport_consistent'] })
+    expect(resultado).toMatchObject({ ok: false, status: 403, code: 'claims_stale' })
   })
 
   it('reclamos vencidos sin emisor no cuentan como sí', async () => {
@@ -137,6 +137,6 @@ describe('lib/requisitos (matriz §2.5)', () => {
       claimsAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
     }
     const resultado = await guardia('prealerta:comprar', { wallet: WALLET, sesion: vieja })
-    expect(resultado).toMatchObject({ ok: true, degradados: ['claim:passport_consistent'] })
+    expect(resultado).toMatchObject({ ok: false, status: 403, code: 'claims_stale' })
   })
 })

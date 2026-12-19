@@ -12,7 +12,7 @@ import { cobrarOperacion } from '@/lib/cobros'
 import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { leerSesion } from '@/lib/sesion'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
-import { esVictimaDeCaso } from '@/lib/victimas'
+import { esVictimaDeCaso, personasAnonimizadas } from '@/lib/victimas'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
 
 /**
@@ -173,6 +173,7 @@ export async function GET(
         )
         .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'a.categoria_id')
         .select([
+          'v.persona_id as persona_id',
           sql<string>`trim(both ' ' from p.apellidos || ' ' || p.nombres)`.as('nombre'),
           sql<string>`coalesce(string_agg(distinct cat.nombre, ', ' order by cat.nombre), '')`.as(
             'categorias',
@@ -183,8 +184,12 @@ export async function GET(
         .orderBy('p.apellidos')
         .orderBy('p.nombres')
         .execute()
+      const ids = filas
+        .map((f) => Number((f as any).persona_id))
+        .filter((id) => Number.isInteger(id) && id > 0)
+      const anonimizadas = ids.length > 0 ? await personasAnonimizadas(db, ids) : new Set<number>()
       victimas = filas.map((f) => ({
-        nombre: f.nombre ?? '',
+        nombre: anonimizadas.has(Number((f as any).persona_id)) ? '' : f.nombre ?? '',
         categorias: String(f.categorias || '')
           .split(', ')
           .map((c) => c.trim())

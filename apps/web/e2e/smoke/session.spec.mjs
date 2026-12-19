@@ -9,7 +9,7 @@
 // Y comprueba la matriz de requisitos en su lado seguro: comprar una prealerta que no
 // existe **sin sesión** no se bloquea por reclamo (`https://gitlab.com/pasosdeJesus/m/-/work_items/78` §2.5).
 // La firma EIP-191 del comprador se exige antes de buscar la prealerta, así que la
-// petición sin firma termina en 401 `sin_firma` (nunca en 403 por la matriz).
+// petición sin firma termina en 401 `sin_firma` si la billetera está verificada en learn.tg, o en 403 de reclamo si no lo está.
 //
 //   SITE_URL=https://sivel.xyz:9001 make test-smoke
 import { fail, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'

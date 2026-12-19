@@ -9,9 +9,9 @@ import { USDT_ADDRESS } from '@/lib/contractAddresses'
 // R-#19, VISION.md §6).
 //
 // Al verificar una compra de créditos:
-//  - 5% va a la billetera del fondo de iglesias de learn.tg
+//  - 10% va a la billetera del fondo de iglesias de learn.tg
 //    (`LEARNTG_CHURCH_FUND_ADDRESS`, sólo se necesita la dirección);
-//  - 5% va a la billetera del Fondo de Restauración, derivada de
+//  - 10% va a la billetera del Fondo de Restauración, derivada de
 //    `RESTORATION_FUND_PRIVATE_KEY` (la llave también firma los desembolsos a
 //    víctimas acreditadas).
 // Las transferencias salen de la tesorería (`CREDITS_TREASURY_PRIVATE_KEY` o,
@@ -22,10 +22,10 @@ import { USDT_ADDRESS } from '@/lib/contractAddresses'
 // Una víctima acreditada recibe el desembolso de bienvenida (5 USDT por omisión,
 // `VICTIM_FUND_PAYOUT_USDT`) desde el Fondo de Restauración; si no hay saldo o
 // llave queda en `victim_fund_payout` en fila de espera. La cola se reintenta al
-// recibir el 5% de una compra de créditos y al acreditar a otra víctima.
+// recibir el 10% de una compra de créditos y al acreditar a otra víctima.
 
-export const PORCENTAJE_IGLESIAS = 5
-export const PORCENTAJE_RESTAURACION = 5
+export const PORCENTAJE_IGLESIAS = 10
+export const PORCENTAJE_RESTAURACION = 10
 export const MICRO_USDT = 1_000_000
 export const VICTIM_PAYOUT_USDT_DEFAULT = 5
 export const VICTIM_PAYOUT_USDT_MAX = 5
@@ -123,7 +123,7 @@ export interface FondosDeps {
 
 const RECLAMO_TIMEOUT_MS = 15 * 60_000
 
-async function transferirUsdtDefault(opciones: TransferenciaFondo): Promise<string> {
+export async function transferirUsdtDefault(opciones: TransferenciaFondo): Promise<string> {
   const chain = cadena()
   const rpc = rpcUrl()
   const account = privateKeyToAccount(opciones.privateKey)
@@ -347,7 +347,7 @@ async function recuperarDiezmosAtascados(
 }
 
 /**
- * Registra y, cuando hay llaves/direcciones, transfiere el 5% a iglesias y el 5%
+ * Registra y, cuando hay llaves/direcciones, transfiere el 10% a iglesias y el 10%
  * al Fondo de Restauración de una compra de créditos. Idempotente por
  * `(source_tx_hash, kind)`: repetir la misma transacción no crea otra obligación
  * ni vuelve a pagar una ya `enviada`.

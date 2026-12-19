@@ -50,7 +50,7 @@ describe('lib/filtros — cuota anónima y cobro con billetera (VISION.md §5)',
   })
 
   it('con billetera cobra 2 créditos por cambio con regla versionada', async () => {
-    mocks.cobrarOperacion.mockResolvedValueOnce({ ok: true, saldo: 98, regla: 'filtro:v2' })
+    mocks.cobrarOperacion.mockResolvedValueOnce({ ok: true, saldo: 98, regla: 'filtro:v3' })
     const resultado = await consumir({ wallet: WALLET, ip: '203.0.113.7' })
     expect(resultado).toEqual({ permitido: true, wallet: WALLET, saldo: 98 })
     expect(mocks.consumirVista).not.toHaveBeenCalled()
@@ -60,13 +60,13 @@ describe('lib/filtros — cuota anónima y cobro con billetera (VISION.md §5)',
       wallet: WALLET,
       creditos: 2,
       motivo: 'filtro',
-      regla: 'filtro:v2',
+      regla: 'filtro:v3',
     })
     expect(opciones.referencia).toMatch(/^filtro:0x84272a/)
   })
 
   it('sin saldo responde creditos_insuficientes con el costo', async () => {
-    mocks.cobrarOperacion.mockResolvedValueOnce({ ok: false, saldo: 1, regla: 'filtro:v2' })
+    mocks.cobrarOperacion.mockResolvedValueOnce({ ok: false, saldo: 1, regla: 'filtro:v3' })
     const resultado = await consumir({ wallet: WALLET, ip: '203.0.113.7' })
     expect(resultado).toEqual({
       permitido: false,

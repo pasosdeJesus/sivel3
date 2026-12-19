@@ -173,7 +173,7 @@ function depsFalso(opciones: { saldo?: () => bigint } = {}) {
   return { deps, transferencias }
 }
 
-describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
+describe('diezmo del 10% a iglesias y 10% al Fondo de Restauración', () => {
   beforeEach(() => {
     process.env[CHURCH_FUND_ENV] = IGLESIAS
     process.env[RESTORATION_FUND_KEY_ENV] = LLAVE_FONDO
@@ -190,7 +190,7 @@ describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
     delete process.env[VICTIM_PAYOUT_ENV]
   })
 
-  it('transfiere el 5% a la billetera de iglesias y el 5% a la billetera del fondo, idempotente por tx', async () => {
+  it('transfiere el 10% a la billetera de iglesias y el 10% a la billetera del fondo, idempotente por tx', async () => {
     const fake = crearDbFalsa()
     const { deps, transferencias } = depsFalso()
 
@@ -202,24 +202,24 @@ describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
     expect(resultado).toHaveLength(2)
     expect(resultado.find((r) => r.kind === 'church')).toMatchObject({
       estado: 'enviada',
-      monto_usdt: 0.1,
+      monto_usdt: 0.2,
       destino: IGLESIAS,
       error: null,
     })
     expect(resultado.find((r) => r.kind === 'restoration')).toMatchObject({
       estado: 'enviada',
-      monto_usdt: 0.1,
+      monto_usdt: 0.2,
       destino: CUENTA_FONDO.address.toLowerCase(),
       error: null,
     })
     expect(transferencias).toHaveLength(2)
     const iglesia = transferencias.find((t) => t.hacia === IGLESIAS)!
-    expect(iglesia.montoMicro).toBe(100_000n)
+    expect(iglesia.montoMicro).toBe(200_000n)
     expect(iglesia.privateKey).toBe(LLAVE_TESORO)
     const fondo = transferencias.find(
       (t) => t.hacia === CUENTA_FONDO.address.toLowerCase(),
     )!
-    expect(fondo.montoMicro).toBe(100_000n)
+    expect(fondo.montoMicro).toBe(200_000n)
     expect(fondo.privateKey).toBe(LLAVE_TESORO)
     expect(fake.diezmos.map((d) => d.status)).toEqual(['enviada', 'enviada'])
 
@@ -233,7 +233,7 @@ describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
     expect(fake.diezmos).toHaveLength(2)
   })
 
-  it('sin dirección de iglesias deja el 5% pendiente pero transfiere el fondo de restauración', async () => {
+  it('sin dirección de iglesias deja el 10% pendiente pero transfiere el fondo de restauración', async () => {
     delete process.env[CHURCH_FUND_ENV]
     const fake = crearDbFalsa()
     const { deps, transferencias } = depsFalso()
@@ -254,7 +254,7 @@ describe('diezmo del 5% a iglesias y 5% al Fondo de Restauración', () => {
     expect(fake.diezmos.find((d) => d.kind === 'church')?.status).toBe('pendiente')
   })
 
-  it('sin llave del fondo deja su 5% pendiente sin bloquear el de iglesias', async () => {
+  it('sin llave del fondo deja su 10% pendiente sin bloquear el de iglesias', async () => {
     delete process.env[RESTORATION_FUND_KEY_ENV]
     const fake = crearDbFalsa()
     const { deps, transferencias } = depsFalso()

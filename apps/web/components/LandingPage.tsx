@@ -41,12 +41,12 @@ export function LandingPage({ locale: propLocale }: LandingPageProps) {
       : 'Monitors news 24/7 and generates structured pre-alerts following the Noche y Niebla methodology.',
     step2Title: isSpanish ? '2. Investigación Ciudadana 🧑‍⚖️' : '2. Citizen Investigation 🧑‍⚖️',
     step2Desc: isSpanish
-      ? 'Ciudadanos verificados compran pre-alertas por 60 créditos (20 si son su propuesta), las enriquecen con fuentes y detalles, y las convierten en alertas.'
-      : 'Verified citizens buy pre-alerts for 60 credits (20 if they proposed it), enrich them with sources and details, and convert them into alerts.',
+      ? 'Ciudadanos verificados compran pre-alertas por 50 créditos (0 si son su propuesta y 10 para convertirla), las enriquecen con fuentes y detalles, y las convierten en alertas.'
+      : 'Verified citizens buy pre-alerts for 50 credits (0 if they proposed it, plus 10 to convert), enrich them with sources and details, and convert them into alerts.',
     step3Title: isSpanish ? '3. Revisión Documental 📋' : '3. Documenter Review 📋',
     step3Desc: isSpanish
-      ? 'Documentadores expertos revisan alertas, asignan puntuación (2–5), y el ciudadano recibe esa puntuación por 100 en créditos automáticamente.'
-      : 'Expert documenters review alerts, assign a quality score (2–5), and citizens earn that score times 100 in credits automatically.',
+      ? 'Documentadores expertos revisan alertas, asignan puntuación (2–5), y el ciudadano recibe esa puntuación en USDT del fondo regional (o créditos como respaldo).'
+      : 'Expert documenters review alerts, assign a quality score (2–5), and citizens earn that score in USDT from the regional fund (or credits as fallback).',
     supportedRegions: isSpanish ? 'Regiones activas: Colombia, Israel/Palestina' : 'Active regions: Colombia, Israel/Palestine',
   };
 

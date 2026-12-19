@@ -126,11 +126,11 @@ export async function POST(req: NextRequest) {
 
     // Dos caminos por el mismo canal firmado por el agente:
     //  - sin `citizen_wallet` es una prealerta automática: nace `pending` y entra
-    //    al mercado (R-#46: visible a toda billetera; se compra con 60 créditos o la
+    //    al mercado (R-#46: visible a toda billetera; se compra con 50 créditos o la
     //    toma un documentador cuando lleva 30 días sin comprador);
     //  - con `citizen_wallet` es una propuesta de ciudadano: nace `draft`,
-    //    invisible hasta que su dueño la adquiera por 20 créditos dentro de 24 h
-    //    (o pase al mercado por 60), con cuota de 5 al día por billetera.
+    //    invisible hasta que su dueño la adquiera por 0 créditos dentro de 24 h
+    //    (o pase al mercado por 50), con cuota de 5 al día por billetera.
     const esBorrador = Boolean(body.citizen_wallet)
     const estado = esBorrador ? 'draft' : 'pending'
     const BORRADORES_POR_DIA = 5

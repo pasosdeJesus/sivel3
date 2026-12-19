@@ -7,8 +7,8 @@ import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 //
 // - Los créditos por USDT dependen de la banda de ingreso de quien compra (ver
 //   `lib/precios.ts` y `creditosPorUsdt`).
-// - Ficha de caso fuera de la cuota: 4 créditos. Comprar una prealerta: 60 en el
-//   mercado o 20 para el autor dentro de sus primeras 24 h.
+// - Ficha de caso fuera de la cuota: 10 créditos. Comprar una prealerta: 50 en el
+//   mercado o 0 para el autor dentro de sus primeras 24 h (convertir: 20 o 10).
 // - 100 créditos gratis por billetera, recargados hasta 100 al reconectar tras un mes
 //   desde la última recarga (no acumulables, `cuotaMensual`).
 // - Estipendio del documentador: 4.000 créditos/mes (`DOCUMENTER_WALLETS`).
@@ -16,7 +16,7 @@ import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 //   duplica el asiento, y cada asiento guarda la regla y la versión de la tabla
 //   (`gas_version`). Las compras guardan también el monto recibido (`usdt_micro`).
 export const CREDITOS_POR_USDT = 100
-export const CREDITO_DETALLE = 4
+export const CREDITO_DETALLE = GAS.detalle
 export const CREDITO_CASO = GAS.caso
 export const CREDITO_EXPORTACION = GAS.exportacion
 export const CREDITO_DIA_CONSULTA = GAS.dia_consulta
@@ -24,6 +24,7 @@ export const CREDITOS_API_PACK = GAS.api_por_mil_llamadas
 export const LLAMADAS_API_PACK = 1000
 export const CREDITO_PROPUESTA_ANALISIS = GAS.propuesta_analisis
 export const CREDITOS_ESTIPENDIO = 4000
+export const BONO_BIENVENIDA = 400
 
 export type MotivoCredito =
   | 'compra'
@@ -42,13 +43,14 @@ export type MotivoCredito =
   | 'propuesta_analisis'
   | 'revision_humana'
   | 'devolucion'
+  | 'bienvenida'
 
 export interface Asiento {
   wallet: string
   creditos: number
   motivo: MotivoCredito
   referencia: string
-  /** Regla de la tabla de precios que justifica el monto (`prealerta:mercado:60`). */
+  /** Regla de la tabla de precios que justifica el monto (`prealerta:mercado:50`). */
   regla?: string
   /** Versión de la tabla de precios usada al cobrar o acreditar. */
   gasVersion?: number
@@ -69,6 +71,21 @@ function columnasAsiento(opciones: Asiento, signo: 1 | -1) {
     columnas.usdt_micro = Math.round(opciones.montoUSDT * 1_000_000).toString()
   }
   return columnas
+}
+
+/** Bono único de 400 créditos para billeteras verificadas en learn.tg (R-#79). */
+export async function reclamarBonoBienvenida(
+  db: Kysely<any>,
+  wallet: string,
+): Promise<Acreditacion> {
+  const w = wallet.toLowerCase()
+  return acreditar(db, {
+    wallet: w,
+    creditos: BONO_BIENVENIDA,
+    motivo: 'bienvenida',
+    referencia: `bienvenida:${w}`,
+    regla: 'bienvenida:400',
+  })
 }
 
 export async function saldoDe(db: Kysely<any>, wallet: string): Promise<number> {

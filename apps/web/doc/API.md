@@ -114,7 +114,7 @@ XRLAT XML. Requires a wallet; returns `Content-Disposition` and
 ### `GET /api/transparency/tithe`
 
 **Public.** Reads the unified tithe ledger (`tithe_transfer`) ordered by newest first:
-`{ porcentajes: { church: 5, restoration: 5 }, limit, transferencias: [{ id, kind,
+`{ porcentajes: { church: 10, restoration: 10 }, limit, transferencias: [{ id, kind,
 amount_usdt, destination, status, tx_hash, created_at, updated_at }] }`.
 The purchase transaction hash is not exposed; only the tithe transfer hash is public. No
 personal data or configuration secrets are included; `limit` is capped at 500.
@@ -251,14 +251,14 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/web-analytics/event` | POST | Records a client-side analytics event |
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Signed proxy to the documentation assistant (`sivel3agent`): ingestion, status, extraction, XRLAT, candidates, deletion |
 | `/api/pre-alerts` | POST | Documenter's pre-alert draft from the assistant |
-| `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market, 60 credits); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 24 h priority (`priority_until`/`exclusive_until`), 5 per wallet/day (`cuota_borradores`); expired drafts pass to the market |
-| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging credits: 60 in the general market, or 20 for the author acquiring their own citizen draft within its 24 h priority window. Debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. Credit purchases require the buyer EIP-191 signature (`comprar:{id}:{sha256(body)}:{ts}:{nonce}`); applies the requirement matrix (`lib/requisitos.ts`, `m` work item 78 §2.5): a session of another wallet answers `403 wallet_ajena`, and a session whose claims deny the passport answers `403 missing_claim:passport_consistent`; without a session the old `/api/verify` channel is consulted and, if it cannot confirm, the check degrades instead of blocking (no change in who can buy). A draft with a known owner only accepts that wallet (`borrador_ajeno`). Victims are not exempt. A legacy 1 USDT transfer is still accepted with `tx_hash` (`pago_invalido`, `tx_repetida`) and marks the reservation `prealerta:legacy_usdt` |
-| `/api/pre-alerts/[id]/release` | POST | Author-signed (`liberar:{id}:{ts}:{nonce}`) immediate release of the author's draft to the market at 60 credits (`no_autor`, `no_disponible`) |
+| `/api/pre-alerts/sync` | POST | Agent-signed pre-alert: without `citizen_wallet` it is an automatic pre-alert and is born `pending` (market, 50 credits); with `citizen_wallet` it is a citizen draft (`draft`), invisible until paid, owned by that wallet, 24 h priority (`priority_until`/`exclusive_until`), 5 per wallet/day (`cuota_borradores`); expired drafts pass to the market |
+| `/api/pre-alerts/[id]/buy` | POST | Reserves a `pending` or `draft` pre-alert by charging credits: 50 in the general market, or 0 for the author acquiring their own citizen draft within its 24 h priority window (the author already paid 50 for the analysis and pays 10 when converting). Debits `prealerta:<id>` (idempotent), stores `price_credits`/`price_rule` and answers `402 creditos_insuficientes` when the balance is short. Credit purchases require the buyer EIP-191 signature (`comprar:{id}:{sha256(body)}:{ts}:{nonce}`); applies the requirement matrix (`lib/requisitos.ts`, `m` work item 78 §2.5): a session of another wallet answers `403 wallet_ajena`, a session whose claims deny the passport answers `403 missing_claim:passport_consistent`, and without a session the old `/api/verify` channel fails closed (`403 claims_stale`). A draft with a known owner only accepts that wallet (`borrador_ajeno`). Victims are not exempt. The legacy 1 USDT `tx_hash` path was removed and answers `410 legado_eliminado` |
+| `/api/pre-alerts/[id]/release` | POST | Author-signed (`liberar:{id}:{ts}:{nonce}`) immediate release of the author's draft to the market at 50 credits (`no_autor`, `no_disponible`) |
 | `/api/pre-alerts/[id]/take` | POST | Documenter-signed (`tomar:{id}:{ts}`) free claim of a `pending` pre-alert after `PREALERT_TAKE_AFTER_DAYS` in the market (30 by default): becomes `converted` with `origin='documenter'` (`aun_en_mercado`, `no_disponible`, `no_documenter`) |
-| `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes. Costs 20 credits for the automatic AI analysis (refunded if the agent fails; non-refundable on `sin_caso`, which offers appeal). If a case is found, creates a private `draft` owned by the wallet with 24 h priority to acquire it for 20 credits (`price_credits`, `price_rule`, `priority_until`) |
+| `/api/propuestas` | POST | Citizen-signed (`propuesta:{sha256(cuerpo)}:{ts}:{nonce}`) proposal: a news URL or the citizen's own notes. Costs 50 credits for the automatic AI analysis (refunded if the agent fails or the case is duplicated; non-refundable on `sin_caso`, which offers appeal). If a case is found, creates a private `draft` owned by the wallet with 24 h priority to acquire it for 0 credits (`price_credits`, `price_rule`, `priority_until`) and convert it for 10 |
 | `/api/propuestas/apelacion` | POST | Citizen-signed (`apelacion:{sha256(cuerpo)}:{ts}:{nonce}`) appeal after `sin_caso`; creates an internal notification for the operator with the URL or notes |
 | `/api/notifications` | GET | Operator notifications (`x-credits-secret`), e.g. `propuesta_apelacion`; optional `unread=1` and `limit` |
-| `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert |
+| `/api/pre-alerts/convert` | POST | Buyer-signed conversion (`convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}`) of a `reserved` alert: charges 10 credits from a draft conversion or 20 from the market (`conversion_cost`, `conversion_rule`) |
 | `/api/verify` | GET | Is this wallet verified on learn.tg, and in which income band? Signs with the partner key (`lib/learnTgPartner.ts`), caches 5 min, fails closed, returns `{verified, gniBand, bandCutsVersion}` (no personal data, no country, no exact GNI) |
 | `/api/session` | GET/POST/DELETE | Site session (https://gitlab.com/pasosdeJesus/m/-/work_items/82 §4.2): `GET ?nonce=1` issues a single-use SIWE nonce, `POST {message, signature}` verifies it with `auth/siwe` (site domain + allowed chain), asks learn.tg for the claims server-side and sets the signed `sivel3_sesion` cookie (HttpOnly, Secure, SameSite=Lax, 12 h) with `wallet`, `sub`, `epoch`, `claims`, `gniBand` and `claimsAt`; `DELETE` clears it. The SIWE domain is the first entry of `SESSION_DOMAINS`, else `x-forwarded-host`, else `Host`, else the internal URL (behind a proxy that rewrites the host, without `SESSION_DOMAINS` the wallet prompt shows `localhost:PORT` although the login still verifies); the browser signs the `domain` the endpoint returns. `503 sesion_no_configurada` without `SIVEL3_SESSION_SECRET` |
 | `/api/claims` | GET | Claims of this wallet from learn.tg: the server requests `POST /api/claims` signed as a partner and verifies the HS256 JWT **offline** with `@pasosdejesus/m/auth` (`verifyClaims`); returns `{sub, epoch, claims, passportConsistent, gniBand, bandCutsVersion}`, never personal data (`passportConsistent` already resolves the `passport_consistent`/`id_verified` alias, so it does not depend on the `m` version). `501 claims_no_configurado` without `CLAIMS_SECRET_SIVEL3`; the expected `iss` comes from `LEARNTG_ISSUER`, then `CLAIMS_ISSUER`, and defaults to the API base (dev `https://learn.tg:9001`, production `https://learn.tg`); a `502` carries `detalle` (`bad-issuer`, `bad-signature`, `bad-audience`, `expired`) for operators |
@@ -268,15 +268,22 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/pre-alerts/[id]/unpublish` | POST | Documenter-signed rollback (`published` → `converted`) |
 | `/api/cases/filtro` | POST | Counts/charges one map **filter change** (`VISION.md` §5, R-#17): anonymous 5/day per IP, then `402 cuota_filtro` with `requiere_billetera: true`; with a session wallet it charges `GAS.filtro` (2 credits) with the monthly free allowance first (`402 creditos_insuficientes`). The client calls it once per applied filter (the «Filtrar» button), never per keystroke, pan or zoom; if the quota table fails it fails open (`degradado: true`) |
 | `/api/credits/history` | GET | Last ledger entries of a wallet (`limit` <= 100) with `motivo`, `referencia`, `regla` and `gas_version` |
-| `/api/credits/balance` | GET | Credit balance of a wallet; reloads the free allowance up to 100 when at least one month has passed since the last reload (checked on wallet reconnect/balance query, VISION.md §5) |
-| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). The wallet must be verified in learn.tg (`identidadEnLearnTg().verificado`); an unverified wallet answers `403 missing_claim:passport_consistent` before the on-chain check. Requires a valid `gniBand` with known `bandCutsVersion`; a missing or outdated band answers `503 banda_no_disponible`. Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price: `gniBandAverage ÷ 25,541.21` USDT per 100 credits (floor 0.10, rounded to 0.05, so Colombia pays 1.00); there is no unverified tariff. Idempotent by `tx_hash`, the ledger row records the rule (`compra:banda:N@V`) and `gas_version`. Also records/attempts the unified tithe (5% to `LEARNTG_CHURCH_FUND_ADDRESS`, 5% to the Restoration Fund wallet from `RESTORATION_FUND_PRIVATE_KEY`) in `tithe_transfer`, retries pending tithe obligations and retries the victim payout queue; missing addresses/keys leave rows `pendiente` without blocking the purchase |
+| `/api/credits/balance` | GET | Credit balance of a wallet; reloads the free allowance up to 100 after one month since the last reload and, for a learn.tg-verified wallet, claims the one-time 400-credit welcome bonus (`bienvenida: 400` only on the first claim) |
+| `/api/credits/purchase` | POST | Hidden until the operator publishes it (2026-12-14): only wallets listed in `TEST_BUY_CREDITS` (or in the optional temporary test whitelist `SIVEL3_PURCHASE_WALLETS` when defined) get past the gate; any other answers `404 compra_no_disponible` (or `403 compras_no_habilitadas` with the temporary whitelist). The wallet must be verified in learn.tg; an unverified wallet answers `403 missing_claim:passport_consistent` before the on-chain check. Requires a valid `gniBand` with known `bandCutsVersion`; a missing or outdated band answers `503 banda_no_disponible`. Verifies a USDT transfer to `CREDITS_TREASURY_ADDRESS` and credits credits at the income-band price (`gniBandAverage ÷ 25,541.21` USDT per 100, floor 0.10, rounded 0.05) multiplied by the server-assigned professional tier (`standard`/`basic_researcher` ×1, `professional` ×1.25, `institutional` ×1.50); the client never declares role/tier/country. Idempotent by `tx_hash`; the ledger row records the rule (`compra:banda:N@V[:rol:tier]`) and `gas_version`. Also records/attempts 10% church + 10% Restoration tithe, the 30% regional share, pending retries and the victim payout queue; missing keys leave rows `pendiente` without blocking the purchase |
 | `/api/credits/tithe/process` | POST | Operator retry of pending `tithe_transfer` obligations (`x-credits-secret`); returns `{ enviados, pendientes }` |
-| `/api/credits/stipend` | POST | Monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (cron secret, idempotent per month) |
+| `/api/regions/payouts/process` | POST | Operator retry of pending regional rewards/compensation and 30% regional-share rows (`x-credits-secret`) |
+| `/api/transparency/regional-funds` | GET | Public auditable list of regional payouts (amount, equivalent credits, score, status, tx hash; no personal data) |
+| `/api/transparency/income-cap` | GET | Public monthly income cap calculation and surplus distribution (`?period=YYYY-MM`; no personal data) |
+| `/api/credits/stipend` | POST | Legacy monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (credits fallback; cron secret, idempotent per month) |
+| `/api/credits/price` | GET | Price per 100 credits for a verified wallet: income band, server-assigned professional tier, multiplier and rule (R-#88) |
+| `/api/credits/tier` | GET/POST | Current professional tier of a wallet; operator `POST` assigns `basic_researcher`, `professional` or `institutional` (or `revoke`) with `x-credits-secret` |
+| `/api/credits/cap/process` | POST | Computes and executes the monthly income cap and surplus redistribution idempotently (`x-credits-secret`; optional `{period}`) (R-#75) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
 | `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; charge and pass run in one transaction; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
 | `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); charge and key creation run in one transaction; a repeated reference answers `409 referencia_repetida` |
 | `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
+| `/api/victims/anonymization` | GET/POST/DELETE | Victim-requested permanent or temporary name anonymization (victim EIP-191 signature or operator `x-credits-secret`); structured/detail views omit the name; no personal data stored |
 | `/api/operator/citizen-notes/[preAlertId]` | GET | Decrypted read of citizen proposal notes stored in `pre_alert_note`: operator (`x-credits-secret`) or documenter EIP-191 signature (`nota:{id}:{ts}:{nonce}`, `X-Documenter-*`). Requires `SIVEL3_NOTES_KEY` and returns `no-store`; prototype of the operator/documenter panel |
 
 ### Assistant proxy (`/api/asistente/[...ruta]`)
@@ -333,17 +340,17 @@ export, and the AI surface runs on `sivel3agent`'s local model, never a paid rem
 **Prealertas: mercado y propuestas.** `POST /api/pre-alerts/sync` (firmado por el
 agente) distingue dos caminos. Sin `citizen_wallet` es una **prealerta automática**:
 entra al mercado como `pending`, la ve cualquier billetera conectada (R-#46) y se
-compra con **60 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
+compra con **50 créditos** (o la toma un documentador cuando lleva `PREALERT_TAKE_AFTER_DAYS`
 (30 por defecto) sin comprador). Con `citizen_wallet` es una **propuesta de
 ciudadano**: nace `draft`, no aparece en el mercado, sólo la ve su dueño y tiene 24 h
-de prioridad para adquirirla por **20 créditos** (o liberarla antes con `POST /:id/release`);
+de prioridad para adquirirla por **0 créditos** (y convertirla por **10 créditos**) (o liberarla antes con `POST /:id/release`);
 el dueño es esa billetera y **sólo ella** puede pagarla (`403 borrador_ajeno`), con cuota
 de 5 borradores por día (`429 cuota_borradores`) contada por billetera. La compra
 (`POST /:id/buy`) debita los créditos, guarda `price_credits` y `price_rule` y la pasa a
 `reserved`; desde ahí sigue el flujo normal: conversión firmada por el comprador y
-calificación 2–5 del documentador, que **acredita `score × 100` créditos** al
+calificación 2–5 del documentador, que **paga 2–5 USDT del fondo regional** (o `score × 100` créditos como respaldo) al
 `buyer_wallet` (sin transacción en cadena). Si no se adquiere en 24 h, pasa al mercado
-como `pending` por **60 créditos**.
+como `pending` por **50 créditos**.
 
 **Toma del documentador.** `POST /api/pre-alerts/:id/take` permite a un
 documentador tomar sin pagar una prealerta que ya cumplió el plazo de mercado:
@@ -359,12 +366,12 @@ documentador desde el asistente no pasan por este camino: nacen `converted` con
 **Propuesta de ciudadano (borrador).** `POST /api/propuestas` recibe un URL de
 noticia o las notas propias del ciudadano, firmadas con su billetera
 (`propuesta:{sha256(cuerpo)}:{timestamp}:{nonce}`, cabeceras `X-Citizen-*`). El
-envío cuesta **20 créditos** por el análisis automático: se devuelven si el agente
+envío cuesta **50 créditos** por el análisis automático: se devuelven si el agente
 falla o el caso ya estaba duplicado; si el resultado es `sin_caso` no se devuelven y la UI
 ofrece una apelación al operador (`POST /api/propuestas/apelacion`, que crea una
 notificación). Si el modelo
 encuentra un caso, el sitio guarda un `draft` con `publisher_wallet` = ciudadano:
-sólo él lo ve durante 24 h, puede adquirirlo por **20 créditos** (`POST /:id/buy`) o
+sólo él lo ve durante 24 h, puede adquirirlo por **0 créditos** (`POST /:id/buy`) o
 liberarlo antes (`POST /:id/release`); si no lo adquiere, pasa al mercado por **60
 créditos**. Cuota: 5 por billetera y día; la UI vive en `/[locale]/proponer` y el
 mapa enlaza allí. La información que el ciudadano suministre se supone **de dominio
@@ -393,11 +400,13 @@ de esa persona en el caso, decisión 2026-12-14); el anónimo sigue recibiendo s
 `victimas_count` (R-#69).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
-ficha de caso fuera de cuota 4, caso estructurado 10 (`/api/cases/:id/structured`),
+ficha de caso fuera de cuota 10, caso estructurado 10 (`/api/cases/:id/structured`),
 exportación 50 (`/api/cases/:id/export`, JSON or XRLAT), día de consulta 300
-(`/api/credits/day-pass`), API 500 por 1.000 llamadas (`/api/credits/api-pack` y
-`/api/v1/cases`), análisis de propuesta 20, adquirir prealerta del autor en 24 h 20,
-prealerta en mercado 60 y recompensa `score × 100`.
+(`/api/credits/day-pass`, idea histórica I-#82), API 500 por 1.000 llamadas
+(`/api/credits/api-pack` y `/api/v1/cases`, idea histórica I-#82), análisis de
+propuesta 50, adquirir el borrador del autor en 24 h 0 (convertir +10), prealerta en
+mercado 50 (convertir +20), recompensa 2–5 USDT del fondo regional o `score × 100`
+créditos como respaldo.
 Cada billetera recibe **100 créditos gratis**, recargados hasta 100 al reconectar tras un
 mes desde la última recarga (no acumulables). Una víctima
 acreditada (R-#74, con `person_id` obligatorio de `msip_persona`) ve gratis el detalle de
@@ -423,15 +432,15 @@ un destino).
 
 **Diezmo y Fondo de Restauración (R-#18/R-#19).** Cada compra de créditos verificada
 registra en `tithe_transfer` dos obligaciones idempotentes por `(source_tx_hash, kind)`:
-5% a la billetera del fondo de iglesias de learn.tg (`LEARNTG_CHURCH_FUND_ADDRESS`) y
-5% a la billetera del Fondo de Restauración derivada de `RESTORATION_FUND_PRIVATE_KEY`.
+10% a la billetera del fondo de iglesias de learn.tg (`LEARNTG_CHURCH_FUND_ADDRESS`) y
+10% a la billetera del Fondo de Restauración derivada de `RESTORATION_FUND_PRIVATE_KEY`.
 Las obligaciones pendientes se reintentan en cada compra y por
 `POST /api/credits/tithe/process` (`x-credits-secret`); los reclamos vencidos en
 `enviando`/`pagando` se recuperan verificando la transacción.
 Las transferencias las firma la tesorería (`CREDITS_TREASURY_PRIVATE_KEY` o
 `PRIVATE_KEY`, cuya dirección debe coincidir con `CREDITS_TREASURY_ADDRESS`); si falta
 dirección/llave o falla la red, la obligación queda `pendiente` y la compra responde 200. El
-mismo 5% del fondo financia el desembolso de bienvenida a víctimas acreditadas (5 USDT
+mismo 10% del fondo financia el desembolso de bienvenida a víctimas acreditadas (5 USDT
 por omisión, `VICTIM_FUND_PAYOUT_USDT`): si no hay saldo o llave la víctima entra en
 `victim_fund_payout` (fila de espera) y se reintenta al recibir nuevos créditos, en la
 siguiente acreditación o con `POST /api/victims/fund/process`.

@@ -23,17 +23,24 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/donations/assign` | POST | Assign donation: verifies tx on-chain, calls the V2 contract, mints donation SBTs, and increments Learning Points on learn.tg | Viem + Kysely + HTTP |
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Documenter-only, EIP-191 signed proxy to `sivel3agent` (nonce per action; `Retry-After`/`Location` propagated): ingestion, status, extraction, XRLAT, candidates, deletion. The browser never talks to the agent | HTTP (signed) |
 | `/api/pre-alerts` | POST | Documenter alert from the assistant (`converted`, `origin='documenter'`, dedup by `event_hash`; never in the market) | Kysely → PostgreSQL |
-| `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (60 credits) before the 24 h priority expires | Kysely → PostgreSQL |
+| `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (50 credits) before the 24 h priority expires | Kysely → PostgreSQL |
 | `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification | Kysely → PostgreSQL |
 | `/api/notifications` | GET | Operator notifications (requires `x-credits-secret`) | Kysely → PostgreSQL |
 | `/api/credits/history` | GET | Ledger movements with `rule`/`gas_version` | Kysely → PostgreSQL |
 | `/api/credits/day-pass` | GET/POST | 300-credit day pass using `credit_day_pass` (24 h without per-case quota; charge and pass in one transaction; see `doc/design.md` §8) | Kysely → PostgreSQL |
 | `/api/credits/api-pack` | GET/POST | 500-credit API pack (1,000 calls, one key per wallet; charge and key in one transaction) | Kysely → PostgreSQL |
-| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury) requiring learn.tg verification and a valid income band: rejects unverified wallets (403 `missing_claim:passport_consistent`) and missing/outdated bands (503 `banda_no_disponible`) before checking the transfer; then verifies payment, credits credits, records/sends 5% church + 5% Restoration Fund tithe, retries pending tithe obligations and victim payout queue | Viem + Kysely + PostgreSQL |
+| `/api/credits/purchase` | POST | Hidden credit purchase (USDT → treasury) requiring learn.tg verification, a valid income band and server-assigned professional tier: rejects unverified wallets (403 `missing_claim:passport_consistent`) and missing/outdated bands (503 `banda_no_disponible`) before checking the transfer; then verifies payment, credits credits, records/sends 10% church + 10% Restoration Fund tithe and the 30% regional share, retries pending tithe obligations and victim payout queue | Viem + Kysely + PostgreSQL |
 | `/api/credits/tithe/process` | POST | Operator retry of pending tithe obligations (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
+| `/api/regions/payouts/process` | POST | Operator retry of pending regional rewards/compensation and 30% regional share (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
+| `/api/credits/cap/process` | POST | Monthly income cap and surplus redistribution (R-#75, `x-credits-secret`) | Viem + Kysely + PostgreSQL |
+| `/api/transparency/regional-funds` | GET | Public auditable regional payouts (no personal data) | Kysely → PostgreSQL |
+| `/api/transparency/income-cap` | GET | Public monthly cap calculation and surplus distribution | Kysely → PostgreSQL |
+| `/api/credits/price` | GET | Price per 100 credits by income band and professional tier | Kysely → PostgreSQL |
+| `/api/credits/tier` | GET/POST | Query or operator-assign professional tier (`x-credits-secret`) | Kysely → PostgreSQL |
 | `/api/transparency/tithe` | GET | Public tithe transparency read (`tithe_transfer`: amount, destination, status, transfer hash; no purchase hash) | Kysely → PostgreSQL |
 | `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator/documenter accreditation and revocation; POST triggers Restoration Fund payout or queue (`fondo_victima`) | Kysely + Viem |
 | `/api/victims/fund/process` | POST | Operator retry of Restoration Fund victim payout queue (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
+| `/api/victims/anonymization` | GET/POST/DELETE | Victim permanent/temporary name anonymization preference (R-#74) | Kysely → PostgreSQL |
 || `/api/credential/breakdown` | GET | SBT counts by type (JOIN `credential_emission` + `credential_metadata`) | Kysely → PostgreSQL |
 || `/api/credential/leaderboard` | GET | Top donors with SBT counts (`?limit=10`) | Kysely → PostgreSQL |
 || `/api/credential/wallet/[wallet]` | GET | SBTs + donation summary for a specific wallet | Kysely → PostgreSQL |

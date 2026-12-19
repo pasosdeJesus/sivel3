@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyMessage } from 'viem'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { acreditar, saldoDe } from '@/lib/creditos'
+import { saldoDe } from '@/lib/creditos'
 import { isDocumenterWallet } from '@/lib/documenter'
-import { recompensaCreditos } from '@/lib/precios'
+import { pagarCompensacionDocumenter, pagarRecompensaCiudadana, regionDePrealerta } from '@/lib/fondosRegionales'
 
 const SIGNATURE_WINDOW = 300 // 5 minutes anti-replay
 
@@ -179,16 +179,22 @@ export async function POST(
       )
     }
 
-    // Recompensa en créditos: score × 100 (VISION.md §5, R-#72). No hay pago en
-    // cadena ni toca RegionalDonationV2/RewardEscrow; la `referencia` hace que un
-    // reintento del mismo puntaje no acredite dos veces.
-    const creditos = recompensaCreditos(body.score)
-    const recompensa = await acreditar(db, {
+    // Recompensa en USDT del fondo regional o, si no hay saldo/llave, su
+    // equivalente en créditos (VISION.md §3.1/§4/§5, R-#78). La referencia
+    // idempotente evita pagar dos veces al reintentar el mismo puntaje.
+    const regionId = await regionDePrealerta(db, preAlert)
+    const recompensa = await pagarRecompensaCiudadana(db, {
+      preAlertId,
+      score: body.score,
       wallet: citizenWallet,
-      creditos,
-      motivo: 'recompensa',
-      referencia: `recompensa:prealerta:${preAlertId}`,
-      regla: `recompensa:score:${body.score}`,
+      regionId,
+    })
+    const compensacion = await pagarCompensacionDocumenter(db, {
+      preAlertId,
+      documenterWallet: body.documenter_wallet,
+      score: body.score,
+      origen: preAlert.buyer_wallet ? 'prealerta' : 'alerta',
+      regionId,
     })
 
     await db
@@ -204,15 +210,25 @@ export async function POST(
       .where('id', '=', preAlertId)
       .execute()
 
+    const pagoEnUsdt = recompensa.estado === 'pagado'
+    const citizenRewardCredits = pagoEnUsdt ? 0 : recompensa.credits
     return NextResponse.json({
       success: true,
       pre_alert_id: preAlertId,
       status: 'paid',
       score: body.score,
-      citizen_reward: `${creditos} créditos`,
-      citizen_reward_credits: creditos,
-      recompensa_duplicada: recompensa.duplicada,
-      saldo: recompensa.duplicada ? await saldoDe(db, citizenWallet) : recompensa.saldo,
+      citizen_reward: pagoEnUsdt
+        ? `${recompensa.amount_usdt} USDT`
+        : `${citizenRewardCredits} créditos`,
+      citizen_reward_credits: citizenRewardCredits,
+      citizen_reward_usdt: pagoEnUsdt ? recompensa.amount_usdt : 0,
+      citizen_reward_tx: recompensa.tx_hash,
+      citizen_reward_status: recompensa.estado,
+      recompensa_duplicada: recompensa.duplicado,
+      documenter_compensation_usdt: compensacion.amount_usdt,
+      documenter_compensation_credits: compensacion.credits,
+      documenter_compensation_status: compensacion.estado,
+      saldo: await saldoDe(db, citizenWallet),
     })
   } catch (error) {
     console.error('POST /api/pre-alerts/[id]/score error:', error)

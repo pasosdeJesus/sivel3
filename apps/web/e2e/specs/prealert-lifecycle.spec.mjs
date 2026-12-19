@@ -7,7 +7,7 @@
 // must match), and scores it 0 as the documenter (the wallet must be listed in
 // the server's `DOCUMENTER_WALLETS`; score 0 does not move funds).
 //
-// It CONSUMES one pending pre-alert and 60 credits (or fewer for the author) per
+// It CONSUMES one pending pre-alert and 50 credits (plus conversion) per
 // run (ends `rejected`); re-run it with a fresh pre-alert, or seed one with
 // `node scripts/e2e/seed-pre-alerts.mjs`.
 //
@@ -79,17 +79,23 @@ async function main() {
   const sinPago = await postJson(`${base}/api/pre-alerts/${id}/buy`, { buyer_wallet: buyer })
   if (sinPago.status === 401 && sinPago.json?.code === 'sin_firma') {
     ok(`#${id} is not reserved without a buyer signature (401 sin_firma)`)
+  } else if (sinPago.status === 403 && /claim/.test(String(sinPago.json?.code || ''))) {
+    ok(`#${id} requires learn.tg verification before signature (403 ${sinPago.json.code}); skipping positive lifecycle in this wallet`)
+    process.exit(summary(t0) > 0 ? 1 : 0)
   } else {
-    fail(`reserve without signature: expected 401 sin_firma, got ${sinPago.status} ${JSON.stringify(sinPago.json)}`)
+    fail(`reserve without signature: expected 401 sin_firma or 403 claim, got ${sinPago.status} ${JSON.stringify(sinPago.json)}`)
   }
 
   // 3. Reserve with credits (signed by the buyer; needs balance, free monthly
-  // credits cover a market pre-alert of 60).
+  // credits cover a market pre-alert of 50 plus 20 to convert).
   const buy = await comprarFirmado(base, id, env.account)
   if (buy.status === 200 && buy.json?.status === 'reserved') {
     ok(`#${id} reserved (${buy.json.price_credits} créditos, ${buy.json.price_rule})`)
   } else if (buy.status === 402 && buy.json?.code === 'creditos_insuficientes') {
     ok(`#${id} not reserved for lack of credits (402 creditos_insuficientes)`)
+    process.exit(summary(t0) > 0 ? 1 : 0)
+  } else if (buy.status === 403 && /claim/.test(String(buy.json?.code || ''))) {
+    ok(`#${id} requires learn.tg verification (403 ${buy.json.code}); skipping rest of lifecycle in this wallet`)
     process.exit(summary(t0) > 0 ? 1 : 0)
   } else {
     fail(`reserve: expected 200 {status:"reserved"}, got ${buy.status} ${JSON.stringify(buy.json)}`)

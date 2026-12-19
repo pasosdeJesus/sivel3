@@ -12,7 +12,7 @@ import {
 
 /**
  * `POST /api/pre-alerts/:id/release` — el autor libera antes de 24 h su borrador
- * para que pase al mercado general (60 créditos). Firma EIP-191
+ * para que pase al mercado general (50 créditos). Firma EIP-191
  * `liberar:{id}:{timestamp}:{nonce}` con la billetera del autor.
  */
 export async function POST(

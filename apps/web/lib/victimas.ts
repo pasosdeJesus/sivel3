@@ -161,3 +161,144 @@ export async function revocarVictima(
     .executeTakeFirst()
   return Boolean(resultado)
 }
+
+export type RolSolicitudAnonimizacion = 'victim' | 'operator' | 'documenter'
+
+export interface EstadoAnonimizacion {
+  person_id: number
+  permanente: boolean
+  hasta: Date | string | null
+  activa: boolean
+  requested_by_wallet: string | null
+  requested_by_role: RolSolicitudAnonimizacion | null
+}
+
+export interface SolicitudAnonimizacion {
+  person_id: number
+  permanente: boolean
+  hasta?: Date | string | null
+  requested_by_wallet: string
+  requested_by_role: RolSolicitudAnonimizacion
+}
+
+/** ¿La anonimización está vigente en `ahora`? */
+export function anonimizacionVigente(
+  fila: { permanente?: boolean | null; hasta?: Date | string | null; revoked_at?: Date | string | null },
+  ahora = new Date(),
+): boolean {
+  if (!fila || fila.revoked_at) return false
+  if (fila.permanente) return true
+  if (!fila.hasta) return false
+  return new Date(fila.hasta).getTime() > ahora.getTime()
+}
+
+/** Registra o actualiza la preferencia de anonimización de una persona víctima. */
+export async function solicitarAnonimizacionVictima(
+  db: Kysely<any>,
+  input: SolicitudAnonimizacion,
+): Promise<EstadoAnonimizacion> {
+  if (!Number.isInteger(input.person_id) || input.person_id <= 0) {
+    throw new Error('person_id inválido')
+  }
+  const hasta = input.permanente ? null : input.hasta ? new Date(input.hasta) : null
+  if (!input.permanente && (!hasta || Number.isNaN(hasta.getTime()))) {
+    throw new Error('hasta es obligatoria para anonimización temporal')
+  }
+  const ahora = new Date()
+  const valores = {
+    person_id: input.person_id,
+    permanente: input.permanente,
+    hasta: hasta as any,
+    requested_by_wallet: input.requested_by_wallet.trim().toLowerCase(),
+    requested_by_role: input.requested_by_role,
+    revoked_at: null,
+    created_at: ahora,
+    updated_at: ahora,
+  }
+  await db
+    .insertInto('victim_anonymization')
+    .values(valores as any)
+    .onConflict((oc) =>
+      oc.column('person_id').doUpdateSet({
+        permanente: input.permanente,
+        hasta: hasta as any,
+        requested_by_wallet: valores.requested_by_wallet,
+        requested_by_role: input.requested_by_role,
+        revoked_at: null,
+        updated_at: ahora,
+      } as any),
+    )
+    .execute()
+  return {
+    person_id: input.person_id,
+    permanente: input.permanente,
+    hasta,
+    activa: input.permanente || (hasta ? hasta.getTime() > ahora.getTime() : false),
+    requested_by_wallet: valores.requested_by_wallet,
+    requested_by_role: input.requested_by_role,
+  }
+}
+
+export async function revocarAnonimizacionVictima(
+  db: Kysely<any>,
+  personId: number,
+  revocadoPor: string,
+): Promise<boolean> {
+  const resultado = await db
+    .updateTable('victim_anonymization')
+    .set({
+      revoked_at: new Date() as any,
+      requested_by_wallet: revocadoPor.trim().toLowerCase(),
+      updated_at: new Date() as any,
+    } as any)
+    .where('person_id', '=', personId)
+    .where('revoked_at', 'is', null)
+    .returning('person_id')
+    .executeTakeFirst()
+  return Boolean(resultado)
+}
+
+export async function estadoAnonimizacionVictima(
+  db: Kysely<any>,
+  personId: number,
+  ahora = new Date(),
+): Promise<EstadoAnonimizacion> {
+  const fila = await db
+    .selectFrom('victim_anonymization')
+    .selectAll()
+    .where('person_id', '=', personId)
+    .executeTakeFirst()
+  return {
+    person_id: personId,
+    permanente: Boolean(fila?.permanente),
+    hasta: fila?.hasta ?? null,
+    activa: fila ? anonimizacionVigente(fila as any, ahora) : false,
+    requested_by_wallet: fila?.requested_by_wallet ?? null,
+    requested_by_role: (fila?.requested_by_role as RolSolicitudAnonimizacion) ?? null,
+  }
+}
+
+/** Conjunto de `person_id` con anonimización vigente entre los solicitados. */
+export async function personasAnonimizadas(
+  db: Kysely<any>,
+  personIds: number[],
+  ahora = new Date(),
+): Promise<Set<number>> {
+  const ids = [...new Set(personIds.filter((id) => Number.isInteger(id) && id > 0))]
+  if (ids.length === 0) return new Set()
+  let filas: any[]
+  try {
+    filas = ((await db
+      .selectFrom('victim_anonymization')
+      .select(['person_id', 'permanente', 'hasta', 'revoked_at'])
+      .where('person_id', 'in', ids)
+      .execute()) ?? []) as any[]
+  } catch {
+    return new Set()
+  }
+  const vigentes = new Set<number>()
+  for (const fila of filas) {
+    if (anonimizacionVigente(fila, ahora)) vigentes.add(Number(fila.person_id))
+  }
+  return vigentes
+}

@@ -6,6 +6,7 @@ import {
   GAS,
   GAS_VERSION,
   bandaValida,
+  precioConvertirPrealerta,
   precioPrealerta,
   recompensaCreditos,
   usdtPorCreditos,
@@ -17,31 +18,51 @@ import {
 
 describe('tabla de precios de créditos (VISION.md §5, R-#72)', () => {
   it('la tabla de gas es la de la visión', () => {
-    expect(GAS_VERSION).toBe(2)
+    expect(GAS_VERSION).toBe(3)
     expect(GAS.mapa).toBe(0)
     expect(GAS.filtro).toBe(2)
-    expect(GAS.ficha).toBe(4)
+    expect(GAS.ficha).toBe(10)
+    expect(GAS.detalle).toBe(10)
     expect(GAS.caso).toBe(10)
     expect(GAS.exportacion).toBe(50)
-    expect(GAS.dia_consulta).toBe(300)
-    expect(GAS.api_por_mil_llamadas).toBe(500)
-    expect(GAS.propuesta_analisis).toBe(20)
-    expect(GAS.prealerta_autor).toBe(20)
-    expect(GAS.prealerta_mercado).toBe(60)
+    expect(GAS.propuesta_analisis).toBe(50)
+    expect(GAS.borrador_convertir).toBe(10)
+    expect(GAS.prealerta_vista).toBe(20)
+    expect(GAS.prealerta_autor).toBe(0)
+    expect(GAS.prealerta_mercado).toBe(50)
+    expect(GAS.prealerta_convertir).toBe(20)
+    expect(GAS.alerta_vista).toBe(40)
+    expect(GAS.alerta_compra).toBe(100)
+    expect(GAS.alerta_documenter).toBe(50)
+    expect(GAS.alerta_convertir).toBe(50)
+    expect(GAS.precaso_vista).toBe(60)
     expect(CUOTA_MENSUAL).toBe(100)
     expect(BANDAS_CORTES_VERSION).toBe(1)
   })
 
-  it('una prealerta cuesta 60 en el mercado y 20 para el autor prioritario', () => {
+  it('una prealerta cuesta 50 en el mercado y 0 para el autor prioritario', () => {
     expect(precioPrealerta()).toEqual({
-      creditos: 60,
-      regla: 'prealerta:mercado:60',
-      gasVersion: 2,
+      creditos: 50,
+      regla: 'prealerta:mercado:50',
+      gasVersion: 3,
     })
     expect(precioPrealerta({ ambito: 'autor' })).toEqual({
+      creditos: 0,
+      regla: 'prealerta:autor:0',
+      gasVersion: 3,
+    })
+  })
+
+  it('convertir cuesta 10 desde borrador y 20 desde el mercado', () => {
+    expect(precioConvertirPrealerta('borrador')).toEqual({
+      creditos: 10,
+      regla: 'prealerta:convertir:10',
+      gasVersion: 3,
+    })
+    expect(precioConvertirPrealerta('mercado')).toEqual({
       creditos: 20,
-      regla: 'prealerta:autor:20',
-      gasVersion: 2,
+      regla: 'prealerta:convertir:20',
+      gasVersion: 3,
     })
   })
 
@@ -104,7 +125,7 @@ describe('precio del crédito por banda publicada por learn.tg (R-#72, learn.tg 
 })
 
 describe('precio del crédito a partir del promedio de GNI de la banda', () => {
-  it('aplica gni ÷ 22.250, redondea a 0,05 y respeta el piso de 0,10', () => {
+  it('aplica gni ÷ 25.541,21, redondea a 0,05 y respeta el piso de 0,10', () => {
     // Promedios publicados por learn.tg R-#312 con el archivo de 2026-11.
     expect(precioDesdePromedioGni(1662.5)).toBe(0.1)
     expect(precioDesdePromedioGni(3617.39)).toBe(0.15)

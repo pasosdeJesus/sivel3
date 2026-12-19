@@ -1,5 +1,7 @@
 import type { Kysely } from 'kysely'
 
+import { personasAnonimizadas } from '@/lib/victimas'
+
 // Caso estructurado y exportación (R-#17, R-#72). Arma el caso con sus víctimas,
 // actos, contexto y observaciones a partir del esquema compartido de sivel2.
 // El documento de identidad nunca se incluye y los nombres de una víctima marcada
@@ -87,6 +89,7 @@ export async function cargarCasoEstructurado(
         .leftJoin('sivel2_gen_vinculoestado as ve', 've.id', 'v.vinculoestado_id')
         .select([
           'v.id as id',
+          'v.persona_id as persona_id',
           'v.anotaciones as anotaciones',
           'v.hijos as hijos',
           'v.orientacionsexual as orientacionsexual',
@@ -147,8 +150,18 @@ export async function cargarCasoEstructurado(
         .execute(),
     ])
 
+  let anonimizadas = new Set<number>()
+  try {
+    anonimizadas = await personasAnonimizadas(
+      db,
+      victimasRows.map((v: any) => Number(v.persona_id)),
+    )
+  } catch {
+    anonimizadas = new Set()
+  }
+
   const victimas = victimasRows.map((v: any) => {
-    const anonima = esAnonima(v.anotaciones)
+    const anonima = esAnonima(v.anotaciones) || anonimizadas.has(Number(v.persona_id))
     return {
       id: v.id,
       nombres: anonima ? null : v.nombres ?? null,

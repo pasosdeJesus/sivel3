@@ -79,20 +79,20 @@ describe('POST /api/pre-alerts/[id]/release', () => {
     mockVerifyMessage.mockResolvedValue(true)
   })
 
-  it('el autor libera su borrador al mercado por 60 créditos', async () => {
+  it('el autor libera su borrador al mercado por 50 créditos', async () => {
     const { POST } = await import('@/app/api/pre-alerts/[id]/release/route')
     const res = await (POST as any)(reqRelease(), { params: Promise.resolve({ id: '7' }) })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({
       success: true,
       status: 'pending',
-      price_credits: 60,
-      price_rule: 'prealerta:mercado:60',
+      price_credits: 50,
+      price_rule: 'prealerta:mercado:50',
     })
     expect(equipo.ultimoUpdate).toMatchObject({
       status: 'pending',
-      price_credits: 60,
-      price_rule: 'prealerta:mercado:60',
+      price_credits: 50,
+      price_rule: 'prealerta:mercado:50',
       priority_until: null,
     })
   })

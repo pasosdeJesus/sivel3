@@ -4,7 +4,7 @@ import { apiDbMocks } from '@pasosdejesus/m/test-utils/kysely-mocks'
 import { resetRateLimits } from '@/lib/rateLimit'
 
 // El detalle de caso aplica la cuota de R-#17 y, si hay sesión de billetera y la cuota
-// se agotó, cobra 4 créditos. Aquí se aíslan cuota, sesión y créditos para probar las
+// se agotó, cobra 10 créditos. Aquí se aíslan cuota, sesión y créditos para probar las
 // tres respuestas sin base ni cadena.
 const control = {
   cuota: { permitido: true, restantes: 3 } as { permitido: boolean; restantes: number },
@@ -99,7 +99,7 @@ describe('cuota y créditos en el detalle de caso', () => {
     expect(res.headers.get('X-Cuota-Restante')).toBeNull()
   })
 
-  it('con billetera y créditos cobra 4 y sirve el caso', async () => {
+  it('con billetera y créditos cobra 10 y sirve el caso', async () => {
     control.cuota = { permitido: false, restantes: 0 }
     control.wallet = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
     control.gasto = { ok: true, motivo: 'ok', saldo: 8 }

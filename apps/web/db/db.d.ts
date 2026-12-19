@@ -807,6 +807,33 @@ export interface Nobelicas {
   caso_id: number | null;
 }
 
+export interface IncomeCapPeriod {
+  base_income_micro: Int8;
+  cap_micro: Int8;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  pdj_share_micro: Int8;
+  period: string;
+  status: Generated<string>;
+  surplus_micro: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface IncomeCapTransfer {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  destination: string | null;
+  destination_kind: string;
+  error: string | null;
+  id: Generated<number>;
+  period: string;
+  reference: string;
+  region_id: number | null;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Notifications {
   body: string | null;
   created_at: Generated<Timestamp>;
@@ -861,6 +888,45 @@ export interface PreAlertNote {
   kind: Generated<string>;
   pre_alert_id: number;
   updated_at: Generated<Timestamp>;
+}
+
+export interface RegionalShareTransfer {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  id: Generated<number>;
+  region_id: number;
+  source_tx_hash: string;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface RegionalPayout {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  credits: number | null;
+  error: string | null;
+  id: Generated<number>;
+  kind: string;
+  paid_at: Timestamp | null;
+  pre_alert_id: number | null;
+  reference: string;
+  region_id: number;
+  rule: string;
+  score: number | null;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+  wallet: string;
+}
+
+export interface ProfessionalTier {
+  approved_by: string;
+  created_at: Generated<Timestamp>;
+  tier: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  wallet: string;
 }
 
 export interface Region {
@@ -1510,6 +1576,17 @@ export interface VictimAccreditation {
   wallet: string;
 }
 
+export interface VictimAnonymization {
+  created_at: Generated<Timestamp>;
+  hasta: Timestamp | null;
+  permanente: Generated<boolean>;
+  person_id: number;
+  requested_by_role: Generated<string>;
+  requested_by_wallet: string;
+  revoked_at: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface VictimFundPayout {
   amount_micro: Int8;
   created_at: Generated<Timestamp>;
@@ -1549,6 +1626,8 @@ export interface DB {
   cben1: Cben1;
   cben2: Cben2;
   credential_emission: CredentialEmission;
+  income_cap_period: IncomeCapPeriod;
+  income_cap_transfer: IncomeCapTransfer;
   credential_metadata: CredentialMetadata;
   credit_api_key: CreditApiKey;
   credit_balance: CreditBalance;
@@ -1617,7 +1696,10 @@ export interface DB {
   notifications: Notifications;
   pre_alert: PreAlert;
   pre_alert_note: PreAlertNote;
+  professional_tier: ProfessionalTier;
   region: Region;
+  regional_payout: RegionalPayout;
+  regional_share_transfer: RegionalShareTransfer;
   schema_migrations: SchemaMigrations;
   site_nonces: SiteNonces;
   sivel2_gen_actividadoficio: Sivel2GenActividadoficio;
@@ -1686,6 +1768,7 @@ export interface DB {
   transaction: Transaction;
   usuario: Usuario;
   victim_accreditation: VictimAccreditation;
+  victim_anonymization: VictimAnonymization;
   victim_fund_payout: VictimFundPayout;
   view_quota: ViewQuota;
   web_event: WebEvent;

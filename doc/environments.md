@@ -101,10 +101,13 @@ ERC-1155 metadata on the test site (fixed 2026-10-18).
 | `NEXT_PUBLIC_ADDRESS` | `0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C` |
 | `PRIVATE_KEY`         | the shared Hardhat test key (E2E signer; fallback treasury key for the tithe) |
 | `LEARNTG_ADDRESS`     | same address |
-| `LEARNTG_CHURCH_FUND_ADDRESS` | destination wallet of learn.tg's church fund (managed by learn.tg; 5% of credit income; address only) |
-| `RESTORATION_FUND_PRIVATE_KEY` | private key of the Restoration Fund wallet (receives 5% and signs victim payouts; server-only) |
-| `CREDITS_TREASURY_PRIVATE_KEY` | optional treasury key for the tithe transfers; fallback `PRIVATE_KEY`; must match `CREDITS_TREASURY_ADDRESS` |
+| `LEARNTG_CHURCH_FUND_ADDRESS` | destination wallet of learn.tg's church fund (managed by learn.tg; 10% of credit income; address only) |
+| `RESTORATION_FUND_PRIVATE_KEY` | private key of the Restoration Fund wallet (receives 10% and signs victim payouts; server-only) |
+| `CREDITS_TREASURY_PRIVATE_KEY` | optional treasury key for the tithe/regional-share transfers; fallback `PRIVATE_KEY`; must match `CREDITS_TREASURY_ADDRESS` |
 | `VICTIM_FUND_PAYOUT_USDT` | `5` by default; welcome payout to each accredited victim (capped at 5 USDT) |
+| `REGIONAL_FUND_PRIVATE_KEY` | owner key of `SIVeL3RegionalDonationV2` used by `withdraw()` for citizen rewards and documenter compensation (R-#78); without it payouts fall back to credits |
+| `DOCUMENTER_STIPEND_USDT` | monthly cap of documenter compensation in USDT (default `300`, R-#78) |
+| `INCOME_CAP_USD` | monthly cap of Pasos de Jesús's 30% share of credit income (default `1500`, R-#75) |
 
 It is registered on both the test site and the production site. On the test
 site it has activity (SBTs, donations, wallet profile) and is used for on-chain
@@ -130,9 +133,9 @@ specs. Treat it as a **test** key: it only holds testnet funds.
   missing_claim:passport_consistent` and missing/outdated bands `503
   banda_no_disponible`, both before the on-chain transfer is checked. Free, earned
   or granted credits can be spent normally without being in the list.
-- **Unified tithe (5% churches + 5% Restoration Fund)**: when a credit purchase is
-  verified, `POST /api/credits/purchase` transfers 5% of the USDT paid to the
-  learn.tg church fund address (`LEARNTG_CHURCH_FUND_ADDRESS`) and 5% to the
+- **Unified tithe (10% churches + 10% Restoration Fund)**: when a credit purchase is
+  verified, `POST /api/credits/purchase` transfers 10% of the USDT paid to the
+  learn.tg church fund address (`LEARNTG_CHURCH_FUND_ADDRESS`) and 10% to the
   Restoration Fund wallet derived from `RESTORATION_FUND_PRIVATE_KEY`. The
   transfers are signed by the treasury key (`CREDITS_TREASURY_PRIVATE_KEY` or
   `PRIVATE_KEY`, whose address must match `CREDITS_TREASURY_ADDRESS`). If a key
@@ -145,6 +148,15 @@ specs. Treat it as a **test** key: it only holds testnet funds.
   `POST /api/victims/fund/process` (`x-credits-secret`). Pending tithe obligations
   are retried on the next credit purchase and via `POST /api/credits/tithe/process`
   (`x-credits-secret`); stale claims are recovered by verifying the transaction hash.
+- **Regional share, rewards and cap (R-#75/R-#78):** each verified credit purchase
+  also records the 30% regional share in `regional_share_transfer` (transferred to
+  `SIVeL3RegionalDonationV2` and assigned to each active region) and the regional
+  fund pays citizen rewards (2–5 USDT) and documenter compensation (7 − score or 6
+  USDT, capped at `DOCUMENTER_STIPEND_USDT`) with credits fallback when the fund
+  lacks balance/key or the wallet is not verified in learn.tg. Pending rows are
+  retried by `POST /api/regions/payouts/process` (`x-credits-secret`). The monthly
+  income cap is calculated by `POST /api/credits/cap/process` and exposed by
+  `GET /api/transparency/income-cap`.
   Keep
   `RESTORATION_FUND_PRIVATE_KEY` and `CREDITS_TREASURY_PRIVATE_KEY` only in the
   server `.env`, never in `NEXT_PUBLIC_*` or the repository. The church fund address

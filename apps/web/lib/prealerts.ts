@@ -3,8 +3,8 @@ import { sql, type Kysely } from 'kysely'
 import { GAS } from '@/lib/precios'
 
 export const HORAS_PRIORIDAD = 24
-export const PRECIO_MERCADO_REGLA = 'prealerta:mercado:60'
-export const PRECIO_AUTOR_REGLA = 'prealerta:autor:20'
+export const PRECIO_MERCADO_REGLA = 'prealerta:mercado:50'
+export const PRECIO_AUTOR_REGLA = 'prealerta:autor:0'
 
 export function fechaFinPrioridad(desde = new Date()): Date {
   return new Date(desde.getTime() + HORAS_PRIORIDAD * 60 * 60 * 1000)

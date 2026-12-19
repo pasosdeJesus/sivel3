@@ -3,8 +3,7 @@
 // Since R-#72 the purchase is charged in credits: no transaction and no gas. The
 // negative paths run with no database rows; the positive path needs
 // PENDING_PREALERT_ID, touches the DB and asserts the credit charge (`price_credits`
-// and `price_rule`). The legacy 1 USDT path is still accepted with `tx_hash` and is
-// covered by `prealert-purchase.spec.mjs`.
+// and `price_rule`). The legacy 1 USDT path was removed and answers `410 legado_eliminado`.
 //
 //   SITE_URL=http://localhost:4000 bin/m test:e2e prealert-buy
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
@@ -49,8 +48,18 @@ async function main() {
   })
   if (noTx.status === 401 && noTx.json?.code === 'sin_firma') {
     ok('credit purchase without buyer signature rejected (401 sin_firma)')
+  } else if (
+    noTx.status === 403 &&
+    String(noTx.json?.code || '').includes('claims_stale')
+  ) {
+    ok(`unverified wallet rejected before signature check (403 ${noTx.json?.code})`)
+  } else if (
+    noTx.status === 403 &&
+    String(noTx.json?.code || '').startsWith('missing_claim:')
+  ) {
+    ok(`wallet missing learn.tg claim (403 ${noTx.json?.code})`)
   } else {
-    fail(`expected 401 sin_firma without signature, got ${noTx.status} ${JSON.stringify(noTx.json)}`)
+    fail(`expected 401 sin_firma or 403 learn.tg claim without signature, got ${noTx.status} ${JSON.stringify(noTx.json)}`)
   }
 
   // Unknown pre-alert → 404 (the row is missing before any chain verification).
@@ -59,10 +68,12 @@ async function main() {
     tx_hash: '0x' + '0'.repeat(64),
   })
   if (missing.status === 404) ok('unknown pre-alert rejected (404)')
+  else if (missing.status === 403 && /claim/.test(String(missing.json?.code || '')))
+    ok(`unknown pre-alert stops at learn.tg verification (403 ${missing.json?.code})`)
   else fail(`expected 404 for unknown pre-alert, got ${missing.status} ${JSON.stringify(missing.json)}`)
 
   // Positive path: buy with credits. The test wallet receives its 100 free credits
-  // of the month, so a market pre-alert (60) can be reserved without paying USDT.
+  // of the month, so a market pre-alert (50) can be reserved without paying USDT.
   const pendingId = process.env.PENDING_PREALERT_ID
     ? parseInt(process.env.PENDING_PREALERT_ID, 10)
     : null
@@ -75,8 +86,10 @@ async function main() {
       ok(`pending pre-alert reserved with credits (${body.price_credits} créditos, ${body.price_rule})`)
     } else if (sinSaldo) {
       ok('purchase refused for lack of credits (402 creditos_insuficientes)')
+    } else if (res.status === 403 && /claim/.test(String(body.code || ''))) {
+      ok(`purchase requires learn.tg verification (403 ${body.code})`)
     } else {
-      fail(`expected 200 reserved or 402 creditos_insuficientes, got ${res.status} ${JSON.stringify(body)}`)
+      fail(`expected 200 reserved, 402 creditos_insuficientes or 403 claim, got ${res.status} ${JSON.stringify(body)}`)
     }
   } else {
     console.log('  [SKIP] positive path — set PENDING_PREALERT_ID')

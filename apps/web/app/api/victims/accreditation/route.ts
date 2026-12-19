@@ -4,6 +4,7 @@ import { verifyMessage } from 'viem'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { VENTANA_FIRMA_S, isDocumenterWallet, nonceNuevo } from '@/lib/documenter'
 import { estadoPagoVictima, otorgarFondoVictima } from '@/lib/fondos'
+import { identidadEnLearnTg } from '@/lib/learnTgPartner'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   acreditarVictima,
@@ -152,6 +153,16 @@ export async function POST(req: NextRequest) {
     const auth = await autenticarDocumenter(req, body, 'acreditacion', wallet, personId)
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status })
+    }
+    const identidad = await identidadEnLearnTg(wallet)
+    if (!identidad.verificado) {
+      return NextResponse.json(
+        {
+          error: 'Verifica tu identidad en learn.tg antes de acreditar a la víctima',
+          code: 'missing_claim:passport_consistent',
+        },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } },
+      )
     }
 
     const db = newKyselyPostgresql()

@@ -49,7 +49,7 @@ describe('GET /api/transparency/tithe', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toContain('public')
     const body = await res.json()
-    expect(body.porcentajes).toEqual({ church: 5, restoration: 5 })
+    expect(body.porcentajes).toEqual({ church: 10, restoration: 10 })
     expect(body.transferencias).toHaveLength(2)
     expect(body.transferencias[0]).toMatchObject({
       kind: 'restoration',

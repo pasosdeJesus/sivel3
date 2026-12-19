@@ -75,6 +75,17 @@ function makeBuilder(): Record<string, any> {
   }
 }
 
+const learnControl = vi.hoisted(() => ({ verificado: true }))
+vi.mock('@/lib/learnTgPartner', () => ({
+  verificarEnLearnTg: async () => learnControl.verificado,
+  identidadEnLearnTg: async () => ({
+    verificado: learnControl.verificado,
+    banda: 4,
+    promedioBanda: 25541.21,
+    bandCutsVersion: 1,
+  }),
+}))
+
 vi.mock('@/.config/kysely.config', () => ({
   newKyselyPostgresql: vi.fn(() => makeBuilder()),
 }))
@@ -193,6 +204,7 @@ describe('Pre-Alerts API', () => {
     mockGetTransactionReceipt.mockReset()
     creditosMock.cuota = { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 }
     creditosMock.gasto = { ok: true, motivo: 'ok', saldo: 40 }
+    learnControl.verificado = true
     delete process.env.SIVEL3_SESSION_SECRET
     delete process.env.SIVEL3_PASS_SECRET
   })
@@ -502,6 +514,14 @@ describe('Pre-Alerts API', () => {
       })
     }
 
+    it('rechaza la compra si la billetera no está verificada en learn.tg', async () => {
+      learnControl.verificado = false
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
+      const res = await buyPOST(req, { params: { id: '1' } })
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe('claims_stale')
+    })
+
     it('returns 400 when buyer_wallet is missing', async () => {
       const req = new Request('http://localhost/api/pre-alerts/1/buy', {
         method: 'POST',
@@ -559,7 +579,7 @@ describe('Pre-Alerts API', () => {
       expect((await res.json()).code).toBe('missing_claim:passport_consistent')
     })
 
-    it('compra en mercado con créditos: cobra 60 y guarda la regla', async () => {
+    it('compra en mercado con créditos: cobra 50 y guarda la regla', async () => {
       mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
       mockExecute.mockResolvedValue(undefined)
 
@@ -568,12 +588,12 @@ describe('Pre-Alerts API', () => {
       expect(res.status).toBe(200)
       const body = await res.json()
       expect(body.status).toBe('reserved')
-      expect(body.price_credits).toBe(60)
-      expect(body.price_rule).toBe('prealerta:mercado:60')
+      expect(body.price_credits).toBe(50)
+      expect(body.price_rule).toBe('prealerta:mercado:50')
       expect(body.tx_hash).toBeNull()
     })
 
-    it('el autor adquiere su prealerta dentro de 24 h por 20 créditos', async () => {
+    it('el autor adquiere su prealerta dentro de 24 h por 0 créditos', async () => {
       mockExecuteTakeFirst.mockResolvedValueOnce({
         id: 1,
         status: 'draft',
@@ -587,8 +607,8 @@ describe('Pre-Alerts API', () => {
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.price_credits).toBe(20)
-      expect(body.price_rule).toBe('prealerta:autor:20')
+      expect(body.price_credits).toBe(0)
+      expect(body.price_rule).toBe('prealerta:autor:0')
     })
 
     it('rechaza la compra con créditos sin firma del comprador', async () => {
@@ -602,7 +622,7 @@ describe('Pre-Alerts API', () => {
       expect((await res.json()).code).toBe('sin_firma')
     })
 
-    it('cobra 60 aunque el cliente se declare víctima', async () => {
+    it('cobra 50 aunque el cliente se declare víctima', async () => {
       mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
       mockExecute.mockResolvedValue(undefined)
 
@@ -610,8 +630,8 @@ describe('Pre-Alerts API', () => {
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.price_credits).toBe(60)
-      expect(body.price_rule).toBe('prealerta:mercado:60')
+      expect(body.price_credits).toBe(50)
+      expect(body.price_rule).toBe('prealerta:mercado:50')
     })
 
     it('responde 402 cuando no hay créditos', async () => {
@@ -624,58 +644,27 @@ describe('Pre-Alerts API', () => {
       expect(res.status).toBe(402)
       const body = await res.json()
       expect(body.code).toBe('creditos_insuficientes')
-      expect(body.creditos).toBe(60)
+      expect(body.creditos).toBe(50)
     })
 
     it('returns 404 when pre-alert not found', async () => {
       mockExecuteTakeFirst.mockResolvedValue(undefined)
-      const req = new Request('http://localhost/api/pre-alerts/999/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '999' } })
       expect(res.status).toBe(404)
     })
 
     it('returns 409 when pre-alert is not pending', async () => {
       mockExecuteTakeFirst.mockResolvedValue({ id: 1, status: 'reserved' })
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(409)
     })
 
     it('returns 200 on successful purchase', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'pending' })
-        .mockResolvedValueOnce(undefined)
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending' })
       mockExecute.mockResolvedValue(undefined)
-      // Mock on-chain verification: Transfer event from buyer to PreAlertMarket
-      const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
-      mockGetTransaction.mockResolvedValue({
-        input: '0xa9059cbb' + '00'.repeat(64) + '00'.repeat(64) + preAlertIdHex,
-      })
-      // The USDT address comes from the mocked @/lib/contractAddresses (top of file).
-      mockGetTransactionReceipt.mockResolvedValue({
-        logs: [{
-          address: '0x4806b6ab179050326070ccbd3c1f5b0c7a1b5e6f',
-          topics: [
-            '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
-            '0x000000000000000000000000' + BUYER_WALLET.slice(2).toLowerCase(),
-            '0x000000000000000000000000' + '892373D6930dd38Cb54A28Ea8573e6d838570426'.toLowerCase(),
-          ],
-          data: '0x00000000000000000000000000000000000000000000000000000000000f4240', // 1 USDT
-        }],
-      })
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(200)
       const body = await res.json()
@@ -684,31 +673,10 @@ describe('Pre-Alerts API', () => {
       expect(body.expires_at).toBeDefined()
     })
 
-    it('reserves a private draft once paid', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'draft' })
-        .mockResolvedValueOnce(undefined)
+    it('reserves a private draft once acquired', async () => {
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'draft' })
       mockExecute.mockResolvedValue(undefined)
-      const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
-      mockGetTransaction.mockResolvedValue({
-        input: '0xa9059cbb' + '00'.repeat(64) + '00'.repeat(64) + preAlertIdHex,
-      })
-      mockGetTransactionReceipt.mockResolvedValue({
-        logs: [{
-          address: '0x4806b6ab179050326070ccbd3c1f5b0c7a1b5e6f',
-          topics: [
-            '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
-            '0x000000000000000000000000' + BUYER_WALLET.slice(2).toLowerCase(),
-            '0x000000000000000000000000' + '892373D6930dd38Cb54A28Ea8573e6d838570426'.toLowerCase(),
-          ],
-          data: '0x00000000000000000000000000000000000000000000000000000000000f4240',
-        }],
-      })
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(200)
       expect((await res.json()).status).toBe('reserved')
@@ -720,43 +688,18 @@ describe('Pre-Alerts API', () => {
         status: 'draft',
         publisher_wallet: '0x1111111111111111111111111111111111111111',
       })
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET })
       const res = await buyPOST(req, { params: { id: '1' } })
       expect(res.status).toBe(403)
       expect((await res.json()).code).toBe('borrador_ajeno')
     })
 
-    it('returns 409 when the same payment was already used', async () => {
-      mockExecuteTakeFirst
-        .mockResolvedValueOnce({ id: 1, status: 'pending' })
-        .mockResolvedValueOnce({ id: 7 })
-      const preAlertIdHex = BigInt(1).toString(16).padStart(64, '0')
-      mockGetTransaction.mockResolvedValue({
-        input: '0xa9059cbb' + '00'.repeat(64) + '00'.repeat(64) + preAlertIdHex,
-      })
-      mockGetTransactionReceipt.mockResolvedValue({
-        logs: [{
-          address: '0x4806b6ab179050326070ccbd3c1f5b0c7a1b5e6f',
-          topics: [
-            '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
-            '0x000000000000000000000000' + BUYER_WALLET.slice(2).toLowerCase(),
-            '0x000000000000000000000000' + '892373D6930dd38Cb54A28Ea8573e6d838570426'.toLowerCase(),
-          ],
-          data: '0x00000000000000000000000000000000000000000000000000000000000f4240',
-        }],
-      })
-      const req = new Request('http://localhost/api/pre-alerts/1/buy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' }),
-      })
+    it('rechaza el pago legado con tx_hash (410 legado_eliminado)', async () => {
+      mockExecuteTakeFirst.mockResolvedValueOnce({ id: 1, status: 'pending', publisher_wallet: AGENT_WALLET })
+      const req = compraFirmada({ buyer_wallet: BUYER_WALLET, tx_hash: '0xabc' })
       const res = await buyPOST(req, { params: { id: '1' } })
-      expect(res.status).toBe(409)
-      expect((await res.json()).code).toBe('tx_repetida')
+      expect(res.status).toBe(410)
+      expect((await res.json()).code).toBe('legado_eliminado')
     })
   })
 

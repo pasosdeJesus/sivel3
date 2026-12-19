@@ -10,6 +10,16 @@ vi.mock('@/.config/kysely.config', () => ({
   newKyselyPostgresql: () => (globalThis as unknown as Record<string, any>).__victimasPrueba.db,
 }))
 
+const learnControl = vi.hoisted(() => ({ verificado: true }))
+vi.mock('@/lib/learnTgPartner', () => ({
+  identidadEnLearnTg: async () => ({
+    verificado: learnControl.verificado,
+    banda: 4,
+    promedioBanda: 25541.21,
+    bandCutsVersion: 1,
+  }),
+}))
+
 const fondoControl = vi.hoisted(() => ({
   otorgado: [] as string[],
   pago: {
@@ -233,6 +243,7 @@ describe('/api/victims/accreditation', () => {
     process.env.SIVEL3_CREDITS_SECRET = SECRETO
     process.env.NEXT_PUBLIC_ADDRESS = WALLET
     fondoControl.otorgado = []
+    learnControl.verificado = true
     mockVerifyMessage.mockReset()
     mockVerifyMessage.mockResolvedValue(true)
   })
@@ -341,6 +352,17 @@ describe('/api/victims/accreditation', () => {
         )
       ).res.status,
     ).toBe(400)
+  })
+
+  it('exige verificación en learn.tg antes de acreditar a la víctima', async () => {
+    learnControl.verificado = false
+    const { res, body } = await acreditar(
+      { wallet: WALLET, person_id: 12 },
+      { 'x-credits-secret': SECRETO },
+    )
+    expect(res.status).toBe(403)
+    expect(body.code).toBe('missing_claim:passport_consistent')
+    expect(fondoControl.otorgado).toEqual([])
   })
 
   it('revoca con secreto de operador y responde 404 si no está acreditada', async () => {

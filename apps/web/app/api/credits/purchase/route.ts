@@ -8,10 +8,12 @@ import {
   procesarDiezmosPendientes,
   registrarDiezmoCompra,
 } from '@/lib/fondos'
+import { registrarParticipacionRegionalCompra } from '@/lib/fondosRegionales'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
-import { BANDAS_CORTES_VERSION, creditosPorUsdt, reglaCompra, GAS_VERSION } from '@/lib/precios'
+import { BANDAS_CORTES_VERSION, precioCredito100, reglaCompra, GAS_VERSION } from '@/lib/precios'
 import { compraHabilitadaPara, cuerpoCompraBloqueada } from '@/lib/purchaseGate'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
+import { creditosConPrecio, multiplicadorTier, precioConTier, tierDeWallet } from '@/lib/tiers'
 import { verificarTransferenciaUSDT } from '@/lib/usdtTransfer'
 
 /**
@@ -101,6 +103,13 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  const db = newKyselyPostgresql()
+  // El nivel profesional (R-#88) lo asigna el servidor; un cliente que declare
+  // rol o país en el cuerpo es ignorado.
+  const tier = await tierDeWallet(db, wallet)
+  const precioBase = precioCredito100(banda, bandCutsVersion, identidad.promedioBanda)
+  const precio100 = precioConTier(precioBase, tier)
+
   const pago = await verificarTransferenciaUSDT(txHash, {
     hacia: tesoreria,
     desde: wallet,
@@ -113,19 +122,13 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const creditos = creditosPorUsdt(
-    pago.monto ?? 0,
-    banda,
-    bandCutsVersion,
-    identidad.promedioBanda,
-  )
+  const creditos = creditosConPrecio(pago.monto ?? 0, precio100)
   if (creditos <= 0) {
     return NextResponse.json({ error: 'El pago no alcanza un crédito', code: 'pago_minimo' }, { status: 422 })
   }
-  const regla = reglaCompra(banda, bandCutsVersion)
+  const regla = reglaCompra(banda, bandCutsVersion, tier)
 
   try {
-    const db = newKyselyPostgresql()
     const resultado = await acreditar(db, {
       wallet,
       creditos,
@@ -136,8 +139,8 @@ export async function POST(req: NextRequest) {
       montoUSDT: pago.monto ?? 0,
     })
 
-    // Diezmo unificado (R-#18/R-#19, VISION.md §6): 5% a la billetera de
-    // iglesias de learn.tg y 5% al Fondo de Restauración. Nunca bloquea la
+    // Diezmo unificado (R-#18/R-#19, VISION.md §5): 10% a la billetera de
+    // iglesias de learn.tg y 10% al Fondo de Restauración. Nunca bloquea la
     // compra: los pendientes quedan auditados en `tithe_transfer`.
     try {
       await registrarDiezmoCompra(db, {
@@ -150,6 +153,17 @@ export async function POST(req: NextRequest) {
       console.error('POST /api/credits/purchase diezmo/fondo error:', fondoError)
     }
 
+    // Participación del 30 % de la compra a los fondos regionales (R-#78,
+    // VISION.md §5), idempotente por transacción y no bloqueante.
+    try {
+      await registrarParticipacionRegionalCompra(db, {
+        txHash: txHash.toLowerCase(),
+        montoUSDT: pago.monto ?? 0,
+      })
+    } catch (shareError) {
+      console.error('POST /api/credits/purchase participación regional error:', shareError)
+    }
+
     return NextResponse.json(
       {
         wallet,
@@ -157,6 +171,9 @@ export async function POST(req: NextRequest) {
         regla,
         gniBand: banda,
         bandCutsVersion,
+        tier,
+        multiplicador: multiplicadorTier(tier),
+        precio_100_usdt: precio100,
         duplicada: resultado.duplicada,
         saldo: resultado.saldo,
       },

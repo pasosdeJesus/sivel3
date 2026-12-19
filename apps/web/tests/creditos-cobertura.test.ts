@@ -182,7 +182,7 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
       creditos: 10,
       motivo: 'caso',
       regla: 'caso:base',
-      gasVersion: 2,
+      gasVersion: 3,
     })
 
     const exportJson = await getRoute(

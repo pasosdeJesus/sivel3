@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyMessage } from 'viem'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { cobrarOperacion } from '@/lib/cobros'
 import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
+import { precioConvertirPrealerta } from '@/lib/precios'
+import { PRECIO_AUTOR_REGLA } from '@/lib/prealerts'
 
 // `POST /api/pre-alerts/convert` cierra la compra: el comprador firma
 // `convertir:{id}:{sha256(cuerpo)}:{timestamp}:{nonce}` y la prealerta pasa de
@@ -110,6 +113,29 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const origen = preAlert.price_rule === PRECIO_AUTOR_REGLA ? 'borrador' : 'mercado'
+    const precio = precioConvertirPrealerta(origen)
+    if (precio.creditos > 0) {
+      const cobro = await cobrarOperacion(db, {
+        wallet,
+        creditos: precio.creditos,
+        motivo: 'prealerta',
+        referencia: `prealerta:convertir:${body.pre_alert_id}`,
+        regla: precio.regla,
+      })
+      if (!cobro.ok) {
+        return NextResponse.json(
+          {
+            error: `Necesitas ${precio.creditos} créditos para convertir esta prealerta en alerta`,
+            code: 'creditos_insuficientes',
+            creditos: precio.creditos,
+            saldo: cobro.saldo,
+          },
+          { status: 402 },
+        )
+      }
+    }
+
     // TODO: Store enriched_json in alert/case system when available
     // For now, update status to converted
     await db
@@ -127,6 +153,8 @@ export async function POST(req: NextRequest) {
       success: true,
       alert_id: body.pre_alert_id,
       status: 'converted',
+      conversion_cost: precio.creditos,
+      conversion_rule: precio.regla,
     })
   } catch (error) {
     console.error('POST /api/pre-alerts/convert error:', error)

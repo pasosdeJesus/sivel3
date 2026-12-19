@@ -146,7 +146,7 @@ export default function MapComponent({
       try {
         const datos = JSON.parse(text);
         setCasoSeleccionado(datos.caso);
-        // El detalle pudo cobrar 4 créditos (o consumir cuota): el encabezado se refresca.
+        // El detalle pudo cobrar 10 créditos (o consumir cuota): el encabezado se refresca.
         avisarCreditos();
         // Track case view and wait for it to be recorded
         await fetch('/api/web-analytics/event', {

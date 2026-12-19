@@ -183,17 +183,17 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(res.status).toBe(201)
     expect(json.pre_alert_id).toBe(21)
     expect(json.status).toBe('draft')
-    expect(json.price_credits).toBe(20)
-    expect(json.price_rule).toBe('prealerta:autor:20')
-    expect(json.analysis_cost).toBe(20)
+    expect(json.price_credits).toBe(0)
+    expect(json.price_rule).toBe('prealerta:autor:0')
+    expect(json.analysis_cost).toBe(50)
     expect(json.priority_until).toBeTruthy()
     expect(json.payment).toBeUndefined()
     expect(creditosControl.gastos).toHaveLength(1)
     expect(creditosControl.gastos[0]).toMatchObject({
-      creditos: 20,
+      creditos: 50,
       motivo: 'propuesta_analisis',
-      regla: 'propuesta:analisis:20',
-      gasVersion: 2,
+      regla: 'propuesta:analisis:50',
+      gasVersion: 3,
     })
     expect(fake.capturado.porTabla.pre_alert).toBeTruthy()
     const preAlert = fake.capturado.porTabla.pre_alert
@@ -202,8 +202,8 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(preAlert.publisher_wallet).toBe(CIUDADANO.address.toLowerCase())
     expect(preAlert.source_urls).toBe('["https://ejemplo.test/nota"]')
     expect(preAlert.event_hash).toMatch(/^0x[0-9a-f]{64}$/)
-    expect(preAlert.price_credits).toBe(20)
-    expect(preAlert.price_rule).toBe('prealerta:autor:20')
+    expect(preAlert.price_credits).toBe(0)
+    expect(preAlert.price_rule).toBe('prealerta:autor:0')
     expect(preAlert.priority_until).toBeInstanceOf(Date)
     expect(fake.capturado.porTabla.pre_alert_note).toBeUndefined()
 
@@ -281,14 +281,14 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(body).toMatchObject({
       code: 'sin_caso',
       no_reembolsable: true,
-      creditos: 20,
+      creditos: 50,
       apelacion: '/api/propuestas/apelacion',
     })
     expect(creditosControl.gastos).toHaveLength(1)
     expect(creditosControl.devoluciones).toHaveLength(0)
   })
 
-  it('devuelve los 20 créditos si el agente falla', async () => {
+  it('devuelve los 50 créditos si el agente falla', async () => {
     const fake = crearDb({})
     estado.db = fake.db
     mockLlamarAgente.mockResolvedValueOnce({
@@ -310,7 +310,7 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(creditosControl.gastos).toHaveLength(1)
     expect(creditosControl.devoluciones).toHaveLength(1)
     expect(creditosControl.devoluciones[0]).toMatchObject({
-      creditos: 20,
+      creditos: 50,
       motivo: 'devolucion',
       regla: 'propuesta:devolucion',
     })
@@ -333,7 +333,7 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     const body = await res.json()
     expect(res.status).toBe(402)
     expect(body.code).toBe('creditos_insuficientes')
-    expect(body.creditos).toBe(20)
+    expect(body.creditos).toBe(50)
     expect(mockLlamarAgente).not.toHaveBeenCalled()
   })
 
@@ -356,7 +356,7 @@ describe('POST /api/propuestas (propuesta de ciudadano)', () => {
     expect(json.pre_alert_id).toBe(33)
     expect(creditosControl.devoluciones).toHaveLength(1)
     expect(creditosControl.devoluciones[0]).toMatchObject({
-      creditos: 20,
+      creditos: 50,
       motivo: 'devolucion',
     })
   })

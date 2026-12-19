@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
-import { createPublicClient, http, parseAbi, verifyMessage } from 'viem'
-import { celo, celoSepolia } from 'viem/chains'
+import { verifyMessage } from 'viem'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { PREALERT_MARKET_ADDRESS, USDT_ADDRESS } from '@/lib/contractAddresses'
 import { cobrarOperacion } from '@/lib/cobros'
 import { saldoDe } from '@/lib/creditos'
 import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
@@ -13,87 +11,6 @@ import { exigirRequisito } from '@/lib/requisitos'
 import { leerSesion } from '@/lib/sesion'
 import { liberarBorradoresVencidos } from '@/lib/ventanaPrealerta'
 import { liberarDraftsVencidos, prioridadVigente } from '@/lib/prealerts'
-
-const network = (process.env.NEXT_PUBLIC_NETWORK === 'celo' ? 'celo' : 'celoSepolia') as 'celo' | 'celoSepolia'
-const viemChain = network === 'celo' ? celo : celoSepolia
-const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL!
-
-const ERC20_ABI = parseAbi([
-  'event Transfer(address indexed from, address indexed to, uint256 value)',
-])
-
-/**
- * Compra en USDT de 1 USDT fijo: **legado**, característica por eliminarse en las
- * fuentes. VISION.md §5 y R-#72 pasan la compra de prealertas a créditos con precio
- * variable; esta verificación sigue aceptando un `tx_hash` para no romper clientes
- * anteriores y la reserva queda marcada con `price_rule = 'prealerta:legacy_usdt'`.
- */
-async function verifyPreAlertPurchase(
-  txHash: string,
-  expectedBuyer: string,
-  expectedAmount: bigint,
-): Promise<{ valid: boolean; preAlertId: number | null }> {
-  try {
-    const client = createPublicClient({ chain: viemChain, transport: http(RPC_URL) })
-    const tx = await client.getTransaction({ hash: txHash as `0x${string}` })
-    if (!tx) {
-      console.warn(`[verifyPreAlert] Transaction not found on-chain: ${txHash}`)
-      return { valid: false, preAlertId: null }
-    }
-    const receipt = await client.getTransactionReceipt({ hash: txHash as `0x${string}` })
-    if (!receipt) {
-      console.warn(`[verifyPreAlert] Receipt not found (tx not confirmed): ${txHash}`)
-      return { valid: false, preAlertId: null }
-    }
-
-    // Extract preAlertId from calldata (last 32 bytes)
-    const input = tx.input
-    if (input.length < 136) {
-      console.warn(`[verifyPreAlert] Calldata too short: ${input.length} bytes`)
-      return { valid: false, preAlertId: null }
-    }
-    const preAlertIdHex = '0x' + input.slice(-64)
-    const preAlertId = Number(BigInt(preAlertIdHex))
-
-    // Find the Transfer event TO the PreAlertMarket contract (a transaction may carry other Transfer events, e.g. fee abstraction)
-    const usdtAddress = USDT_ADDRESS.toLowerCase()
-    const contractAddr = PREALERT_MARKET_ADDRESS.toLowerCase()
-    const transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
-    const transferLog = receipt.logs.find(
-      l => {
-        if (l.address.toLowerCase() !== usdtAddress) return false
-        if (l.topics[0] !== transferTopic) return false
-        if (l.topics.length < 3) return false
-        const to = `0x${l.topics[2]!.slice(26)}`.toLowerCase()
-        return to === contractAddr
-      },
-    )
-    if (!transferLog || transferLog.topics.length < 3) {
-      console.warn(`[verifyPreAlert] USDT Transfer event not found in receipt logs`)
-      return { valid: false, preAlertId: null }
-    }
-
-    const from = `0x${transferLog.topics[1]!.slice(26)}`.toLowerCase()
-    const to = `0x${transferLog.topics[2]!.slice(26)}`.toLowerCase()
-    const value = BigInt(transferLog.data)
-
-    const valid =
-      from === expectedBuyer.toLowerCase() &&
-      to === contractAddr &&
-      value === expectedAmount
-
-    if (!valid) {
-      console.warn(
-        `[verifyPreAlert] Transfer mismatch: from=${from} (expected=${expectedBuyer.toLowerCase()}), to=${to} (expected=${contractAddr}), value=${value} (expected=${expectedAmount})`,
-      )
-    }
-
-    return { valid, preAlertId: valid ? preAlertId : null }
-  } catch (err) {
-    console.error(`[verifyPreAlert] Exception:`, err)
-    return { valid: false, preAlertId: null }
-  }
-}
 
 export async function POST(
   req: NextRequest,
@@ -144,47 +61,45 @@ export async function POST(
 
     // La compra con créditos exige una firma EIP-191 del comprador (R-#72): el
     // borrador sólo se reserva con créditos firmados por quien paga.
-    if (!body.tx_hash) {
-      const firmante = (req.headers.get('x-buyer-address') || '').toLowerCase()
-      const firma = req.headers.get('x-buyer-signature') || ''
-      const timestamp = Number(req.headers.get('x-buyer-timestamp') || 0)
-      const nonce = req.headers.get('x-buyer-nonce') || ''
-      if (!firmante || !firma || !timestamp || nonce.length < 8) {
-        return NextResponse.json(
-          { error: 'Falta la firma del comprador', code: 'sin_firma' },
-          { status: 401 },
-        )
-      }
-      if (firmante !== wallet) {
-        return NextResponse.json(
-          { error: 'La firma no corresponde a buyer_wallet', code: 'billetera_distinta' },
-          { status: 401 },
-        )
-      }
-      if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > VENTANA_FIRMA_S) {
-        return NextResponse.json({ error: 'Firma vencida', code: 'firma_vencida' }, { status: 401 })
-      }
-      const hashCuerpo = createHash('sha256').update(texto).digest('hex')
-      const mensaje = `comprar:${preAlertId}:${hashCuerpo}:${timestamp}:${nonce}`
-      let valida = false
-      try {
-        valida = await verifyMessage({
-          address: wallet as `0x${string}`,
-          message: mensaje,
-          signature: firma as `0x${string}`,
-        })
-      } catch {
-        valida = false
-      }
-      if (!valida) {
-        return NextResponse.json({ error: 'Firma inválida', code: 'firma_invalida' }, { status: 401 })
-      }
-      if (!nonceNuevo(nonce)) {
-        return NextResponse.json(
-          { error: 'La acción ya se envió', code: 'nonce_repetido' },
-          { status: 401 },
-        )
-      }
+    const firmante = (req.headers.get('x-buyer-address') || '').toLowerCase()
+    const firma = req.headers.get('x-buyer-signature') || ''
+    const timestamp = Number(req.headers.get('x-buyer-timestamp') || 0)
+    const nonce = req.headers.get('x-buyer-nonce') || ''
+    if (!firmante || !firma || !timestamp || nonce.length < 8) {
+      return NextResponse.json(
+        { error: 'Falta la firma del comprador', code: 'sin_firma' },
+        { status: 401 },
+      )
+    }
+    if (firmante !== wallet) {
+      return NextResponse.json(
+        { error: 'La firma no corresponde a buyer_wallet', code: 'billetera_distinta' },
+        { status: 401 },
+      )
+    }
+    if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > VENTANA_FIRMA_S) {
+      return NextResponse.json({ error: 'Firma vencida', code: 'firma_vencida' }, { status: 401 })
+    }
+    const hashCuerpo = createHash('sha256').update(texto).digest('hex')
+    const mensaje = `comprar:${preAlertId}:${hashCuerpo}:${timestamp}:${nonce}`
+    let valida = false
+    try {
+      valida = await verifyMessage({
+        address: wallet as `0x${string}`,
+        message: mensaje,
+        signature: firma as `0x${string}`,
+      })
+    } catch {
+      valida = false
+    }
+    if (!valida) {
+      return NextResponse.json({ error: 'Firma inválida', code: 'firma_invalida' }, { status: 401 })
+    }
+    if (!nonceNuevo(nonce)) {
+      return NextResponse.json(
+        { error: 'La acción ya se envió', code: 'nonce_repetido' },
+        { status: 401 },
+      )
     }
     const db = newKyselyPostgresql()
     await liberarDraftsVencidos(db)
@@ -239,72 +154,41 @@ export async function POST(
     const esAutorPrioritario =
       preAlert.status === 'draft' && publicador === wallet && prioridadVigente(preAlert)
 
-    // El pago: créditos (VISION.md §5) o, como legado por eliminarse, un `tx_hash` de 1 USDT.
-    let txHash: string | null = null
-    let priceCredits = 0
-    let priceRule: string
-
     if (body.tx_hash) {
-      console.log(
-        `[buy API #${preAlertId}] Legacy on-chain USDT purchase — tx ${body.tx_hash}`,
+      return NextResponse.json(
+        {
+          error: 'La compra de prealertas con USDT quedó retirada; se paga con créditos',
+          code: 'legado_eliminado',
+        },
+        { status: 410 },
       )
-      const price = 1_000_000n // 1 USDT (6 decimals)
-      const verification = await verifyPreAlertPurchase(body.tx_hash, wallet, price)
-      if (!verification.valid || verification.preAlertId !== preAlertId) {
-        console.error(
-          `[buy API #${preAlertId}] On-chain verification FAILED. valid=${verification.valid}, preAlertId=${verification.preAlertId}, expectedId=${preAlertId}`,
-        )
+    }
+
+    const precio = precioPrealerta({ ambito: esAutorPrioritario ? 'autor' : 'mercado' })
+    const priceCredits = precio.creditos
+    const priceRule = precio.regla
+    const txHash: string | null = null
+
+    // La cuota gratuita se acredita antes de cobrar: una billetera nueva puede
+    // comprar su primera prealerta sin pasar por la compra de créditos.
+    if (priceCredits > 0) {
+      const cobro = await cobrarOperacion(db, {
+        wallet,
+        creditos: priceCredits,
+        motivo: 'prealerta',
+        referencia: `prealerta:${preAlertId}`,
+        regla: priceRule,
+      })
+      if (!cobro.ok) {
         return NextResponse.json(
           {
-            error:
-              'On-chain verification failed — transfer does not match expected pre-alert purchase. The transaction may not be confirmed yet.',
-            code: 'pago_invalido',
+            error: 'No te quedan créditos para comprar esta prealerta',
+            code: 'creditos_insuficientes',
+            creditos: priceCredits,
+            saldo: cobro.saldo,
           },
-          { status: 400 },
+          { status: 402 },
         )
-      }
-
-      // Un mismo pago no puede reservar dos prealertas.
-      const pagoUsado = await db
-        .selectFrom('pre_alert')
-        .select('id')
-        .where('tx_hash', '=', body.tx_hash)
-        .executeTakeFirst()
-      if (pagoUsado) {
-        return NextResponse.json(
-          { error: 'Ese pago ya se usó en otra prealerta', code: 'tx_repetida' },
-          { status: 409 },
-        )
-      }
-
-      txHash = body.tx_hash
-      priceRule = 'prealerta:legacy_usdt'
-    } else {
-      const precio = precioPrealerta({ ambito: esAutorPrioritario ? 'autor' : 'mercado' })
-      priceCredits = precio.creditos
-      priceRule = precio.regla
-
-      // La cuota gratuita se acredita antes de cobrar: una billetera nueva puede
-      // comprar su primera prealerta sin pasar por la compra de créditos.
-      if (priceCredits > 0) {
-        const cobro = await cobrarOperacion(db, {
-          wallet,
-          creditos: priceCredits,
-          motivo: 'prealerta',
-          referencia: `prealerta:${preAlertId}`,
-          regla: priceRule,
-        })
-        if (!cobro.ok) {
-          return NextResponse.json(
-            {
-              error: 'No te quedan créditos para comprar esta prealerta',
-              code: 'creditos_insuficientes',
-              creditos: priceCredits,
-              saldo: cobro.saldo,
-            },
-            { status: 402 },
-          )
-        }
       }
     }
 

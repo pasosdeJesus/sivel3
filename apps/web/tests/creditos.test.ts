@@ -7,6 +7,7 @@ import {
   cuotaMensual,
   gastar,
   periodoCuota,
+  reclamarBonoBienvenida,
   saldoDe,
   sumarUnMes,
   tocaRecargarCuota,
@@ -106,7 +107,7 @@ function dbFalso(opciones: OpcionesFalsas = {}) {
 describe('créditos de uso (R-#17, R-#72)', () => {
   it('mantiene las constantes del libro mayor', () => {
     expect(CREDITOS_POR_USDT).toBe(100)
-    expect(CREDITO_DETALLE).toBe(4)
+    expect(CREDITO_DETALLE).toBe(10)
   })
 
   it('acredita una sola vez por referencia y guarda regla y versión de la tabla', async () => {
@@ -122,7 +123,7 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     expect(db.__capturado.asientos[0]).toMatchObject({
       delta: 100,
       reason: 'compra',
-      gas_version: 2,
+      gas_version: 3,
       rule: null,
     })
 
@@ -282,6 +283,25 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     const cuota = await cuotaMensual(db, WALLET, new Date('2026-12-10T12:00:00Z'))
     expect(cuota).toMatchObject({ ok: true, duplicada: true, saldo: 100 })
     expect(db.__capturado.asientos).toHaveLength(1)
+  })
+
+  it('acredita el bono de bienvenida de 400 créditos una sola vez', async () => {
+    const db = dbFalso({ saldo: 100 })
+    const primera = await reclamarBonoBienvenida(db, WALLET)
+    expect(primera).toMatchObject({ ok: true, duplicada: false })
+    expect(db.__capturado.asientos[0]).toMatchObject({
+      wallet: WALLET.toLowerCase(),
+      delta: 400,
+      reason: 'bienvenida',
+      reference: `bienvenida:${WALLET.toLowerCase()}`,
+      rule: 'bienvenida:400',
+    })
+
+    const repetida = await reclamarBonoBienvenida(
+      dbFalso({ saldo: 500, insertado: null }),
+      WALLET,
+    )
+    expect(repetida.duplicada).toBe(true)
   })
 
   it('el saldo por omisión es 0', async () => {
