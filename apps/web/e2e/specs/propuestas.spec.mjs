@@ -122,8 +122,10 @@ async function main() {
   // responde `409 duplicada` con su id).
   const notas = await proponer({ texto: TEXTO_NOTAS })
   let idNotas = null
+  let creadaNotas = false
   if (notas.status === 201 && notas.json?.pre_alert_id && notas.json?.status === 'draft') {
     idNotas = notas.json.pre_alert_id
+    creadaNotas = true
     ok(`notas → borrador #${idNotas}`)
     const cobrado =
       Number(notas.json.analysis_cost) === 50 &&
@@ -146,8 +148,10 @@ async function main() {
   // 5. URL de noticia → borrador privado.
   const url = await proponer({ url: URL_NOTICIA })
   let idUrl = null
+  let creadaUrl = false
   if (url.status === 201 && url.json?.pre_alert_id && url.json?.status === 'draft') {
     idUrl = url.json.pre_alert_id
+    creadaUrl = true
     ok(`URL → borrador #${idUrl}`)
   } else if (url.status === 402 && url.json?.code === 'creditos_insuficientes') {
     fail('sin créditos para el análisis: 50 créditos requeridos')
@@ -158,21 +162,30 @@ async function main() {
     fail(`URL: esperaba 201 draft o 409 duplicada, recibí ${url.status} ${url.json?.code || ''}`)
   }
 
-  // 6. Los borradores se ven en la billetera y NO en el mercado público.
+  // 6. Los borradores creados por esta billetera se ven en ella y NO en el mercado
+  // público. Un 409 puede apuntar a un duplicado de otra billetera: no se exige
+  // que aparezca en el listado propio ni que esté ausente del mercado.
+  const propios = [
+    [idNotas, creadaNotas],
+    [idUrl, creadaUrl],
+  ].filter(([id]) => id)
+
   const propias = await listar(`wallet=${CUENTA.address}&limit=100`)
   if (propias.status === 200) {
     const ids = (propias.json?.pre_alerts || []).map((p) => p.id)
-    for (const id of [idNotas, idUrl].filter(Boolean)) {
+    for (const [id, creada] of propios) {
       if (ids.includes(id)) ok(`#${id} aparece en las prealertas de la billetera`)
-      else fail(`#${id} no aparece en las prealertas de la billetera`)
+      else if (creada) fail(`#${id} no aparece en las prealertas de la billetera`)
+      else ok(`#${id} es un duplicado de otra billetera; no aparece en el listado propio`)
     }
   } else fail(`listado de la billetera: ${propias.status}`)
 
   const publico = await listar('limit=100')
   if (publico.status === 200) {
     const ids = (publico.json?.pre_alerts || []).map((p) => p.id)
-    for (const id of [idNotas, idUrl].filter(Boolean)) {
-      if (ids.includes(id)) fail(`#${id} es visible en el mercado público sin pagar`)
+    for (const [id, creada] of propios) {
+      if (ids.includes(id) && creada) fail(`#${id} es visible en el mercado público sin pagar`)
+      else if (ids.includes(id)) ok(`#${id} duplicado de otra billetera visible en el mercado`)
       else ok(`#${id} no está en el mercado público`)
     }
   } else fail(`listado público: ${publico.status}`)

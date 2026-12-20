@@ -9,9 +9,15 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 
+const TEST_KEY_RE = /^0x[0-9a-fA-F]{64}$/
+// Same public Hardhat test key that `@pasosdejesus/m/e2e` uses when no valid
+// TEST_PRIVATE_KEY / apps/.env key is available (testnet/dev only).
+const DEFAULT_TEST_PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'
+
 /** Reads the test private key from the env or `apps/.env` (same source as `initTestEnv`). */
 export function loadPrivateKey() {
-  if (process.env.TEST_PRIVATE_KEY) return process.env.TEST_PRIVATE_KEY
+  const fromEnv = process.env.TEST_PRIVATE_KEY?.trim()
+  if (fromEnv && TEST_KEY_RE.test(fromEnv)) return fromEnv
   const candidates = [
     path.join(process.cwd(), '..', '.env'), // apps/.env
     path.join(process.cwd(), '.env'), // cwd
@@ -21,13 +27,13 @@ export function loadPrivateKey() {
     try {
       if (!fs.existsSync(p)) continue
       const content = fs.readFileSync(p, 'utf8')
-      const pk = content.match(/PRIVATE_KEY="([^"]+)"/)?.[1] || content.match(/PRIVATE_KEY=(\S+)/)?.[1]
-      if (pk) return pk
+      const pk = (content.match(/PRIVATE_KEY="([^"]+)"/)?.[1] || content.match(/PRIVATE_KEY=(\S+)/)?.[1])?.trim()
+      if (pk && TEST_KEY_RE.test(pk)) return pk
     } catch {
       /* next candidate */
     }
   }
-  return null
+  return DEFAULT_TEST_PRIVATE_KEY
 }
 
 /**
