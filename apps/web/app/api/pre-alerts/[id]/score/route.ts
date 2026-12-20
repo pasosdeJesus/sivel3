@@ -144,9 +144,22 @@ export async function POST(
       )
     }
 
-    // Una alerta de documentador (R-#20) no tiene comprador: se revisa y se paga
-    // desde el fondo de documentadores, no con créditos de recompensa.
+    // Recompensa en USDT del fondo regional o, si no hay saldo/llave, su
+    // equivalente en créditos (VISION.md §3.1/§4/§5, R-#78). La referencia
+    // idempotente evita pagar dos veces al reintentar el mismo puntaje.
+    const regionId = await regionDePrealerta(db, preAlert)
+
+    // Una alerta de documentador (R-#20) no tiene comprador: se revisa y se
+    // compensa al documentador como prealerta (6 USDT), sin recompensa ciudadana.
     if (preAlert.origin === 'documenter') {
+      const compensacion = await pagarCompensacionDocumenter(db, {
+        preAlertId,
+        documenterWallet: body.documenter_wallet,
+        score: body.score,
+        origen: 'prealerta',
+        regionId,
+      })
+
       await db
         .updateTable('pre_alert')
         .set({
@@ -168,6 +181,9 @@ export async function POST(
         citizen_reward: '0 créditos',
         citizen_reward_credits: 0,
         note: 'Alerta de documentador: sin recompensa de ciudadano',
+        documenter_compensation_usdt: compensacion.amount_usdt,
+        documenter_compensation_credits: compensacion.credits,
+        documenter_compensation_status: compensacion.estado,
       })
     }
 
@@ -179,10 +195,6 @@ export async function POST(
       )
     }
 
-    // Recompensa en USDT del fondo regional o, si no hay saldo/llave, su
-    // equivalente en créditos (VISION.md §3.1/§4/§5, R-#78). La referencia
-    // idempotente evita pagar dos veces al reintentar el mismo puntaje.
-    const regionId = await regionDePrealerta(db, preAlert)
     const recompensa = await pagarRecompensaCiudadana(db, {
       preAlertId,
       score: body.score,
@@ -193,7 +205,7 @@ export async function POST(
       preAlertId,
       documenterWallet: body.documenter_wallet,
       score: body.score,
-      origen: preAlert.buyer_wallet ? 'prealerta' : 'alerta',
+      origen: 'alerta',
       regionId,
     })
 

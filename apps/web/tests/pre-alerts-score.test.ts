@@ -14,6 +14,41 @@ vi.mock('@/.config/kysely.config', () => ({
   newKyselyPostgresql: () => (globalThis as unknown as Record<string, any>).__prealertaScore.db,
 }))
 
+vi.mock('@/lib/creditos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/creditos')>()),
+  saldoDe: async () => 100,
+}))
+
+vi.mock('@/lib/fondosRegionales', () => ({
+  regionDePrealerta: vi.fn(async () => 1),
+  pagarRecompensaCiudadana: vi.fn(async (_db: any, input: any) => {
+    ;(globalThis as unknown as Record<string, any>).__prealertaScore.llamadas.recompensas.push(input)
+    return {
+      estado: 'creditos',
+      kind: 'citizen_reward',
+      region_id: 1,
+      amount_usdt: 0,
+      credits: input.score * 100,
+      tx_hash: null,
+      error: null,
+      duplicado: false,
+    }
+  }),
+  pagarCompensacionDocumenter: vi.fn(async (_db: any, input: any) => {
+    ;(globalThis as unknown as Record<string, any>).__prealertaScore.llamadas.compensaciones.push(input)
+    return {
+      estado: 'creditos',
+      kind: 'documenter_compensation',
+      region_id: 1,
+      amount_usdt: 0,
+      credits: input.origen === 'prealerta' ? 600 : (7 - input.score) * 100,
+      tx_hash: null,
+      error: null,
+      duplicado: false,
+    }
+  }),
+}))
+
 function crearDb(preAlert: Record<string, any>) {
   const actualizado: Record<string, any> = {}
   const db: any = {
@@ -50,6 +85,7 @@ describe('POST /api/pre-alerts/[id]/score con alertas de documentador', () => {
   beforeEach(() => {
     vi.resetModules()
     process.env.DOCUMENTER_WALLETS = REVISOR.address
+    estado.llamadas = { recompensas: [], compensaciones: [] }
   })
 
   afterEach(() => {
@@ -84,8 +120,49 @@ describe('POST /api/pre-alerts/[id]/score con alertas de documentador', () => {
     const body = await res.json()
     expect(body.status).toBe('paid')
     expect(body.citizen_reward).toBe('0 créditos')
+    expect(body.documenter_compensation_credits).toBe(600)
+    expect(body.documenter_compensation_status).toBe('creditos')
+    expect(estado.llamadas.compensaciones[0]).toMatchObject({ origen: 'prealerta', score: 4 })
+    expect(estado.llamadas.recompensas).toHaveLength(0)
     expect(fake.actualizado.status).toBe('paid')
     expect(fake.actualizado.score).toBe(4)
+  }, 20_000)
+
+  it('compensa como alerta (7 − score) y paga recompensa al ciudadano', async () => {
+    const CIUDADANO = '0x2222222222222222222222222222222222222222'
+    const fake = crearDb({
+      id: 7,
+      status: 'converted',
+      origin: 'agent',
+      buyer_wallet: CIUDADANO,
+      publisher_wallet: AUTOR.address,
+      json_data: { departamento: 'Cauca' },
+    })
+    estado.db = fake.db
+
+    const { POST } = await import('@/app/api/pre-alerts/[id]/score/route')
+    const cuerpo = await firmar(7, 5)
+    const res = await (POST as any)(
+      new NextRequest('http://localhost/api/pre-alerts/7/score', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      }),
+      { params: Promise.resolve({ id: '7' }) },
+    )
+
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.status).toBe('paid')
+    expect(body.citizen_reward_credits).toBe(500)
+    expect(body.documenter_compensation_credits).toBe(200)
+    expect(estado.llamadas.recompensas[0]).toMatchObject({
+      preAlertId: 7,
+      score: 5,
+      wallet: CIUDADANO,
+    })
+    expect(estado.llamadas.compensaciones[0]).toMatchObject({ origen: 'alerta', score: 5 })
+    expect(fake.actualizado.status).toBe('paid')
   }, 20_000)
 
   it('impide que el autor revise su propia prealerta', async () => {
