@@ -204,7 +204,7 @@ describe('POST /api/propuestas/apelacion y notificaciones del operador', () => {
     const { GET } = await import('@/app/api/notifications/route')
     const listado = await (GET as any)(
       new NextRequest('http://localhost/api/notifications', {
-        headers: { 'x-credits-secret': SECRETO },
+        headers: { cookie: cookieDe(CUENTA.address) },
       }),
     )
     expect(listado.status).toBe(200)
@@ -214,7 +214,7 @@ describe('POST /api/propuestas/apelacion y notificaciones del operador', () => {
     expect(body.unread).toBe(1)
   })
 
-  it('exige firma y datos en la apelación y autorización en el listado', async () => {
+  it('exige firma en la apelación y no acepta x-credits-secret en el listado', async () => {
     const { POST } = await import('@/app/api/propuestas/apelacion/route')
     const cuerpo = JSON.stringify({ url: 'https://ejemplo.test/nota' })
     const sinFirma = await (POST as any)(
@@ -227,8 +227,14 @@ describe('POST /api/propuestas/apelacion y notificaciones del operador', () => {
     expect(sinFirma.status).toBe(401)
 
     const { GET } = await import('@/app/api/notifications/route')
-    const sinSecreto = await (GET as any)(new NextRequest('http://localhost/api/notifications'))
-    expect(sinSecreto.status).toBe(401)
+    const sinSesion = await (GET as any)(new NextRequest('http://localhost/api/notifications'))
+    expect(sinSesion.status).toBe(401)
+    const conSecreto = await (GET as any)(
+      new NextRequest('http://localhost/api/notifications', {
+        headers: { 'x-credits-secret': SECRETO },
+      }),
+    )
+    expect(conSecreto.status).toBe(401)
   })
 
   it('una billetera de OPERATOR_WALLETS con sesión lista las notificaciones, sin secreto', async () => {
@@ -267,8 +273,7 @@ describe('POST /api/propuestas/apelacion y notificaciones del operador', () => {
     expect((await res.json()).code).toBe('no_operador')
   })
 
-  it('responde 503 si no hay secreto ni billeteras de operador configuradas', async () => {
-    delete process.env.SIVEL3_CREDITS_SECRET
+  it('responde 503 si no hay billeteras de operador configuradas', async () => {
     delete process.env.OPERATOR_WALLETS
     const { GET } = await import('@/app/api/notifications/route')
     const res = await (GET as any)(new NextRequest('http://localhost/api/notifications'))
