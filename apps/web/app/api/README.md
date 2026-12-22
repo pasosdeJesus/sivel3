@@ -24,8 +24,10 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Documenter-only, EIP-191 signed proxy to `sivel3agent` (nonce per action; `Retry-After`/`Location` propagated): ingestion, status, extraction, XRLAT, candidates, deletion. The browser never talks to the agent | HTTP (signed) |
 | `/api/pre-alerts` | POST | Documenter alert from the assistant (`converted`, `origin='documenter'`, dedup by `event_hash`; never in the market) | Kysely → PostgreSQL |
 | `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (50 credits) before the 24 h priority expires | Kysely → PostgreSQL |
-| `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification | Kysely → PostgreSQL |
-| `/api/notifications` | GET | Operator notifications (requires `x-credits-secret`) | Kysely → PostgreSQL |
+| `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification via `@pasosdejesus/m/notifications` | Kysely → PostgreSQL |
+| `/api/notifications` | GET | Operator notifications (`x-credits-secret` or session of a wallet in `OPERATOR_WALLETS`) | Kysely → PostgreSQL |
+| `/api/notifications/me` | GET | Wallet notifications of the session (`credit_ledger` repair + shared `m` module) | Kysely → PostgreSQL |
+| `/api/notifications/me/read` | POST | Mark the session wallet's notifications as read (all or `{ id }` / `{ ids }`) | Kysely → PostgreSQL |
 | `/api/credits/history` | GET | Ledger movements with `rule`/`gas_version` | Kysely → PostgreSQL |
 | `/api/credits/day-pass` | GET/POST | 300-credit day pass using `credit_day_pass` (24 h without per-case quota; charge and pass in one transaction; see `doc/design.md` §8) | Kysely → PostgreSQL |
 | `/api/credits/api-pack` | GET/POST | 500-credit API pack (1,000 calls, one key per wallet; charge and key in one transaction) | Kysely → PostgreSQL |

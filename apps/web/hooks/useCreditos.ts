@@ -9,7 +9,7 @@
 // pantalla.
 import { useCallback, useEffect, useState } from 'react'
 
-import { alCambiarCreditos } from '@/lib/creditosEventos'
+import { alCambiarCreditos, avisarNotificaciones } from '@/lib/creditosEventos'
 
 export interface UsoCreditos {
   creditos: number | null
@@ -40,6 +40,9 @@ export function useCreditos(wallet: string | null | undefined): UsoCreditos {
       }
       const datos = (await respuesta.json()) as { credits?: unknown }
       setCreditos(typeof datos?.credits === 'number' ? datos.credits : null)
+      // La consulta de saldo puede acreditar la cuota o el bono; que la campana
+      // vuelva a leer las notificaciones ya creadas.
+      avisarNotificaciones()
     } catch {
       setCreditos(null)
     } finally {

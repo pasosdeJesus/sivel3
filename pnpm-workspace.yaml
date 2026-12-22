@@ -10,11 +10,11 @@ packages:
 # Versión única por dependencia: las apps escriben `"catalog:"`.
 catalog:
   # ecosistema
-  '@pasosdejesus/m': ^0.49.1
-  '@pasosdejesus/mpdj': ^0.3.19
-  '@pasosdejesus/contract-test': ^0.3.15
+  '@pasosdejesus/m': ^0.50.1
+  '@pasosdejesus/mpdj': ^0.3.20
+  '@pasosdejesus/contract-test': ^0.3.21
   '@pasosdejesus/edr': ^0.2.1
-  '@pasosdejesus/usdt': ^0.1.10
+  '@pasosdejesus/usdt': ^0.1.16
   # compartidas por apps/web y apps/contracts
   typescript: ^5.9.3
   viem: ^2.55.16

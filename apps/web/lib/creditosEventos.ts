@@ -16,3 +16,18 @@ export function alCambiarCreditos(escuchar: () => void): () => void {
   window.addEventListener(EVENTO_CREDITOS, escuchar)
   return () => window.removeEventListener(EVENTO_CREDITOS, escuchar)
 }
+
+/** Avisa que el saldo fue consultado y pudieron crearse notificaciones de créditos. */
+export const EVENTO_NOTIFICACIONES = 'sivel3:notificaciones'
+
+export function avisarNotificaciones(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(EVENTO_NOTIFICACIONES))
+  }
+}
+
+export function alCambiarNotificaciones(escuchar: () => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener(EVENTO_NOTIFICACIONES, escuchar)
+  return () => window.removeEventListener(EVENTO_NOTIFICACIONES, escuchar)
+}

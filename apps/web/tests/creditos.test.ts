@@ -26,10 +26,11 @@ interface OpcionesFalsas {
 
 /** Base falsa mínima: distingue `credit_balance` de `credit_ledger` y simula el UPDATE. */
 function dbFalso(opciones: OpcionesFalsas = {}) {
-  const capturado: { asientos: any[]; tablas: string[]; consultas: any[] } = {
+  const capturado: { asientos: any[]; tablas: string[]; consultas: any[]; notificaciones: any[] } = {
     asientos: [],
     tablas: [],
     consultas: [],
+    notificaciones: [],
   }
   const db: any = {
     selectFrom: (tabla: string) => {
@@ -68,6 +69,7 @@ function dbFalso(opciones: OpcionesFalsas = {}) {
       const cadenaInsert: any = {
         values: (valores: any) => {
           if (tabla === 'credit_ledger') capturado.asientos.push(valores)
+          if (tabla === 'notifications') capturado.notificaciones.push(valores)
           return cadenaInsert
         },
         onConflict: (callback: any) => {
@@ -232,6 +234,11 @@ describe('créditos de uso (R-#17, R-#72)', () => {
       reference: `cuota:2026-12:${WALLET.toLowerCase()}`,
       rule: 'cuota:mensual',
     })
+    expect(db.__capturado.notificaciones[0]).toMatchObject({
+      recipient: `wallet:${WALLET.toLowerCase()}`,
+      type: 'creditos_cuota',
+      ref_key: `cuota:2026-12:${WALLET.toLowerCase()}`,
+    })
     expect(periodoCuota(new Date('2026-01-05T00:00:00Z'))).toBe('2026-01')
   })
 
@@ -246,6 +253,7 @@ describe('créditos de uso (R-#17, R-#72)', () => {
     expect(sinCambio).toMatchObject({ ok: true, duplicada: false, saldo: 150 })
     expect(lleno.__capturado.asientos).toHaveLength(1)
     expect(lleno.__capturado.asientos[0]).toMatchObject({ delta: 0, reason: 'cuota' })
+    expect(lleno.__capturado.notificaciones).toHaveLength(0)
   })
 
   it('no vuelve a evaluar la cuota antes de un mes desde la última recarga', async () => {
@@ -296,12 +304,16 @@ describe('créditos de uso (R-#17, R-#72)', () => {
       reference: `bienvenida:${WALLET.toLowerCase()}`,
       rule: 'bienvenida:400',
     })
+    expect(db.__capturado.notificaciones[0]).toMatchObject({
+      recipient: `wallet:${WALLET.toLowerCase()}`,
+      type: 'bono_bienvenida',
+      ref_key: `bienvenida:${WALLET.toLowerCase()}`,
+    })
 
-    const repetida = await reclamarBonoBienvenida(
-      dbFalso({ saldo: 500, insertado: null }),
-      WALLET,
-    )
+    const repetidaDb = dbFalso({ saldo: 500, insertado: null })
+    const repetida = await reclamarBonoBienvenida(repetidaDb, WALLET)
     expect(repetida.duplicada).toBe(true)
+    expect(repetidaDb.__capturado.notificaciones).toHaveLength(0)
   })
 
   it('el saldo por omisión es 0', async () => {

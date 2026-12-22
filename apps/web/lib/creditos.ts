@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { sql, type Kysely } from 'kysely'
 
+import {
+  notificarBonoBienvenida,
+  notificarCuotaMensual,
+} from '@/lib/notificacionesCredito'
 import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 
 // Créditos de uso (R-#17, R-#72): el libro mayor es la fuente de verdad.
@@ -79,13 +83,17 @@ export async function reclamarBonoBienvenida(
   wallet: string,
 ): Promise<Acreditacion> {
   const w = wallet.toLowerCase()
-  return acreditar(db, {
+  const resultado = await acreditar(db, {
     wallet: w,
     creditos: BONO_BIENVENIDA,
     motivo: 'bienvenida',
     referencia: `bienvenida:${w}`,
     regla: 'bienvenida:400',
   })
+  if (resultado.ok && !resultado.duplicada) {
+    await notificarBonoBienvenida(db, w)
+  }
+  return resultado
 }
 
 export async function saldoDe(db: Kysely<any>, wallet: string): Promise<number> {
@@ -249,6 +257,8 @@ export function tocaRecargarCuota(
 export interface CuotaMensual extends Acreditacion {
   periodo: string
   monto: number
+  /** Créditos realmente añadidos por esta recarga (0 si el saldo ya llegaba a 100). */
+  acreditado: number
 }
 
 /**
@@ -295,6 +305,7 @@ export async function cuotaMensualEnTransaccion(
       saldo: saldoActual,
       periodo: periodoCuota(new Date(ultima.created_at)),
       monto: CUOTA_MENSUAL,
+      acreditado: 0,
     }
   }
 
@@ -326,6 +337,7 @@ export async function cuotaMensualEnTransaccion(
       saldo: saldoActual,
       periodo,
       monto: CUOTA_MENSUAL,
+      acreditado: 0,
     }
   }
 
@@ -343,6 +355,7 @@ export async function cuotaMensualEnTransaccion(
     saldo: saldoActual + acreditado,
     periodo,
     monto: CUOTA_MENSUAL,
+    acreditado,
   }
 }
 
@@ -351,7 +364,16 @@ export async function cuotaMensual(
   wallet: string,
   fecha = new Date(),
 ): Promise<CuotaMensual> {
-  return db.transaction().execute((trx) => cuotaMensualEnTransaccion(trx, wallet, fecha))
+  const resultado = await db
+    .transaction()
+    .execute((trx) => cuotaMensualEnTransaccion(trx, wallet, fecha))
+  if (!resultado.duplicada && resultado.acreditado > 0) {
+    await notificarCuotaMensual(db, wallet, {
+      periodo: resultado.periodo,
+      acreditado: resultado.acreditado,
+    })
+  }
+  return resultado
 }
 
 export interface AsientoHistorial {

@@ -218,6 +218,33 @@ export interface Heb412GenPlantillahcr {
   vista: string | null;
 }
 
+export interface IncomeCapPeriod {
+  base_income_micro: Int8;
+  cap_micro: Int8;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  pdj_share_micro: Int8;
+  period: string;
+  status: Generated<string>;
+  surplus_micro: Int8;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface IncomeCapTransfer {
+  amount_micro: Int8;
+  created_at: Generated<Timestamp>;
+  destination: string | null;
+  destination_kind: string;
+  error: string | null;
+  id: Generated<number>;
+  period: string;
+  reference: string;
+  region_id: number | null;
+  status: Generated<string>;
+  tx_hash: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Mr519GenCampo {
   ancho: number | null;
   ayudauso: string | null;
@@ -807,44 +834,18 @@ export interface Nobelicas {
   caso_id: number | null;
 }
 
-export interface IncomeCapPeriod {
-  base_income_micro: Int8;
-  cap_micro: Int8;
-  created_at: Generated<Timestamp>;
-  id: Generated<number>;
-  pdj_share_micro: Int8;
-  period: string;
-  status: Generated<string>;
-  surplus_micro: Int8;
-  updated_at: Generated<Timestamp>;
-}
-
-export interface IncomeCapTransfer {
-  amount_micro: Int8;
-  created_at: Generated<Timestamp>;
-  destination: string | null;
-  destination_kind: string;
-  error: string | null;
-  id: Generated<number>;
-  period: string;
-  reference: string;
-  region_id: number | null;
-  status: Generated<string>;
-  tx_hash: string | null;
-  updated_at: Generated<Timestamp>;
-}
-
 export interface Notifications {
   body: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<number>;
-  kind: string;
+  is_read: Generated<boolean>;
+  link: string | null;
   payload: Json | null;
   read_at: Timestamp | null;
   recipient: Generated<string>;
-  reference: string | null;
+  ref_key: string | null;
   title: string;
-  wallet: string | null;
+  type: string;
 }
 
 export interface PreAlert {
@@ -890,20 +891,24 @@ export interface PreAlertNote {
   updated_at: Generated<Timestamp>;
 }
 
-export interface RegionalShareTransfer {
-  amount_micro: Int8;
+export interface ProfessionalTier {
+  approved_by: string;
   created_at: Generated<Timestamp>;
-  error: string | null;
+  tier: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  wallet: string;
+}
+
+export interface Region {
+  created_at: Generated<Timestamp>;
   id: Generated<number>;
-  region_id: number;
-  source_tx_hash: string;
-  status: Generated<string>;
-  tx_hash: string | null;
+  name: string;
+  name_es: string;
   updated_at: Generated<Timestamp>;
 }
 
 export interface RegionalPayout {
-  amount_micro: Int8;
+  amount_micro: Generated<Int8>;
   created_at: Generated<Timestamp>;
   credits: number | null;
   error: string | null;
@@ -921,19 +926,15 @@ export interface RegionalPayout {
   wallet: string;
 }
 
-export interface ProfessionalTier {
-  approved_by: string;
+export interface RegionalShareTransfer {
+  amount_micro: Int8;
   created_at: Generated<Timestamp>;
-  tier: Generated<string>;
-  updated_at: Generated<Timestamp>;
-  wallet: string;
-}
-
-export interface Region {
-  created_at: Generated<Timestamp>;
+  error: string | null;
   id: Generated<number>;
-  name: string;
-  name_es: string;
+  region_id: number;
+  source_tx_hash: string;
+  status: Generated<string>;
+  tx_hash: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -1626,8 +1627,6 @@ export interface DB {
   cben1: Cben1;
   cben2: Cben2;
   credential_emission: CredentialEmission;
-  income_cap_period: IncomeCapPeriod;
-  income_cap_transfer: IncomeCapTransfer;
   credential_metadata: CredentialMetadata;
   credit_api_key: CreditApiKey;
   credit_balance: CreditBalance;
@@ -1644,6 +1643,8 @@ export interface DB {
   heb412_gen_plantilladoc: Heb412GenPlantilladoc;
   heb412_gen_plantillahcm: Heb412GenPlantillahcm;
   heb412_gen_plantillahcr: Heb412GenPlantillahcr;
+  income_cap_period: IncomeCapPeriod;
+  income_cap_transfer: IncomeCapTransfer;
   mr519_gen_campo: Mr519GenCampo;
   mr519_gen_encuestapersona: Mr519GenEncuestapersona;
   mr519_gen_encuestausuario: Mr519GenEncuestausuario;

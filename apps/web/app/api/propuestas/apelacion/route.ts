@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MemoryNonceStore, verifyAction } from '@pasosdejesus/m/auth/action'
+import { createNotification, operatorRecipient } from '@pasosdejesus/m/notifications'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { crearNotificacion } from '@/lib/notifications'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 
 const MAX_TEXTO = 12000
@@ -70,22 +70,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   try {
     const db = newKyselyPostgresql()
-    const notificacion = await crearNotificacion(db, {
-      kind: 'propuesta_apelacion',
-      recipient: 'operator',
-      wallet,
+    const { notification } = await createNotification(db, {
+      recipient: operatorRecipient(),
+      type: 'propuesta_apelacion',
       title: 'Apelación de propuesta sin caso',
       body: url ? `URL: ${url}` : `Notas (${texto.length} caracteres)`,
       payload: { wallet, url: url || null, texto: texto || null },
-      reference: `apelacion:${wallet}:${timestamp}:${nonce}`,
+      refKey: `apelacion:${wallet}:${timestamp}:${nonce}`,
     })
-    if (!notificacion) {
-      return errorJson(500, 'error_guardado', 'No se pudo crear la notificación')
-    }
     return NextResponse.json(
       {
         ok: true,
-        notification_id: notificacion.id,
+        notification_id: notification.id,
         mensaje: 'La apelación fue enviada al operador',
       },
       { status: 201, headers: { 'Cache-Control': 'no-store' } },

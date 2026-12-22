@@ -3,6 +3,7 @@
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 
 import CreditosBilletera from '@/components/CreditosBilletera'
+import NotificacionesBilletera from '@/components/NotificacionesBilletera'
 import { useWallet } from '@/contexts/WalletContext'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useSesion } from '@/hooks/useSesion'
@@ -18,7 +19,7 @@ import { useSesion } from '@/hooks/useSesion'
  * cierra la sesión (`ConnectWalletButton`). El botón de entrada queda como respaldo cuando
  * la firma automática falló; el atributo `data-sesion` dice si hay sesión activa.
  */
-export default function SesionBilletera() {
+export default function SesionBilletera({ lang = 'es' }: { lang?: string }) {
   const { isConnected, effectiveAddress } = useWallet()
   const { t } = useTranslation({})
   const { activa, cargando, ocupado, error, entrar } = useSesion()
@@ -41,7 +42,10 @@ export default function SesionBilletera() {
       data-sesion={activa ? 'activa' : 'anonima'}
     >
       {activa ? (
-        <CreditosBilletera wallet={effectiveAddress} />
+        <>
+          <NotificacionesBilletera lang={lang} />
+          <CreditosBilletera wallet={effectiveAddress} />
+        </>
       ) : (
         <Button
           size="sm"

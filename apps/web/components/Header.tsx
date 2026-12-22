@@ -50,7 +50,7 @@ export default function Header({ lang }: HeaderProps) {
               <option value="es">Español</option>
             </select>
 
-            <SesionBilletera />
+            <SesionBilletera lang={lang} />
             <ConnectWalletButton />
           </div>
         </div>
