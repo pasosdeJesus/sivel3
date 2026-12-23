@@ -5,6 +5,7 @@ import { createSignedCookie, readSignedCookie } from '@pasosdejesus/m/auth/cooki
 
 import { reclamosDeWallet } from '@/lib/claims'
 import { NETWORK } from '@/lib/contractAddresses'
+import { isOperatorWallet } from '@/lib/operator'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { noncesUsados, VENTANA_NONCE_S } from '@/lib/sesionNonces'
 import {
@@ -109,6 +110,7 @@ export async function GET(req: NextRequest) {
     {
       autenticado: true,
       wallet: sesion.wallet,
+      operador: isOperatorWallet(sesion.wallet),
       sub: sesion.sub ?? null,
       epoch: sesion.epoch ?? null,
       claims: sesion.claims ?? null,
@@ -221,6 +223,7 @@ export async function POST(req: NextRequest) {
     {
       autenticado: true,
       wallet: sesion.wallet,
+      operador: isOperatorWallet(sesion.wallet),
       sub: sesion.sub ?? null,
       claims: sesion.claims ?? null,
       gniBand: sesion.gniBand ?? null,

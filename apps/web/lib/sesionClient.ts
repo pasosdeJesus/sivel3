@@ -18,6 +18,7 @@ export interface Eip1193Like {
 export interface EstadoSesion {
   autenticado: boolean
   wallet: string | null
+  operador?: boolean
   sub?: string | null
   epoch?: number | null
   claims?: Partial<Record<string, boolean>> | null
@@ -38,12 +39,13 @@ export type ResultadoEntrada =
   | { ok: true; sesion: EstadoSesion }
   | { ok: false; motivo: MotivoFallo; code?: string; status?: number }
 
-export const SESION_ANONIMA: EstadoSesion = { autenticado: false, wallet: null }
+export const SESION_ANONIMA: EstadoSesion = { autenticado: false, wallet: null, operador: false }
 
 function normalizar(datos: Record<string, unknown>): EstadoSesion {
   return {
     autenticado: !!datos.autenticado,
     wallet: typeof datos.wallet === 'string' ? datos.wallet.toLowerCase() : null,
+    operador: datos.operador === true,
     sub: (datos.sub as string | null) ?? null,
     epoch: (datos.epoch as number | null) ?? null,
     claims: (datos.claims as Partial<Record<string, boolean>> | null) ?? null,

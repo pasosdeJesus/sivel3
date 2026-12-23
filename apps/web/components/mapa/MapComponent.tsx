@@ -471,10 +471,27 @@ export default function MapComponent({
       preRef.current?.clearLayers()
       return
     }
-    if (!preRef.current) {
-      preRef.current = L.layerGroup().addTo(mapInstanceRef.current)
+    let capa = preRef.current
+    if (!capa) {
+      capa = (L as any).markerClusterGroup({
+        showCoverageOnHover: false,
+        spiderfyOnMaxZoom: true,
+        maxClusterRadius: 50,
+        iconCreateFunction: (cluster: any) => {
+          const n = casosDeCluster(cluster.getAllChildMarkers())
+          const tamano = n >= 100 ? 46 : n >= 10 ? 38 : 32
+          return L.divIcon({
+            className: 'sivel3-cluster sivel3-precluster',
+            html: `<div style="display:flex;align-items:center;justify-content:center;width:${tamano}px;height:${tamano}px;border-radius:9999px;background:rgba(37,99,235,0.92);color:#fff;font-size:12px;font-weight:600;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)">${n}</div>`,
+            iconSize: [tamano, tamano],
+            iconAnchor: [tamano / 2, tamano / 2],
+          })
+        },
+      }) as L.LayerGroup
+      capa.addTo(mapInstanceRef.current)
+      preRef.current = capa
     }
-    preRef.current.clearLayers()
+    capa.clearLayers()
 
     const greyIcon = L.divIcon({
       html: '<div style="font-size:22px">🔎</div>',
@@ -537,9 +554,9 @@ export default function MapComponent({
       } else {
         icon = greyIcon
       }
-      const marker = L.marker([lat, lng], { icon })
+      const marker = L.marker([lat, lng], { icon, n: 1 } as L.MarkerOptions)
       marker.on('click', () => onPreAlertClick?.(pa.id))
-      preRef.current.addLayer(marker)
+      capa.addLayer(marker)
     }
   }, [preAlerts, isConnected, onPreAlertClick, mapMode])
 

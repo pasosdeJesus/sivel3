@@ -3,6 +3,7 @@
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 
 import CreditosBilletera from '@/components/CreditosBilletera'
+import MenuOperador from '@/components/MenuOperador'
 import NotificacionesBilletera from '@/components/NotificacionesBilletera'
 import { useWallet } from '@/contexts/WalletContext'
 import { useTranslation } from '@/hooks/useTranslation'
@@ -22,7 +23,7 @@ import { useSesion } from '@/hooks/useSesion'
 export default function SesionBilletera({ lang = 'es' }: { lang?: string }) {
   const { isConnected, effectiveAddress } = useWallet()
   const { t } = useTranslation({})
-  const { activa, cargando, ocupado, error, entrar } = useSesion()
+  const { sesion, activa, cargando, ocupado, error, entrar } = useSesion()
 
   if (!isConnected || !effectiveAddress) return null
 
@@ -43,6 +44,7 @@ export default function SesionBilletera({ lang = 'es' }: { lang?: string }) {
     >
       {activa ? (
         <>
+          <MenuOperador lang={lang} esOperador={sesion?.operador === true} />
           <NotificacionesBilletera lang={lang} />
           <CreditosBilletera wallet={effectiveAddress} />
         </>

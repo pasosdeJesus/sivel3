@@ -179,6 +179,7 @@ describe('POST /api/session (SIWE)', () => {
   }
 
   it('emite la cookie de sesión con los reclamos y sin datos personales', async () => {
+    process.env.OPERATOR_WALLETS = WALLET
     const { POST } = await import('@/app/api/session/route')
     const { message, signature } = await nonceYFirma()
     const res = await (POST as any)(
@@ -190,7 +191,8 @@ describe('POST /api/session (SIWE)', () => {
     )
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body).toMatchObject({ autenticado: true, wallet: WALLET, sub: 'u_abc', gniBand: 2 })
+    expect(body).toMatchObject({ autenticado: true, wallet: WALLET, operador: true, sub: 'u_abc', gniBand: 2 })
+    delete process.env.OPERATOR_WALLETS
     const cookie = res.headers.get('set-cookie') ?? ''
     expect(cookie).toContain(`${COOKIE_SESION}=`)
     expect(cookie).toMatch(/HttpOnly/)

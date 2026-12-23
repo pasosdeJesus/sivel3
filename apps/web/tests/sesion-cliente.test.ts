@@ -47,11 +47,12 @@ describe('lib/sesionClient', () => {
     expect(await estadoSesion()).toMatchObject({ ...SESION_ANONIMA })
 
     mockFetch.mockResolvedValueOnce(
-      jsonResponse({ autenticado: true, wallet: WALLET, claims: { donor: true }, gniBand: 2 }),
+      jsonResponse({ autenticado: true, wallet: WALLET, operador: true, claims: { donor: true }, gniBand: 2 }),
     )
     expect(await estadoSesion()).toMatchObject({
       autenticado: true,
       wallet: WALLET.toLowerCase(),
+      operador: true,
       claims: { donor: true },
       gniBand: 2,
     })

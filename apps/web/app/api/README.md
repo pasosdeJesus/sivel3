@@ -24,6 +24,7 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/asistente/[...ruta]` | GET/POST/DELETE | Documenter-only, EIP-191 signed proxy to `sivel3agent` (nonce per action; `Retry-After`/`Location` propagated): ingestion, status, extraction, XRLAT, candidates, deletion. The browser never talks to the agent | HTTP (signed) |
 | `/api/pre-alerts` | POST | Documenter alert from the assistant (`converted`, `origin='documenter'`, dedup by `event_hash`; never in the market) | Kysely → PostgreSQL |
 | `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (50 credits) before the 24 h priority expires | Kysely → PostgreSQL |
+| `/api/pre-alerts/funnel` | GET | Pre-alert funnel counts by status (site session of a wallet in `OPERATOR_WALLETS` only) | Kysely → PostgreSQL |
 | `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification via `@pasosdejesus/m/notifications` | Kysely → PostgreSQL |
 | `/api/notifications` | GET | Operator notifications (site session of a wallet in `OPERATOR_WALLETS` only) | Kysely → PostgreSQL |
 | `/api/notifications/me` | GET | Wallet notifications of the session (`credit_ledger` repair + shared `m` module) | Kysely → PostgreSQL |

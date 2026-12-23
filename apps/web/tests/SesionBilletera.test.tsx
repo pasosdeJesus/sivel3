@@ -19,6 +19,7 @@ vi.mock('@/hooks/useCreditos', () => ({
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: (globalThis as unknown as Record<string, any>).__locale }),
+  usePathname: () => '/es/cases/osmmap',
 }))
 
 const estado = () => (globalThis as unknown as Record<string, any>).__sesionState
