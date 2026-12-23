@@ -27,5 +27,16 @@ describe('MenuOperador', () => {
     const enlace = screen.getByTestId('operator-menu-funnel')
     expect(enlace).toHaveTextContent('Embudo de prealertas')
     expect(enlace).toHaveAttribute('href', '/es/operador/prealertas')
+
+    const opciones = [
+      ['operator-menu-creditos', '/es/operador/administracion#creditos'],
+      ['operator-menu-tier', '/es/operador/administracion#tier'],
+      ['operator-menu-acreditacion', '/es/operador/administracion#acreditacion'],
+      ['operator-menu-anonimizacion', '/es/operador/administracion#anonimizacion'],
+      ['operator-menu-notas', '/es/operador/administracion#notas'],
+    ] as const
+    for (const [testid, href] of opciones) {
+      expect(screen.getByTestId(testid)).toHaveAttribute('href', href)
+    }
   })
 })

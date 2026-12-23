@@ -39,11 +39,12 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/transparency/regional-funds` | GET | Public auditable regional payouts (no personal data) | Kysely → PostgreSQL |
 | `/api/transparency/income-cap` | GET | Public monthly cap calculation and surplus distribution | Kysely → PostgreSQL |
 | `/api/credits/price` | GET | Price per 100 credits by income band and professional tier | Kysely → PostgreSQL |
-| `/api/credits/tier` | GET/POST | Query or operator-assign professional tier (`x-credits-secret`) | Kysely → PostgreSQL |
+| `/api/credits/tier` | GET/POST | Query or operator-assign professional tier (site session of a wallet in `OPERATOR_WALLETS`) | Kysely → PostgreSQL |
+| `/api/credits/grant` | POST | Operator credit adjustment without crypto (site session of a wallet in `OPERATOR_WALLETS`) | Kysely → PostgreSQL |
 | `/api/transparency/tithe` | GET | Public tithe transparency read (`tithe_transfer`: amount, destination, status, transfer hash; no purchase hash) | Kysely → PostgreSQL |
-| `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator/documenter accreditation and revocation; POST triggers Restoration Fund payout or queue (`fondo_victima`) | Kysely + Viem |
+| `/api/victims/accreditation` | GET/POST/DELETE | Victim accreditation status, operator (session of `OPERATOR_WALLETS`) or documenter accreditation and revocation; POST triggers Restoration Fund payout or queue (`fondo_victima`) | Kysely + Viem |
 | `/api/victims/fund/process` | POST | Operator retry of Restoration Fund victim payout queue (`x-credits-secret`) | Viem + Kysely + PostgreSQL |
-| `/api/victims/anonymization` | GET/POST/DELETE | Victim permanent/temporary name anonymization preference (R-#74) | Kysely → PostgreSQL |
+| `/api/victims/anonymization` | GET/POST/DELETE | Victim permanent/temporary name anonymization preference (R-#74; operator via session of `OPERATOR_WALLETS`) | Kysely → PostgreSQL |
 || `/api/credential/breakdown` | GET | SBT counts by type (JOIN `credential_emission` + `credential_metadata`) | Kysely → PostgreSQL |
 || `/api/credential/leaderboard` | GET | Top donors with SBT counts (`?limit=10`) | Kysely → PostgreSQL |
 || `/api/credential/wallet/[wallet]` | GET | SBTs + donation summary for a specific wallet | Kysely → PostgreSQL |

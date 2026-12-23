@@ -3,6 +3,7 @@ import { verifyMessage } from 'viem'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
+import { autorizarOperadorSesion, walletOperadorDeSesion } from '@/lib/operator'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   estadoAnonimizacionVictima,
@@ -22,15 +23,6 @@ interface CuerpoAnonimizacion {
   signature?: unknown
 }
 
-function headerOperador(req: NextRequest): boolean {
-  const secreto = process.env.SIVEL3_CREDITS_SECRET
-  return Boolean(secreto) && req.headers.get('x-credits-secret') === secreto
-}
-
-function actorOperador(): string {
-  return (process.env.NEXT_PUBLIC_ADDRESS || 'operator').trim().toLowerCase()
-}
-
 async function leerJson(req: NextRequest): Promise<CuerpoAnonimizacion | null> {
   try {
     return (await req.json()) as CuerpoAnonimizacion
@@ -41,8 +33,9 @@ async function leerJson(req: NextRequest): Promise<CuerpoAnonimizacion | null> {
 
 /**
  * `POST /api/victims/anonymization` — la víctima acreditada (firma EIP-191) o el
- * operador (`x-credits-secret`) pide anonimizar su nombre en las vistas públicas
- * de forma permanente o temporal (R-#74). No guarda nombres ni datos personales.
+ * operador (sesión de una billetera en `OPERATOR_WALLETS`) pide anonimizar su
+ * nombre en las vistas públicas de forma permanente o temporal (R-#74). No guarda
+ * nombres ni datos personales.
  */
 export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'victim-anonymization-post', limit: 30, windowMs: 60_000 })
@@ -68,12 +61,13 @@ export async function POST(req: NextRequest) {
     let walletActor: string
     let rol: 'operator' | 'victim'
 
-    if (headerOperador(req)) {
+    const operador = walletOperadorDeSesion(req)
+    if (operador) {
       personId = Number(body.person_id)
       if (!Number.isInteger(personId) || personId <= 0) {
         return NextResponse.json({ error: 'person_id requerido', code: 'datos_invalidos' }, { status: 400 })
       }
-      walletActor = actorOperador()
+      walletActor = operador
       rol = 'operator'
     } else {
       if (!walletValida(body.wallet)) {
@@ -163,8 +157,12 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'victim-anonymization-delete', limit: 30, windowMs: 60_000 })
   if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
-  if (!headerOperador(req)) {
-    return NextResponse.json({ error: 'No autorizado', code: 'sin_permiso' }, { status: 401 })
+  const auth = autorizarOperadorSesion(req)
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error, code: auth.code },
+      { status: auth.status, headers: { 'Cache-Control': 'no-store' } },
+    )
   }
   const body = await leerJson(req)
   const personId = Number(body?.person_id)
@@ -172,7 +170,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'person_id inválido', code: 'datos_invalidos' }, { status: 400 })
   }
   try {
-    const revocada = await revocarAnonimizacionVictima(newKyselyPostgresql(), personId, actorOperador())
+    const revocada = await revocarAnonimizacionVictima(newKyselyPostgresql(), personId, auth.wallet)
     if (!revocada) {
       return NextResponse.json({ error: 'No hay anonimización activa', code: 'no_encontrada' }, { status: 404 })
     }

@@ -279,15 +279,15 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/transparency/income-cap` | GET | Public monthly income cap calculation and surplus distribution (`?period=YYYY-MM`; no personal data) |
 | `/api/credits/stipend` | POST | Legacy monthly 4.000-credit stipend to `DOCUMENTER_WALLETS` (credits fallback; cron secret, idempotent per month) |
 | `/api/credits/price` | GET | Price per 100 credits for a verified wallet: income band, server-assigned professional tier, multiplier and rule (R-#88) |
-| `/api/credits/tier` | GET/POST | Current professional tier of a wallet; operator `POST` assigns `basic_researcher`, `professional` or `institutional` (or `revoke`) with `x-credits-secret` |
+| `/api/credits/tier` | GET/POST | Current professional tier of a wallet; operator `POST` (site session of a wallet in `OPERATOR_WALLETS`) assigns `basic_researcher`, `professional` or `institutional` (or `revoke`) |
 | `/api/credits/cap/process` | POST | Computes and executes the monthly income cap and surplus redistribution idempotently (`x-credits-secret`; optional `{period}`) (R-#75) |
-| `/api/credits/grant` | POST | Operator-granted credits without crypto (`x-credits-secret`), idempotent by `reference` |
+| `/api/credits/grant` | POST | Operator-granted credits without crypto (site session of a wallet in `OPERATOR_WALLETS`), idempotent by `reference` |
 | `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; charge and pass run in one transaction; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
 | `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); charge and key creation run in one transaction; a repeated reference answers `409 referencia_repetida` |
-| `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (`x-credits-secret`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
+| `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (site session of a wallet in `OPERATOR_WALLETS`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
-| `/api/victims/anonymization` | GET/POST/DELETE | Victim-requested permanent or temporary name anonymization (victim EIP-191 signature or operator `x-credits-secret`); structured/detail views omit the name; no personal data stored |
-| `/api/operator/citizen-notes/[preAlertId]` | GET | Decrypted read of citizen proposal notes stored in `pre_alert_note`: operator (`x-credits-secret`) or documenter EIP-191 signature (`nota:{id}:{ts}:{nonce}`, `X-Documenter-*`). Requires `SIVEL3_NOTES_KEY` and returns `no-store`; prototype of the operator/documenter panel |
+| `/api/victims/anonymization` | GET/POST/DELETE | Victim-requested permanent or temporary name anonymization (victim EIP-191 signature or operator site session of a wallet in `OPERATOR_WALLETS`); structured/detail views omit the name; no personal data stored |
+| `/api/operator/citizen-notes/[preAlertId]` | GET | Decrypted read of citizen proposal notes stored in `pre_alert_note`: operator (site session of a wallet in `OPERATOR_WALLETS`) or documenter EIP-191 signature (`nota:{id}:{ts}:{nonce}`, `X-Documenter-*`). Requires `SIVEL3_NOTES_KEY` and returns `no-store`; used by the operator administration panel |
 
 ### Assistant proxy (`/api/asistente/[...ruta]`)
 
@@ -420,8 +420,8 @@ blanca.** El libro mayor es idempotente por `(billetera, referencia)`, cada asie
 `gas_version` y `rule`, y el historial se consulta en `GET /api/credits/history`. **El estipendio de
 documentadores es en créditos, no en cripto**: `make credits-stipend` acredita 4.000 al mes
 a cada billetera de `DOCUMENTER_WALLETS` con referencia `stipend:YYYY-MM:<wallet>`, y
-`POST /api/credits/grant` permite al operador acreditar o ajustar una billetera concreta
-con `x-credits-secret` (sin token, sin cadena). La compra con USDT
+`POST /api/credits/grant` permite al operador acreditar o ajustar una billetera
+concreta con su sesión de sitio (sin token, sin cadena). La compra con USDT
 (`POST /api/credits/purchase`) **está oculta** (decisión 2026-12-14): sólo la habilitan
 las billeteras de `TEST_BUY_CREDITS` (o la lista temporal `SIVEL3_PURCHASE_WALLETS` si
 está definida); las demás reciben `404 compra_no_disponible` (o `403

@@ -4,6 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { randomUUID } from 'node:crypto'
 
 import { cifrarNota } from '@/lib/notasCiudadanas'
+import { crearCookieSesion } from '@/lib/sesion'
 
 const estado = (globalThis as unknown as Record<string, any>).__notasOperadorPrueba ?? {}
 ;(globalThis as unknown as Record<string, any>).__notasOperadorPrueba = estado
@@ -12,7 +13,9 @@ vi.mock('@/.config/kysely.config', () => ({
   newKyselyPostgresql: () => (globalThis as unknown as Record<string, any>).__notasOperadorPrueba.db,
 }))
 
-const SECRETO = 'secreto-operador-1234567890'
+const OPERADOR = '0xabc0000000000000000000000000000000000002'
+const OTRA = '0xabc0000000000000000000000000000000000003'
+const SECRETO_SESION = 'secreto-sesion-de-pruebas-32-caracteres'
 const LLAVE = Buffer.alloc(32, 11).toString('base64')
 const DOCUMENTADOR = privateKeyToAccount(
   '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d',
@@ -27,12 +30,19 @@ function crearDb(fila: any) {
   return { selectFrom: () => cadena }
 }
 
-async function pedir(preAlertId = '21', secreto: string | null = SECRETO) {
+function cookieDe(wallet = OPERADOR): string {
+  const cookie = crearCookieSesion({ wallet })
+  if (!cookie) throw new Error('cookie de sesión no creada')
+  return `sivel3_sesion=${cookie.value}`
+}
+
+async function pedir(
+  preAlertId = '21',
+  headers: Record<string, string> = { cookie: cookieDe() },
+) {
   const { GET } = await import('@/app/api/operator/citizen-notes/[preAlertId]/route')
   const res = await (GET as any)(
-    new NextRequest(`http://localhost/api/operator/citizen-notes/${preAlertId}`, {
-      headers: secreto ? { 'x-credits-secret': secreto } : {},
-    }),
+    new NextRequest(`http://localhost/api/operator/citizen-notes/${preAlertId}`, { headers }),
     { params: Promise.resolve({ preAlertId }) },
   )
   return { res, body: await res.json() }
@@ -40,23 +50,28 @@ async function pedir(preAlertId = '21', secreto: string | null = SECRETO) {
 
 describe('GET /api/operator/citizen-notes/:preAlertId', () => {
   beforeEach(() => {
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
+    process.env.SIVEL3_SESSION_SECRET = SECRETO_SESION
+    process.env.OPERATOR_WALLETS = OPERADOR
     process.env.SIVEL3_NOTES_KEY = LLAVE
     estado.db = crearDb(null)
   })
 
   afterEach(() => {
-    delete process.env.SIVEL3_CREDITS_SECRET
+    delete process.env.SIVEL3_SESSION_SECRET
+    delete process.env.OPERATOR_WALLETS
     delete process.env.SIVEL3_NOTES_KEY
     delete process.env.DOCUMENTER_WALLETS
+    delete process.env.SIVEL3_CREDITS_SECRET
   })
 
-  it('exige secreto de operador', async () => {
-    delete process.env.SIVEL3_CREDITS_SECRET
-    expect((await pedir()).res.status).toBe(503)
+  it('exige sesión de operador y no acepta x-credits-secret', async () => {
+    delete process.env.OPERATOR_WALLETS
+    expect((await pedir('21', {})).res.status).toBe(503)
 
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
-    expect((await pedir('21', 'otro')).res.status).toBe(401)
+    process.env.OPERATOR_WALLETS = OPERADOR
+    expect((await pedir('21', {})).res.status).toBe(401)
+    expect((await pedir('21', { 'x-credits-secret': 'otro' })).res.status).toBe(401)
+    expect((await pedir('21', { cookie: cookieDe(OTRA) })).res.status).toBe(403)
   })
 
   it('falla cerrado si falta la llave de notas', async () => {
@@ -93,7 +108,6 @@ describe('GET /api/operator/citizen-notes/:preAlertId', () => {
   })
 
   it('permite al documentador autorizado leer la nota para calificar la alerta', async () => {
-    delete process.env.SIVEL3_CREDITS_SECRET
     process.env.DOCUMENTER_WALLETS = DOCUMENTADOR.address.toLowerCase()
     const cifrada = cifrarNota('Notas para revisión del documentador')
     estado.db = crearDb({

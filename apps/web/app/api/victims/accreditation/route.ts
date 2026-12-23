@@ -5,6 +5,7 @@ import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { VENTANA_FIRMA_S, isDocumenterWallet, nonceNuevo } from '@/lib/documenter'
 import { estadoPagoVictima, otorgarFondoVictima } from '@/lib/fondos'
 import { identidadEnLearnTg } from '@/lib/learnTgPartner'
+import { walletOperadorDeSesion } from '@/lib/operator'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import {
   acreditarVictima,
@@ -28,15 +29,6 @@ type AuthResultado =
   | { ok: true; via: 'operator' | 'documenter'; actor: string }
   | { ok: false; status: number; error: string; code: string }
 
-function headerOperador(req: NextRequest): boolean {
-  const secreto = process.env.SIVEL3_CREDITS_SECRET
-  return Boolean(secreto) && req.headers.get('x-credits-secret') === secreto
-}
-
-function actorOperador(): string {
-  return (process.env.NEXT_PUBLIC_ADDRESS || 'operator').trim().toLowerCase()
-}
-
 async function autenticarDocumenter(
   req: NextRequest,
   body: CuerpoAcreditacion,
@@ -44,12 +36,13 @@ async function autenticarDocumenter(
   wallet: string,
   personId: number | null,
 ): Promise<AuthResultado> {
-  if (headerOperador(req)) {
-    return { ok: true, via: 'operator', actor: actorOperador() }
+  const operador = walletOperadorDeSesion(req)
+  if (operador) {
+    return { ok: true, via: 'operator', actor: operador }
   }
 
   if (!walletValida(body.documenter_wallet)) {
-    return { ok: false, status: 401, error: 'Falta la firma del documentador o del operador', code: 'sin_permiso' }
+    return { ok: false, status: 401, error: 'Falta la firma del documentador o la sesión del operador', code: 'sin_permiso' }
   }
   const documenter = body.documenter_wallet.trim().toLowerCase()
   const timestamp = Number(body.timestamp || 0)

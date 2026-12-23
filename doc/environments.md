@@ -108,7 +108,7 @@ ERC-1155 metadata on the test site (fixed 2026-10-18).
 | `REGIONAL_FUND_PRIVATE_KEY` | owner key of `SIVeL3RegionalDonationV2` used by `withdraw()` for citizen rewards and documenter compensation (R-#78); without it payouts fall back to credits |
 | `DOCUMENTER_STIPEND_USDT` | monthly cap of documenter compensation in USDT (default `300`, R-#78) |
 | `INCOME_CAP_USD` | monthly cap of Pasos de Jesús's 30% share of credit income (default `1500`, R-#75) |
-| `OPERATOR_WALLETS` | comma-separated operator/admin wallet addresses; with their site session (`sivel3_sesion`, SIWE) they can read `recipient='operator'` notifications and see the operator menu (pre-alert funnel at `/[locale]/operador/prealertas`); neither endpoint accepts `x-credits-secret` (R-#40/R-#52 temporary) |
+| `OPERATOR_WALLETS` | comma-separated operator/admin wallet addresses; with their site session (`sivel3_sesion`, SIWE) they can read `recipient='operator'` notifications and use the operator menu: pre-alert funnel at `/[locale]/operador/prealertas` and administrative operations (credits grant, professional tier, victim accreditation/anonymization, citizen notes) at `/[locale]/operador/administracion`; those endpoints do not accept `x-credits-secret` (R-#40/R-#52 temporary) |
 
 It is registered on both the test site and the production site. On the test
 site it has activity (SBTs, donations, wallet profile) and is used for on-chain

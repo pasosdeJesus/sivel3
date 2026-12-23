@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
 
 import { resetRateLimits } from '@/lib/rateLimit'
+import { crearCookieSesion } from '@/lib/sesion'
 
 const control = {
   pago: { ok: true, monto: 2 } as { ok: boolean; monto: number | null; motivo?: string },
@@ -58,7 +60,16 @@ vi.mock('@/lib/creditos', async () => {
 })
 
 const WALLET = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
+const OPERADOR = '0xabc0000000000000000000000000000000000002'
+const OTRA_WALLET = '0xabc0000000000000000000000000000000000003'
+const SECRETO_SESION = 'secreto-sesion-de-pruebas-32-caracteres'
 const TX = '0x' + 'a'.repeat(64)
+
+function cookieDe(wallet = OPERADOR): string {
+  const cookie = crearCookieSesion({ wallet })
+  if (!cookie) throw new Error('cookie de sesión no creada')
+  return `sivel3_sesion=${cookie.value}`
+}
 
 async function comprar(cuerpo: unknown) {
   const { POST } = await import('@/app/api/credits/purchase/route')
@@ -220,48 +231,55 @@ describe('compra de créditos con USDT', () => {
 })
 
 describe('acreditación manual de créditos (sin cripto)', () => {
-  const SECRETO = 'secreto-creditos-1234567890'
-
-  async function otorgar(cuerpo: unknown, secreto?: string) {
+  async function otorgar(cuerpo: unknown, headers: Record<string, string> = {}) {
     const { POST } = await import('@/app/api/credits/grant/route')
     const res = await (POST as any)(
-      new Request('http://localhost/api/credits/grant', {
+      new NextRequest('http://localhost/api/credits/grant', {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(secreto ? { 'x-credits-secret': secreto } : {}),
-        },
+        headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify(cuerpo),
       }),
     )
     return { res, body: await res.json() }
   }
 
+  beforeEach(() => {
+    process.env.SIVEL3_SESSION_SECRET = SECRETO_SESION
+    process.env.OPERATOR_WALLETS = OPERADOR
+  })
+
   afterEach(() => {
+    delete process.env.SIVEL3_SESSION_SECRET
+    delete process.env.OPERATOR_WALLETS
     delete process.env.SIVEL3_CREDITS_SECRET
   })
 
-  it('no existe sin secreto configurado y rechaza un secreto equivocado', async () => {
-    delete process.env.SIVEL3_CREDITS_SECRET
-    expect((await otorgar({ wallet: WALLET, credits: 100 }, SECRETO)).res.status).toBe(503)
+  it('exige sesión de billetera operadora y no acepta x-credits-secret', async () => {
+    expect((await otorgar({ wallet: WALLET, credits: 100 })).res.status).toBe(401)
+    expect(
+      (await otorgar({ wallet: WALLET, credits: 100 }, { 'x-credits-secret': 'secreto' })).res.status,
+    ).toBe(401)
+    expect(
+      (await otorgar({ wallet: WALLET, credits: 100 }, { cookie: cookieDe(OTRA_WALLET) })).res.status,
+    ).toBe(403)
 
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
-    expect((await otorgar({ wallet: WALLET, credits: 100 }, 'otro')).res.status).toBe(401)
+    delete process.env.OPERATOR_WALLETS
+    expect((await otorgar({ wallet: WALLET, credits: 100 })).res.status).toBe(503)
   })
 
   it('valida billetera y monto antes de tocar el libro mayor', async () => {
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
-    expect((await otorgar({ wallet: 'nope', credits: 100 }, SECRETO)).res.status).toBe(400)
-    expect((await otorgar({ wallet: WALLET, credits: 0 }, SECRETO)).res.status).toBe(400)
-    expect((await otorgar({ wallet: WALLET, credits: 1.5 }, SECRETO)).res.status).toBe(400)
+    const headers = { cookie: cookieDe() }
+    expect((await otorgar({ wallet: 'nope', credits: 100 }, headers)).res.status).toBe(400)
+    expect((await otorgar({ wallet: WALLET, credits: 0 }, headers)).res.status).toBe(400)
+    expect((await otorgar({ wallet: WALLET, credits: 1.5 }, headers)).res.status).toBe(400)
   })
 
   it('acredita con una referencia estable y es idempotente', async () => {
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
+    const headers = { cookie: cookieDe() }
     control.acreditacion = { ok: true, duplicada: false, saldo: 4000 }
     const { res, body } = await otorgar(
       { wallet: WALLET, credits: 4000, reason: 'estipendio', reference: `estipendio:2026-11:${WALLET}` },
-      SECRETO,
+      headers,
     )
     expect(res.status).toBe(200)
     expect(body).toMatchObject({ creditos: 4000, motivo: 'estipendio', duplicada: false, saldo: 4000 })
@@ -269,7 +287,7 @@ describe('acreditación manual de créditos (sin cripto)', () => {
     control.acreditacion = { ok: true, duplicada: true, saldo: 4000 }
     const repetida = await otorgar(
       { wallet: WALLET, credits: 4000, reason: 'estipendio', reference: `estipendio:2026-11:${WALLET}` },
-      SECRETO,
+      headers,
     )
     expect(repetida.body.duplicada).toBe(true)
   })

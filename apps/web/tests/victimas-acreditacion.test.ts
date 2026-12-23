@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+
+import { crearCookieSesion } from '@/lib/sesion'
 
 const mockVerifyMessage = vi.fn().mockResolvedValue(true)
 vi.mock('viem', () => ({ verifyMessage: (...args: unknown[]) => mockVerifyMessage(...args) }))
@@ -148,12 +151,19 @@ function crearDb() {
 
 const WALLET = '0x84272a6dd0D5fE9ea2Ab28Cf96e72f4F7da00C5C'
 const DOCUMENTER = '0xabc0000000000000000000000000000000000001'
-const SECRETO = 'secreto-creditos-1234567890'
+const OPERADOR = '0xabc0000000000000000000000000000000000002'
+const SECRETO_SESION = 'secreto-sesion-de-pruebas-32-caracteres'
+
+function cookieOperador(): string {
+  const cookie = crearCookieSesion({ wallet: OPERADOR })
+  if (!cookie) throw new Error('cookie de sesión no creada')
+  return `sivel3_sesion=${cookie.value}`
+}
 
 async function acreditar(cuerpo: Record<string, unknown>, headers: Record<string, string> = {}) {
   const { POST } = await import('@/app/api/victims/accreditation/route')
   const res = await (POST as any)(
-    new Request('http://localhost/api/victims/accreditation', {
+    new NextRequest('http://localhost/api/victims/accreditation', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(cuerpo),
@@ -171,7 +181,7 @@ async function consultar(wallet = WALLET) {
 async function revocar(cuerpo: Record<string, unknown>, headers: Record<string, string> = {}) {
   const { DELETE } = await import('@/app/api/victims/accreditation/route')
   const res = await (DELETE as any)(
-    new Request('http://localhost/api/victims/accreditation', {
+    new NextRequest('http://localhost/api/victims/accreditation', {
       method: 'DELETE',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(cuerpo),
@@ -240,8 +250,8 @@ describe('/api/victims/accreditation', () => {
     const fake = crearDb()
     estado.db = fake.db
     process.env.DOCUMENTER_WALLETS = DOCUMENTER
-    process.env.SIVEL3_CREDITS_SECRET = SECRETO
-    process.env.NEXT_PUBLIC_ADDRESS = WALLET
+    process.env.OPERATOR_WALLETS = OPERADOR
+    process.env.SIVEL3_SESSION_SECRET = SECRETO_SESION
     fondoControl.otorgado = []
     learnControl.verificado = true
     mockVerifyMessage.mockReset()
@@ -250,14 +260,15 @@ describe('/api/victims/accreditation', () => {
 
   afterEach(() => {
     delete process.env.DOCUMENTER_WALLETS
+    delete process.env.OPERATOR_WALLETS
+    delete process.env.SIVEL3_SESSION_SECRET
     delete process.env.SIVEL3_CREDITS_SECRET
-    delete process.env.NEXT_PUBLIC_ADDRESS
   })
 
-  it('el operador acredita con x-credits-secret y consulta el estado', async () => {
+  it('el operador acredita con sesión de billetera y consulta el estado', async () => {
     const { res, body } = await acreditar(
       { wallet: WALLET, person_id: 12 },
-      { 'x-credits-secret': SECRETO },
+      { cookie: cookieOperador() },
     )
     expect(res.status).toBe(200)
     expect(body).toMatchObject({
@@ -265,6 +276,7 @@ describe('/api/victims/accreditation', () => {
       accredited: true,
       person_id: 12,
       accredited_via: 'operator',
+      accredited_by: OPERADOR,
       fondo_victima: { estado: 'pendiente', monto_usdt: 5, en_cola: true },
     })
     expect(fondoControl.otorgado).toEqual([WALLET.toLowerCase()])
@@ -304,12 +316,20 @@ describe('/api/victims/accreditation', () => {
 
   it('rechaza sin autenticación, firma inválida, no documentador y datos inválidos', async () => {
     expect((await acreditar({ wallet: WALLET, person_id: 12 })).res.status).toBe(401)
+    expect(
+      (
+        await acreditar(
+          { wallet: WALLET, person_id: 12 },
+          { 'x-credits-secret': 'secreto' },
+        )
+      ).res.status,
+    ).toBe(401)
     expect((await acreditar({ wallet: 'nope', person_id: 12 })).res.status).toBe(400)
     expect(
       (
         await acreditar(
           { wallet: WALLET },
-          { 'x-credits-secret': SECRETO },
+          { cookie: cookieOperador() },
         )
       ).res.status,
     ).toBe(400)
@@ -348,7 +368,7 @@ describe('/api/victims/accreditation', () => {
       (
         await acreditar(
           { wallet: WALLET, person_id: 'abc' },
-          { 'x-credits-secret': SECRETO },
+          { cookie: cookieOperador() },
         )
       ).res.status,
     ).toBe(400)
@@ -358,21 +378,21 @@ describe('/api/victims/accreditation', () => {
     learnControl.verificado = false
     const { res, body } = await acreditar(
       { wallet: WALLET, person_id: 12 },
-      { 'x-credits-secret': SECRETO },
+      { cookie: cookieOperador() },
     )
     expect(res.status).toBe(403)
     expect(body.code).toBe('missing_claim:passport_consistent')
     expect(fondoControl.otorgado).toEqual([])
   })
 
-  it('revoca con secreto de operador y responde 404 si no está acreditada', async () => {
-    await acreditar({ wallet: WALLET, person_id: 12 }, { 'x-credits-secret': SECRETO })
-    const borrada = await revocar({ wallet: WALLET }, { 'x-credits-secret': SECRETO })
+  it('revoca con sesión de operador y responde 404 si no está acreditada', async () => {
+    await acreditar({ wallet: WALLET, person_id: 12 }, { cookie: cookieOperador() })
+    const borrada = await revocar({ wallet: WALLET }, { cookie: cookieOperador() })
     expect(borrada.res.status).toBe(200)
     expect(borrada.body).toEqual({ wallet: WALLET.toLowerCase(), accredited: false })
 
     const consulta = await consultar()
     expect(consulta.body.accredited).toBe(false)
-    expect((await revocar({ wallet: WALLET }, { 'x-credits-secret': SECRETO })).res.status).toBe(404)
+    expect((await revocar({ wallet: WALLET }, { cookie: cookieOperador() })).res.status).toBe(404)
   })
 })

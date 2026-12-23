@@ -2,25 +2,23 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { descifrarNota, estadoNotasCifradas } from '@/lib/notasCiudadanas'
+import { autorizarOperadorSesion } from '@/lib/operator'
 import { autorizarDocumentador, mensajeLeerNota } from '@/lib/prealertaFirma'
 
 /**
  * `GET /api/operator/citizen-notes/:preAlertId` — lectura interna de las notas
  * cifradas de una propuesta ciudadana.
  *
- * Autoriza al operador (`x-credits-secret`) o a un documentador con firma
- * EIP-191 (`nota:{id}:{timestamp}:{nonce}`, cabeceras `X-Documenter-*`), que
- * necesita leer las notas para calificar la alerta. La respuesta descifrada no
- * se cachea ni se registra en logs.
+ * Autoriza al operador (sesión de una billetera en `OPERATOR_WALLETS`) o a un
+ * documentador con firma EIP-191 (`nota:{id}:{timestamp}:{nonce}`, cabeceras
+ * `X-Documenter-*`), que necesita leer las notas para calificar la alerta. La
+ * respuesta descifrada no se cachea ni se registra en logs.
  */
 function error(status: number, code: string, mensaje: string): NextResponse {
   return NextResponse.json({ error: mensaje, code }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
 async function autorizar(req: NextRequest, id: number): Promise<NextResponse | null> {
-  const secreto = process.env.SIVEL3_CREDITS_SECRET
-  if (secreto && req.headers.get('x-credits-secret') === secreto) return null
-
   const tieneFirmaDocumentador = Boolean(
     req.headers.get('x-documenter-address') || req.headers.get('x-documenter-signature'),
   )
@@ -31,8 +29,9 @@ async function autorizar(req: NextRequest, id: number): Promise<NextResponse | n
     return firma.ok ? null : firma.respuesta
   }
 
-  if (!secreto) return error(503, 'operador_no_configurado', 'El acceso de operador no está configurado')
-  return error(401, 'sin_permiso', 'No autorizado')
+  const auth = autorizarOperadorSesion(req)
+  if (!auth.ok) return error(auth.status, auth.code, auth.error)
+  return null
 }
 
 export async function GET(

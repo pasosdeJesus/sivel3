@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
+import { autorizarOperadorSesion } from '@/lib/operator'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { asignarTier, revocarTier, tierDeWallet, tierValido } from '@/lib/tiers'
 
-function autorizado(req: NextRequest): boolean {
-  const secreto = process.env.SIVEL3_CREDITS_SECRET
-  return Boolean(secreto) && req.headers.get('x-credits-secret') === secreto
-}
-
 /**
  * `GET /api/credits/tier?wallet=0x…` — nivel profesional vigente de una billetera.
- * `POST` (operador con `x-credits-secret`): `{ wallet, tier }` asigna el nivel
- * verificado; `{ wallet, revoke: true }` lo vuelve a `standard` (R-#88).
+ * `POST` (sesión de una billetera en `OPERATOR_WALLETS`): `{ wallet, tier }`
+ * asigna el nivel verificado; `{ wallet, revoke: true }` lo vuelve a `standard` (R-#88).
  */
 export async function GET(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-tier-get', limit: 60, windowMs: 60_000 })
@@ -33,11 +29,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const limitado = checkRateLimit(req, { scope: 'credits-tier-post', limit: 30, windowMs: 60_000 })
   if (!limitado.ok) return rateLimitResponse(limitado.retryAfter)
-  if (!process.env.SIVEL3_CREDITS_SECRET) {
-    return NextResponse.json({ error: 'Niveles no configurados', code: 'tier_no_configurado' }, { status: 503 })
-  }
-  if (!autorizado(req)) {
-    return NextResponse.json({ error: 'No autorizado', code: 'sin_permiso' }, { status: 401 })
+  const auth = autorizarOperadorSesion(req)
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error, code: auth.code },
+      { status: auth.status, headers: { 'Cache-Control': 'no-store' } },
+    )
   }
   let body: { wallet?: unknown; tier?: unknown; revoke?: unknown }
   try {
@@ -60,8 +57,7 @@ export async function POST(req: NextRequest) {
     if (!tier) {
       return NextResponse.json({ error: 'tier inválido', code: 'datos_invalidos' }, { status: 400 })
     }
-    const actor = (process.env.NEXT_PUBLIC_ADDRESS || 'operator').trim().toLowerCase()
-    await asignarTier(db, wallet, tier, actor)
+    await asignarTier(db, wallet, tier, auth.wallet)
     return NextResponse.json({ wallet, tier }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('POST /api/credits/tier error:', error)

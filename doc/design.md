@@ -210,7 +210,7 @@ The credit purchase price varies with the income band published by learn.tg (`gn
 | `professional` | ×1.25 | Verified professional (NGOs, security companies) |
 | `institutional` | ×1.50 | Verified institutional representative |
 
-`GET /api/credits/price?wallet=0x...` returns the band, tier, multiplier, price per 100 credits and rule before purchase; `POST /api/credits/tier` with `x-credits-secret` assigns or revokes the tier.
+`GET /api/credits/price?wallet=0x...` returns the band, tier, multiplier, price per 100 credits and rule before purchase; `POST /api/credits/tier` with the site session of a wallet in `OPERATOR_WALLETS` assigns or revokes the tier.
 
 `gniBandAverage` is the average GNI of the countries in the band, so SIVeL 3 never receives the country or the exact GNI. The divisor is the band-4 average, chosen so that Colombia pays 1.00 USDT per 100 credits. Operations cost the same credits worldwide. The reward for a verified alert is paid in USDT from the regional fund and equals the score (2–5 USDT), or the equivalent in credits if the fund lacks USDT (score × 100 credits, 200–500). The USDT from buying credits is what is split according to the table in `VISION.md` §5.
 
