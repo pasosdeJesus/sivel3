@@ -6,6 +6,7 @@
 // and `price_rule`). The legacy 1 USDT path was removed and answers `410 legado_eliminado`.
 //
 //   SITE_URL=http://localhost:4000 bin/m test:e2e prealert-buy
+import { createHash } from 'node:crypto'
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
 import { siteBase } from '../helpers/site.mjs'
 import { comprarFirmado } from '../helpers/prealerta.mjs'
@@ -63,10 +64,36 @@ async function main() {
   }
 
   // Unknown pre-alert → 404 (the row is missing before any chain verification).
-  const missing = await postJson(`${base}/api/pre-alerts/999999/buy`, {
+  // The signed request passes the signature gate, then stops at the missing row.
+  const missingBody = JSON.stringify({
     buyer_wallet: account.address,
     tx_hash: '0x' + '0'.repeat(64),
   })
+  const missingHash = createHash('sha256').update(missingBody).digest('hex')
+  const missingTimestamp = Math.floor(Date.now() / 1000)
+  const missingNonce = `e2e${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`
+  const missingSignature = await account.signMessage({
+    message: `comprar:999999:${missingHash}:${missingTimestamp}:${missingNonce}`,
+  })
+  const missingRes = await fetch(`${base}/api/pre-alerts/999999/buy`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-buyer-address': account.address,
+      'x-buyer-signature': missingSignature,
+      'x-buyer-timestamp': String(missingTimestamp),
+      'x-buyer-nonce': missingNonce,
+    },
+    body: missingBody,
+    signal: AbortSignal.timeout(30000),
+  })
+  let missingJson = null
+  try {
+    missingJson = await missingRes.json()
+  } catch {
+    /* not JSON */
+  }
+  const missing = { status: missingRes.status, json: missingJson }
   if (missing.status === 404) ok('unknown pre-alert rejected (404)')
   else if (missing.status === 403 && /claim/.test(String(missing.json?.code || '')))
     ok(`unknown pre-alert stops at learn.tg verification (403 ${missing.json?.code})`)
