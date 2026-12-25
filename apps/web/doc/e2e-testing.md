@@ -96,6 +96,7 @@ tests (`make test`) and type checks need no server and stay local.
 | `dashboard-convert.spec.mjs` | Chrome + server + reserved pre-alert owned by the `apps/.env` wallet (`CONVERT_PREALERT_ID`) | From `/[locale]/dashboard`, a `reserved` pre-alert exposes a direct convert button (no map link); converting records the optional notes and leaves the pre-alert `converted`. The reserved fixture is local/test data. |
 | `map-cases-prealerts.spec.mjs` | Chrome mobile + server + in-app wallet (`apps/.env` `PRIVATE_KEY`, verified) | Mobile map regressions: case clusters appear, PreAlertas layer appears, returning to Casos restores the case clusters; the pre-alert card sits above the Casos/PreAlertas menu; with session, a case detail shows victim names and acts of violence; the purchase guard passes claims for a verified wallet (non-mutating `401 sin_firma`). `MAP_BUY_ON_OPEN=1` also buys the opened pending pre-alert from the UI (consumes 50 credits). |
 | `citizen-journey.spec.mjs` | Chrome + server + in-app wallet (`apps/.env` `PRIVATE_KEY`, verified, ≥70 credits) | Full browser journey with one site session: connect in-app wallet, open the PreAlertas map layer, buy a pending pre-alert, convert it into an alert from the same card (with notes), and verify after each operation that the wallet stays connected and the session remains active with no new `POST /api/session`. Consumes one pending pre-alert and 70 credits. |
+| `mobile-biometric.spec.mjs` | Chrome mobile + CDP WebAuthn virtual authenticator with PRF + in-app wallet (`apps/.env` `PRIVATE_KEY`) | Emulates a phone with a platform authenticator (`hasPrf: true`, user verified): imports the wallet, enables fingerprint unlock from the locked dialog, checks the WebAuthn prompt count (currently create + 2 assertions when enabling; no extra prompt on client-side navigation), reloads (wallet locks), unlocks with one simulated fingerprint and reuses the session cookie without a new `POST /api/session`. |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -234,6 +235,37 @@ checkout's `apps/.env`. If `prealert-purchase` reports `On-chain verification
 failed`, send the USDT to the address the **server** expects with
 `E2E_MARKET_ADDRESS` (measured 2026-10-18: the site verified against the
 `celoSepolia` default `0x9024…`, while `apps/.env` pointed at `0x8923…`).
+
+## Mobile and simulated biometrics
+
+Mobile specs use `page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })`
+(and touch/DOM clicks where needed). A mobile viewport alone does not emulate WebAuthn:
+for the in-app biometric unlock (passkey + PRF), enable Chrome's virtual authenticator
+through CDP **before** navigating:
+
+```js
+const client = await page.createCDPSession()
+await client.send('WebAuthn.enable')
+await client.send('WebAuthn.addVirtualAuthenticator', {
+  options: {
+    protocol: 'ctap2',
+    transport: 'internal',
+    hasResidentKey: true,
+    hasUserVerification: true,
+    isUserVerified: true,
+    automaticPresenceSimulation: true,
+    hasPrf: true, // without it prf.enabled is false in the virtual authenticator
+  },
+})
+```
+
+Count the "fingerprint gestures" by wrapping `CredentialsContainer.prototype.create/get`
+with `page.evaluateOnNewDocument`; `e2e/specs/mobile-biometric.spec.mjs` does this.
+Remember that the in-app key lives in module memory: a reload locks it (one gesture to
+unlock, session cookie reused), while `personal_sign` operations (SIWE, buying and
+converting pre-alerts) do not ask for the biometric gesture once unlocked. Funds
+transactions (`eth_sendTransaction`) do ask for a fresh assertion (L1), except within the
+known-destination grace window.
 
 ## OpenBSD / adJ notes
 

@@ -62,7 +62,10 @@ async function cerrarWalletDialog(page) {
 }
 
 async function gestos(page) {
-  return page.evaluate(() => ({ ...(window.__webauthnPrompts || { create: 0, get: 0 }) }))
+  return page.evaluate(() => ({
+    ...(window.__webauthnPrompts || { create: 0, get: 0 }),
+    patched: window.__webauthnPatched === true,
+  }))
 }
 
 async function main() {
@@ -81,7 +84,8 @@ async function main() {
   // Cuenta las peticiones al autenticador (cada create/get es un gesto en un móvil).
   await page.evaluateOnNewDocument(() => {
     window.__webauthnPrompts = { create: 0, get: 0 }
-    const proto = globalThis.CredentialsContainer?.prototype
+    window.__webauthnPatched = false
+    const proto = Object.getPrototypeOf(navigator.credentials)
     if (!proto) return
     for (const metodo of ['create', 'get']) {
       const original = proto[metodo]
@@ -91,6 +95,7 @@ async function main() {
         return original.apply(this, args)
       }
     }
+    window.__webauthnPatched = true
   })
 
   const client = await page.createCDPSession()
@@ -118,13 +123,9 @@ async function main() {
 
     await openWalletDialog(page)
     await chooseInAppWallet(page)
-    await setupInAppWallet(page, {
-      privateKey,
-      password: PASSWORD,
-      protection: 'gesture',
-    })
+    await setupInAppWallet(page, { privateKey, password: PASSWORD })
     if (!(await waitForConnected(page))) {
-      fail('la billetera in-app no quedó conectada tras importar con gesto')
+      fail('la billetera in-app no quedó conectada')
       process.exit(summary(t0) > 0 ? 1 : 0)
     }
     if (!(await sesionActiva(page))) {
@@ -133,17 +134,35 @@ async function main() {
     }
     await cerrarWalletDialog(page)
 
-    const trasConectar = await gestos(page)
+    // La primera vuelta no tiene billetera guardada; tras recargar ya existe y el
+    // diálogo ofrece activar la huella (passkey + PRF: dos gestos).
+    await page.goto(`${base}${MAPA}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    await page.waitForSelector('.leaflet-container', { timeout: 60000 })
     const sesionInicial = postsSesion
-    if (trasConectar.create >= 1 && trasConectar.get >= 1) {
+    await openWalletDialog(page)
+    await page.waitForSelector('[data-testid="wallet-biometric-password"]', { timeout: 30000 })
+    await page.type('[data-testid="wallet-biometric-password"]', PASSWORD)
+    await page.click('[data-testid="wallet-enable-biometric"]')
+    if (!(await waitForConnected(page))) {
+      fail('no se desbloqueó la billetera al activar la huella')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    if (!(await sesionActiva(page))) {
+      fail('la sesión de sitio no siguió activa tras activar la huella')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    await cerrarWalletDialog(page)
+
+    const trasActivar = await gestos(page)
+    if (trasActivar.create >= 1 && trasActivar.get >= 1) {
       ok(
-        `importar con gesto pidió ${trasConectar.create + trasConectar.get} gesto(s) (crear passkey + evaluar PRF)`,
+        `activar la huella pidió ${trasActivar.create + trasActivar.get} gesto(s) (crear passkey + evaluar PRF): ${JSON.stringify(trasActivar)}`,
       )
     } else {
-      fail(`no se simularon los gestos de alta biométrica: ${JSON.stringify(trasConectar)}`)
+      fail(`no se simularon los gestos de alta biométrica: ${JSON.stringify(trasActivar)}`)
     }
-    if (sesionInicial === 1) ok('la sesión SIWE autenticó una vez sin un gesto extra')
-    else fail(`se esperaba 1 POST /api/session al conectar, hubo ${sesionInicial}`)
+    if (sesionInicial === 1) ok('la sesión SIWE se autenticó una sola vez al importar')
+    else fail(`se esperaba 1 POST /api/session al importar, hubo ${sesionInicial}`)
 
     // Navegación cliente a Mis Pre-Alertas: no debe bloquear ni pedir huella.
     const antesNavegar = await gestos(page)
@@ -187,9 +206,10 @@ async function main() {
       process.exit(summary(t0) > 0 ? 1 : 0)
     }
     const trasRecarga = await gestos(page)
-    const gestosRecarga = trasRecarga.create - antesRecarga.create + (trasRecarga.get - antesRecarga.get)
+    const gestosRecarga =
+      trasRecarga.create - antesRecarga.create + (trasRecarga.get - antesRecarga.get)
     if (gestosRecarga === 1) ok('tras recargar, un solo gesto desbloqueó la billetera')
-    else fail(`tras recargar se pidieron ${gestosRecarga} gestos en vez de 1`)
+    else fail(`tras recargar se pidieron ${gestosRecarga} gestos en vez de 1: ${JSON.stringify({ antesRecarga, trasRecarga })}`)
     if (postsSesion === sesionInicial) ok('desbloquear no volvió a autenticar la sesión')
     else fail(`desbloquear envió ${postsSesion - sesionInicial} POST /api/session nuevos`)
     await cerrarWalletDialog(page)
