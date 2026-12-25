@@ -94,7 +94,7 @@ function mensajeDeFalta(codigo: string): string {
   if (codigo === 'missing_wallet') return 'A wallet is required for this action'
   if (codigo === 'no_documenter') return 'This wallet is not a documenter'
   if (codigo === 'claims_stale') {
-    return 'Your learn.tg claims expired: sign in again or complete your profile on learn.tg'
+    return 'We could not confirm your learn.tg verification. Sign in again or complete your profile on learn.tg'
   }
   const claim = codigo.slice('missing_claim:'.length)
   return `Missing the ${claim} claim: complete your profile on learn.tg`

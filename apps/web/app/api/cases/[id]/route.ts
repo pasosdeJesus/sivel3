@@ -180,7 +180,7 @@ export async function GET(
           ),
         ])
         .where('v.caso_id', '=', casoId)
-        .groupBy(['p.id', 'p.nombres', 'p.apellidos'])
+        .groupBy(['v.persona_id', 'p.id', 'p.nombres', 'p.apellidos'])
         .orderBy('p.apellidos')
         .orderBy('p.nombres')
         .execute()
@@ -197,6 +197,8 @@ export async function GET(
       }))
     }
 
+    const victimas_count = Number(victimasCountRow?.count ?? 0)
+
     const presponsablesRows = await db
       .selectFrom('sivel2_gen_caso_presponsable as cp')
       .innerJoin('sivel2_gen_presponsable as pr', 'pr.id', 'cp.presponsable_id')
@@ -204,11 +206,28 @@ export async function GET(
       .where('cp.caso_id', '=', casoId)
       .execute()
 
-    const victimas_count = Number(victimasCountRow?.count ?? 0)
-
     const presponsables = presponsablesRows
       .map((p) => p.nombre ?? '')
       .filter((nombre) => nombre.length > 0)
+
+    const actosRows = await db
+      .selectFrom('sivel2_gen_acto as a')
+      .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'a.categoria_id')
+      .leftJoin('sivel2_gen_presponsable as pr', 'pr.id', 'a.presponsable_id')
+      .select([
+        sql<string>`coalesce(cat.nombre, '')`.as('categoria'),
+        sql<string>`coalesce(pr.nombre, '')`.as('presunto_responsable'),
+      ])
+      .where('a.caso_id', '=', casoId)
+      .orderBy('a.id')
+      .execute()
+
+    const actos = (Array.isArray(actosRows) ? actosRows : [])
+      .map((a: any) => ({
+        categoria: String(a.categoria || '').trim(),
+        presunto_responsable: String(a.presunto_responsable || '').trim(),
+      }))
+      .filter((a) => a.categoria.length > 0 || a.presunto_responsable.length > 0)
 
     return NextResponse.json(
       {
@@ -226,6 +245,7 @@ export async function GET(
           lugar: caso.tsitio_id === 3 ? (caso.lugar ?? undefined) : undefined,
           victimas_count,
           ...(victimas ? { victimas } : {}),
+          actos,
           presponsables,
         },
       },

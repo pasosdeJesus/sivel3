@@ -106,6 +106,29 @@ describe('sesión de sitio (m/REQ/82 §4.2)', () => {
     expect(sinGracia.claims).toBeNull()
     expect(sinGracia.claimsAt).toBeNull()
   })
+
+  it('GET /api/session refresca reclamos vencidos y reemite la cookie', async () => {
+    const vieja = crearCookieSesion({
+      wallet: WALLET,
+      sub: 'u_viejo',
+      claims: { donor: true },
+      claimsAt: Date.now() - VIDA_RECLAMOS_MS - 60_000,
+    })!
+    const { GET } = await import('@/app/api/session/route')
+    const req = new Request('http://localhost:4000/api/session') as any
+    req.cookies = {
+      get: (nombre: string) => (nombre === COOKIE_SESION ? { value: vieja.value } : undefined),
+    }
+    const res = await (GET as any)(req)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body).toMatchObject({
+      autenticado: true,
+      wallet: WALLET,
+      claims: { passport_consistent: true },
+    })
+    expect(res.headers.get('set-cookie') ?? '').toContain(`${COOKIE_SESION}=`)
+  })
 })
 
 describe('dominio del mensaje SIWE (detrás del proxy)', () => {

@@ -222,7 +222,11 @@ describe('GET /api/cases/[id]', () => {
         centro_poblado: 'El Tambo',
       })
       .mockResolvedValueOnce({ count: '2' })
-    apiDbMocks.mockExecute.mockResolvedValueOnce([{ nombre: 'Ejército Nacional' }])
+    apiDbMocks.mockExecute
+      .mockResolvedValueOnce([{ nombre: 'Ejército Nacional' }])
+      .mockResolvedValueOnce([
+        { categoria: 'Amenaza', presunto_responsable: 'Ejército Nacional' },
+      ])
 
     const req = new Request('http://localhost/api/cases/42')
     const res = await casoGET(req, ctx('42'))
@@ -239,6 +243,7 @@ describe('GET /api/cases/[id]', () => {
       municipio: 'Popayán',
       centro_poblado: 'El Tambo',
       victimas_count: 2,
+      actos: [{ categoria: 'Amenaza', presunto_responsable: 'Ejército Nacional' }],
       presponsables: ['Ejército Nacional'],
     })
     expect(body.caso.victimas).toBeUndefined()
@@ -341,6 +346,10 @@ describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', 
         { nombre: 'Ruiz Luis', categorias: '' },
       ])
       .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { categoria: 'Amenaza', presunto_responsable: '' },
+        { categoria: 'Homicidio', presunto_responsable: 'Ejército Nacional' },
+      ])
 
     const req = new Request('http://localhost/api/cases/42')
     const res = await casoGET(req, { params: Promise.resolve({ id: '42' }) })
@@ -351,6 +360,10 @@ describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', 
     expect(body.caso.victimas).toEqual([
       { nombre: 'Pérez Ana', categorias: ['Amenaza', 'Homicidio'] },
       { nombre: 'Ruiz Luis', categorias: [] },
+    ])
+    expect(body.caso.actos).toEqual([
+      { categoria: 'Amenaza', presunto_responsable: '' },
+      { categoria: 'Homicidio', presunto_responsable: 'Ejército Nacional' },
     ])
   })
 

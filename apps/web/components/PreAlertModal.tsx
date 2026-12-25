@@ -94,12 +94,19 @@ export function PreAlertModal({
   if (!preAlert && !loading) return null
 
   return (
-    <Card className="absolute inset-x-4 top-4 sm:inset-x-auto sm:right-4 sm:w-80 max-h-[70vh] sm:max-h-[90vh] z-30 shadow-xl flex flex-col">
+    <Card
+      className="absolute inset-x-4 top-4 sm:inset-x-auto sm:right-4 sm:w-80 max-h-[70vh] sm:max-h-[90vh] z-40 shadow-xl flex flex-col"
+      data-testid="prealert-detalle"
+      data-prealert-id={preAlert?.id}
+    >
       <CardHeader className="pb-3 relative flex-shrink-0">
         <CardTitle className="text-lg flex items-center gap-2">
           {t('title')} #{preAlert?.id}
         </CardTitle>
         <button
+          type="button"
+          aria-label="Cerrar prealerta"
+          data-testid="prealert-cerrar"
           onClick={onClose}
           className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 text-2xl"
         >
@@ -196,7 +203,8 @@ export function PreAlertModal({
                   </span>
                   <Button
                     size="sm"
-                    disabled={!isConnected || actionLoading}
+                    data-testid="prealert-comprar"
+                    disabled={!isConnected || !isVerified || actionLoading}
                     onClick={async () => {
                       setActionLoading(true)
                       try { await onBuy(preAlert.id) } finally { setActionLoading(false) }
@@ -227,6 +235,7 @@ export function PreAlertModal({
                     {t('improvements')}
                   </label>
                   <textarea
+                    data-testid={`prealert-notas-${preAlert.id}`}
                     className="w-full border rounded px-2 py-1 text-sm resize-y"
                     rows={3}
                     maxLength={5000}
@@ -237,6 +246,7 @@ export function PreAlertModal({
                 </div>
                 <Button
                   size="sm"
+                  data-testid="prealert-convertir"
                   className="w-full"
                   disabled={actionLoading}
                   onClick={async () => {

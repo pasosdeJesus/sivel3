@@ -114,10 +114,28 @@ export default function OSMMapPage() {
 
   useEffect(() => {
     if (!effectiveAddress) return
-    fetch(`/api/verify?wallet=${effectiveAddress}`)
-      .then(r => r.json())
-      .then(d => setIsVerified(!!d.verified))
-      .catch(() => {})
+    let cancelado = false
+    const direccion = effectiveAddress.toLowerCase()
+    void Promise.all([
+      fetch(`/api/verify?wallet=${effectiveAddress}`)
+        .then((r) => r.json())
+        .catch(() => null),
+      fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => r.json())
+        .catch(() => null),
+    ]).then(([verify, sesion]) => {
+      if (cancelado) return
+      const claims =
+        sesion?.autenticado && String(sesion?.wallet || '').toLowerCase() === direccion
+          ? sesion.claims
+          : null
+      const porReclamos =
+        claims?.passport_consistent === true || claims?.id_verified === true
+      setIsVerified(Boolean(verify?.verified) || porReclamos)
+    })
+    return () => {
+      cancelado = true
+    }
   }, [effectiveAddress])
 
   const handlePreAlertClick = async (id: number) => {

@@ -13,6 +13,7 @@ import {
   crearCookieSesion,
   leerSesion,
   asegurarReclamos,
+  reclamosFrescos,
   secretoSesion,
 } from '@/lib/sesion'
 
@@ -118,20 +119,42 @@ export async function GET(req: NextRequest) {
   if (!sesion) {
     return NextResponse.json({ autenticado: false }, { headers: { 'Cache-Control': 'no-store' } })
   }
-  return NextResponse.json(
+
+  // Mantiene frescos los reclamos de learn.tg: si pasaron los 5 min se piden otra vez
+  // y se reemite la cookie. Así la próxima compra no depende de un refresco rezagado.
+  let actual = sesion
+  if (!reclamosFrescos(actual)) {
+    try {
+      actual = await asegurarReclamos(actual)
+    } catch {
+      // Si el emisor falla se conserva la sesión (y su gracia) tal como está.
+    }
+  }
+
+  const respuesta = NextResponse.json(
     {
       autenticado: true,
-      wallet: sesion.wallet,
-      operador: isOperatorWallet(sesion.wallet),
-      sub: sesion.sub ?? null,
-      epoch: sesion.epoch ?? null,
-      claims: sesion.claims ?? null,
-      gniBand: sesion.gniBand ?? null,
-      bandCutsVersion: sesion.bandCutsVersion ?? null,
-      claimsAt: sesion.claimsAt ?? null,
+      wallet: actual.wallet,
+      operador: isOperatorWallet(actual.wallet),
+      sub: actual.sub ?? null,
+      epoch: actual.epoch ?? null,
+      claims: actual.claims ?? null,
+      gniBand: actual.gniBand ?? null,
+      bandCutsVersion: actual.bandCutsVersion ?? null,
+      claimsAt: actual.claimsAt ?? null,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )
+  if (actual !== sesion) {
+    const cookie = crearCookieSesion(actual)
+    if (cookie) {
+      respuesta.headers.append(
+        'Set-Cookie',
+        cabeceraCookieSesion(cookie.value, cookie.maxAge, peticionHttps(req)),
+      )
+    }
+  }
+  return respuesta
 }
 
 /**
@@ -237,8 +260,11 @@ export async function POST(req: NextRequest) {
       wallet: sesion.wallet,
       operador: isOperatorWallet(sesion.wallet),
       sub: sesion.sub ?? null,
+      epoch: sesion.epoch ?? null,
       claims: sesion.claims ?? null,
       gniBand: sesion.gniBand ?? null,
+      bandCutsVersion: sesion.bandCutsVersion ?? null,
+      claimsAt: sesion.claimsAt ?? null,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )

@@ -94,6 +94,7 @@ tests (`make test`) and type checks need no server and stay local.
 | `operator-administracion.spec.mjs` | Chrome + server + `PRIVATE_KEY` whose wallet is listed in `OPERATOR_WALLETS` | R-#91: the operator menu lists funnel and administrative operations; `/[locale]/operador/administracion` loads the five forms and grants credits, queries/assigns/revokes professional tier, queries accreditation/anonymization, validates missing inputs without mutating data, and reads citizen notes with the operator session (no `x-credits-secret` required). |
 | `mobile-fixes.spec.mjs` | Chrome mobile + server + in-app wallet (`apps/.env` `PRIVATE_KEY`) | On a mobile viewport, tapping a case marker opens the detail modal and it stays open; reloading locks the in-app wallet, and unlocking restores the site session without another `POST /api/session`. |
 | `dashboard-convert.spec.mjs` | Chrome + server + reserved pre-alert owned by the `apps/.env` wallet (`CONVERT_PREALERT_ID`) | From `/[locale]/dashboard`, a `reserved` pre-alert exposes a direct convert button (no map link); converting records the optional notes and leaves the pre-alert `converted`. The reserved fixture is local/test data. |
+| `map-cases-prealerts.spec.mjs` | Chrome mobile + server + in-app wallet (`apps/.env` `PRIVATE_KEY`, verified) | Mobile map regressions: case clusters appear, PreAlertas layer appears, returning to Casos restores the case clusters; the pre-alert card sits above the Casos/PreAlertas menu; with session, a case detail shows victim names and acts of violence; the purchase guard passes claims for a verified wallet (non-mutating `401 sin_firma`). `MAP_BUY_ON_OPEN=1` also buys the opened pending pre-alert from the UI (consumes 50 credits). |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -221,6 +222,7 @@ one by itself, and `signatures`/`prealert-buy` take the id via env.
 | `E2E_MARKET_ADDRESS` / `E2E_USDT_ADDRESS` | app env | override the PreAlertMarket / USDT address used by `prealert-purchase` (the runner reloads `apps/.env`, so a plain command-line var is not enough for a different site) |
 | `PREALERT_PAY` | (unset) | `1` → `prealert-purchase` also runs the payout (score 2) |
 | `TAKEABLE_PREALERT_ID` | first takeable | pre-alert the `prealert-take` spec claims (it consumes one per run; the spec picks the oldest eligible if unset) |
+| `MAP_BUY_ON_OPEN` | (unset) | `1` → `map-cases-prealerts` also clicks the buy button of an opened pending pre-alert (consumes 50 credits) |
 | `PREALERT_TAKE_AFTER_DAYS` | `30` | market period after which a documenter may take a `pending` pre-alert; the spec reads it to find a too-recent one |
 | `E2E_ASISTENTE_URL` | Wikipedia (armed conflict) | public article ingested by `asistente`; downloaded once and then reused from `source.raw_content` |
 | `E2E_ASISTENTE_MODELO` | `1` | `0` skips the model extraction in `asistente` |

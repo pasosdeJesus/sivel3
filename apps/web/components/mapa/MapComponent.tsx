@@ -69,6 +69,7 @@ interface CasoDetalle {
   lugar: string
   victimas_count?: number
   victimas?: { nombre: string; categorias: string[] }[]
+  actos?: { categoria: string; presunto_responsable?: string }[]
   presponsables: string[]
 }
 
@@ -134,7 +135,10 @@ export default function MapComponent({
     setErrorDetalle(null)
     setCodigoSeleccionado(codigo)
     try {
-      const response = await fetch(`/api/cases/${codigo}`)
+      const response = await fetch(`/api/cases/${codigo}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
 
       if (response.status === 402) {
         const datos = (await response.json().catch(() => ({}))) as { error?: string }
@@ -195,6 +199,7 @@ export default function MapComponent({
 
     if (mapModeRef.current !== 'casos') {
       markersRef.current?.clearLayers()
+      ultimaClaveRef.current = ''
       setCargando(false)
       return
     }
@@ -247,6 +252,7 @@ export default function MapComponent({
         throw new Error(`datos-osm HTTP ${response.status}`)
       }
       const datos = await response.json()
+      if (mapModeRef.current !== 'casos') return
       ultimaCargaRef.current = Date.now()
 
       if (onCargarConteos) {
@@ -433,9 +439,12 @@ export default function MapComponent({
   // Toggle Casos/PreAlertas
   useEffect(() => {
     if (!mapInstanceRef.current) return
+    // Al cambiar de capa se vacía la capa oculta y se olvida la última clave para
+    // que al volver a Casos se vuelvan a pedir y dibujar los clusters.
+    ultimaClaveRef.current = ''
     if (mapMode === 'casos') {
-      cargarCasosRef.current()
       preRef.current?.clearLayers()
+      cargarCasosRef.current()
     } else {
       markersRef.current?.clearLayers()
       setCargando(false)
@@ -562,6 +571,10 @@ export default function MapComponent({
         icon = greyIcon
       }
       const marker = L.marker([lat, lng], { icon, n: 1 } as L.MarkerOptions)
+      marker.on('add', () => {
+        const el = marker.getElement()
+        if (el) el.setAttribute('data-prealert-id', String(pa.id))
+      })
       marker.on('click', () => onPreAlertClick?.(pa.id))
       capa.addLayer(marker)
     }
@@ -616,6 +629,7 @@ export default function MapComponent({
       {/* Mode toggle */}
       <div className="absolute top-2 left-12 z-30 flex gap-1 bg-white/90 backdrop-blur rounded-lg p-1 shadow">
         <button
+          data-testid="modo-casos"
           onClick={() => setMapMode('casos')}
           className={`px-3 py-1 text-sm rounded transition-colors ${
             mapMode === 'casos' ? 'bg-blue-600 text-white' : 'hover:bg-gray-100 text-gray-700'
@@ -625,6 +639,7 @@ export default function MapComponent({
         </button>
         {isConnected && (
           <button
+            data-testid="modo-prealertas"
             onClick={() => setMapMode('preAlertas')}
             className={`px-3 py-1 text-sm rounded transition-colors ${
               mapMode === 'preAlertas' ? 'bg-blue-600 text-white' : 'hover:bg-gray-100 text-gray-700'
@@ -750,7 +765,7 @@ export default function MapComponent({
                   {typeof casoSeleccionado.victimas_count === 'number' && casoSeleccionado.victimas_count > 0 && (
                     <>
                       <Separator />
-                      <div>
+                      <div data-testid="caso-victimas">
                         <h4 className="font-medium mb-2 flex items-center gap-2">
                           <Users className="h-4 w-4" />
                           Víctimas
@@ -758,7 +773,7 @@ export default function MapComponent({
                         {casoSeleccionado.victimas && casoSeleccionado.victimas.length > 0 ? (
                           <ul className="text-sm space-y-1 list-disc pl-5">
                             {casoSeleccionado.victimas.map((v, i) => (
-                              <li key={i}>
+                              <li key={i} data-testid="caso-victima">
                                 {v.nombre}
                                 {v.categorias.length > 0 && (
                                   <span className="text-xs text-gray-500">
@@ -772,6 +787,26 @@ export default function MapComponent({
                         ) : (
                           <p className="text-sm text-gray-700">{casoSeleccionado.victimas_count}</p>
                         )}
+                      </div>
+                    </>
+                  )}
+
+                  {casoSeleccionado.actos && casoSeleccionado.actos.length > 0 && (
+                    <>
+                      <Separator />
+                      <div data-testid="caso-actos">
+                        <h4 className="font-medium mb-2 flex items-center gap-2">
+                          <FileText className="h-4 w-4" />
+                          Actos de violencia
+                        </h4>
+                        <ul className="text-sm space-y-1 list-disc pl-5">
+                          {casoSeleccionado.actos.map((acto, i) => (
+                            <li key={i} data-testid="caso-acto">
+                              {acto.categoria}
+                              {acto.presunto_responsable ? ` — ${acto.presunto_responsable}` : ''}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     </>
                   )}
