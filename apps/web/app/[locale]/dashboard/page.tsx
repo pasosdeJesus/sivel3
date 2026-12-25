@@ -5,10 +5,13 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
+import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { Separator } from '@pasosdejesus/m/shadcn-components/ui/separator'
 import { Skeleton } from '@pasosdejesus/m/shadcn-components/ui/skeleton'
+import { useToast } from '@pasosdejesus/m/shadcn-components/ui/use-toast'
 import { MapPin, Calendar, Clock, DollarSign } from 'lucide-react'
 import { useWallet } from '@/contexts/WalletContext'
+import { usePreAlerts } from '@/hooks/usePreAlerts'
 
 const tS = {
   en: {
@@ -23,7 +26,12 @@ const tS = {
     payOnMap: 'Acquire with credits on the map',
     expires: 'Expires',
     buyOnMap: 'Browse pre-alerts on the map',
-    viewOnMap: 'View on map to convert',
+    convert: 'Convert to Alert',
+    converting: 'Converting…',
+    improvements: 'Improvements to pre-alert',
+    improvementsPlaceholder: 'Add details, corrections, or new information you found… (optional)',
+    convertSuccess: 'Pre-alert converted to alert',
+    convertError: 'Could not convert the pre-alert',
     rejected: 'Rejected',
   },
   es: {
@@ -38,7 +46,12 @@ const tS = {
     payOnMap: 'Adquirir con créditos en el mapa',
     expires: 'Expira',
     buyOnMap: 'Explora pre-alertas en el mapa',
-    viewOnMap: 'Ver en mapa para convertir',
+    convert: 'Convertir a Alerta',
+    converting: 'Convirtiendo…',
+    improvements: 'Mejoras a la prealerta',
+    improvementsPlaceholder: 'Agrega detalles, correcciones o nueva información que hayas encontrado… (opcional)',
+    convertSuccess: 'Prealerta convertida en alerta',
+    convertError: 'No se pudo convertir la prealerta',
     rejected: 'Rechazada',
   },
 }
@@ -47,18 +60,45 @@ export default function DashboardPage() {
   const params = useParams()
   const locale = Array.isArray(params.locale) ? params.locale[0] : params.locale || 'en'
   const t = (k: keyof typeof tS.en) => (tS[locale as keyof typeof tS]?.[k] || tS.en[k]) as string
-  const { isConnected, effectiveAddress } = useWallet()
+  const { isConnected, effectiveAddress, provider } = useWallet()
+  const { convertPreAlert } = usePreAlerts()
+  const { toast } = useToast()
   const [purchases, setPurchases] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [convirtiendo, setConvirtiendo] = useState<number | null>(null)
+  const [notas, setNotas] = useState<Record<number, string>>({})
 
-  useEffect(() => {
-    if (!effectiveAddress) { setLoading(false); return }
-    fetch(`/api/pre-alerts?wallet=${effectiveAddress}&limit=100`)
+  const cargarPrealerts = (wallet: string) =>
+    fetch(`/api/pre-alerts?wallet=${wallet}&limit=100`)
       .then(r => r.json())
       .then(d => setPurchases(d.pre_alerts || []))
       .catch(() => {})
-      .finally(() => setLoading(false))
+
+  useEffect(() => {
+    if (!effectiveAddress) { setLoading(false); return }
+    cargarPrealerts(effectiveAddress).finally(() => setLoading(false))
   }, [effectiveAddress])
+
+  async function convertir(p: any) {
+    if (!effectiveAddress || !provider) {
+      toast({ title: t('convertError'), variant: 'destructive' })
+      return
+    }
+    setConvirtiendo(p.id)
+    try {
+      await convertPreAlert(p.id, effectiveAddress, provider, notas[p.id] || undefined)
+      toast({ title: t('convertSuccess'), duration: 3000 })
+      await cargarPrealerts(effectiveAddress)
+    } catch (error: any) {
+      toast({
+        title: t('convertError'),
+        description: error?.message || '',
+        variant: 'destructive',
+      })
+    } finally {
+      setConvirtiendo(null)
+    }
+  }
 
   if (!isConnected) {
     return (
@@ -146,13 +186,38 @@ export default function DashboardPage() {
                 {p.feedback && (
                   <div className="text-xs text-gray-500 italic">"{p.feedback}"</div>
                 )}
-                {(p.status === 'reserved' || p.status === 'draft') && (
+                {p.status === 'draft' && (
                   <Link
                     href={`/${locale}/cases/osmmap`}
                     className="inline-block mt-2 text-sm text-blue-600 underline hover:text-blue-800"
                   >
-                    {p.status === 'draft' ? t('payOnMap') : t('viewOnMap')} →
+                    {t('payOnMap')} →
                   </Link>
+                )}
+                {p.status === 'reserved' && (
+                  <div className="space-y-2 pt-2">
+                    <label className="block text-xs font-medium text-gray-600">
+                      {t('improvements')}
+                    </label>
+                    <textarea
+                      className="w-full rounded border px-2 py-1 text-sm"
+                      rows={3}
+                      maxLength={5000}
+                      placeholder={t('improvementsPlaceholder')}
+                      value={notas[p.id] || ''}
+                      onChange={(e) => setNotas({ ...notas, [p.id]: e.target.value })}
+                      data-testid={`prealerta-notas-${p.id}`}
+                    />
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={convirtiendo === p.id}
+                      onClick={() => void convertir(p)}
+                      data-testid={`prealerta-convertir-${p.id}`}
+                    >
+                      {convirtiendo === p.id ? t('converting') : t('convert')}
+                    </Button>
+                  </div>
                 )}
               </CardContent>
             </Card>

@@ -9,7 +9,6 @@ import { isOperatorWallet } from '@/lib/operator'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 import { noncesUsados, VENTANA_NONCE_S } from '@/lib/sesionNonces'
 import {
-  COOKIE_SESION,
   cabeceraCookieSesion,
   crearCookieSesion,
   leerSesion,
@@ -41,6 +40,19 @@ const CHAIN_IDS = NETWORK === 'celo' ? [42220] : [11142220]
  * siendo verificable (cliente y servidor coinciden), sólo que feo en la billetera. Se
  * detectó con el E2E del sitio de pruebas el 2026-12-13.
  */
+function peticionHttps(req: NextRequest): boolean {
+  const proto = (req.headers.get('x-forwarded-proto') || '')
+    .split(',')[0]
+    ?.trim()
+    .toLowerCase()
+  if (proto) return proto === 'https'
+  try {
+    return new URL(req.url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function dominiosDe(req: NextRequest): string[] {
   const extra = (process.env.SESSION_DOMAINS || '')
     .split(',')
@@ -230,16 +242,19 @@ export async function POST(req: NextRequest) {
     },
     { headers: { 'Cache-Control': 'no-store' } },
   )
-  respuesta.headers.append('Set-Cookie', cabeceraCookieSesion(cookie.value, cookie.maxAge))
+  respuesta.headers.append(
+    'Set-Cookie',
+    cabeceraCookieSesion(cookie.value, cookie.maxAge, peticionHttps(req)),
+  )
   return respuesta
 }
 
 /** `DELETE /api/session` — cierra la sesión (borra la cookie). */
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   const respuesta = NextResponse.json({ autenticado: false })
   respuesta.headers.append(
     'Set-Cookie',
-    `${COOKIE_SESION}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+    cabeceraCookieSesion('', 0, peticionHttps(req)),
   )
   return respuesta
 }

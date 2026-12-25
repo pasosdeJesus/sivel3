@@ -105,13 +105,13 @@ export function useSesion(opciones: OpcionesSesion = {}): UsoSesion {
   useEffect(() => {
     if (!autoEntrar) return
     if (!isConnected || !effectiveAddress) return
-    if (cargando || ocupado || activa) return
+    if (cargando || sesion === null || ocupado || activa) return
     if (error) return
     const wallet = effectiveAddress.toLowerCase()
     if (intentada.current === wallet) return
     intentada.current = wallet
     void entrar()
-  }, [autoEntrar, isConnected, effectiveAddress, cargando, ocupado, activa, error, entrar])
+  }, [autoEntrar, isConnected, effectiveAddress, cargando, sesion, ocupado, activa, error, entrar])
 
   const salir = useCallback(async () => {
     setOcupado(true)

@@ -94,7 +94,7 @@ export function PreAlertModal({
   if (!preAlert && !loading) return null
 
   return (
-    <Card className="absolute top-4 right-4 w-80 max-h-[90vh] z-30 shadow-xl flex flex-col">
+    <Card className="absolute inset-x-4 top-4 sm:inset-x-auto sm:right-4 sm:w-80 max-h-[70vh] sm:max-h-[90vh] z-30 shadow-xl flex flex-col">
       <CardHeader className="pb-3 relative flex-shrink-0">
         <CardTitle className="text-lg flex items-center gap-2">
           {t('title')} #{preAlert?.id}

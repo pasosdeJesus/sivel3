@@ -9,6 +9,7 @@ import {
   GRACIA_RECLAMOS_MS,
   VIDA_RECLAMOS_MS,
   asegurarReclamos,
+  cabeceraCookieSesion,
   crearCookieSesion,
   estadoReclamo,
   leerSesion,
@@ -70,6 +71,11 @@ describe('sesión de sitio (m/REQ/82 §4.2)', () => {
     expect(leerSesion(peticion(cookie!.value + 'x'), AHORA)).toBeNull()
     const tarde = AHORA + (DURACION_SESION_S + 10) * 1000
     expect(leerSesion(peticion(cookie!.value), tarde)).toBeNull()
+  })
+
+  it('marca Secure sólo cuando la petición es HTTPS', () => {
+    expect(cabeceraCookieSesion('v', 60)).toContain('Secure')
+    expect(cabeceraCookieSesion('v', 60, false)).not.toContain('Secure')
   })
 
   it('mide la frescura y la gracia de los reclamos', () => {

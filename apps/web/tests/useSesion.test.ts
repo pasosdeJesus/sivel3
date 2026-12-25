@@ -111,6 +111,29 @@ describe('useSesion', () => {
     expect(result.current.error).toBe('sin_proveedor')
   })
 
+  it('al reconectar tras recargar usa la sesión existente sin pedir otra firma', async () => {
+    ;(globalThis as unknown as Record<string, any>).__walletState = {
+      isConnected: false,
+      effectiveAddress: null,
+      provider: null,
+    }
+    mocks.estadoSesion.mockResolvedValue({ autenticado: true, wallet: WALLET_MIN })
+    const { useSesion } = await import('@/hooks/useSesion')
+    const { renderHook } = await import('@testing-library/react')
+    const { result, rerender } = renderHook(() => useSesion())
+    await waitFor(() => expect(result.current.cargando).toBe(false))
+
+    ;(globalThis as unknown as Record<string, any>).__walletState = {
+      isConnected: true,
+      effectiveAddress: WALLET,
+      provider: { request: vi.fn() },
+    }
+    rerender()
+
+    await waitFor(() => expect(result.current.activa).toBe(true))
+    expect(mocks.entrarConBilletera).not.toHaveBeenCalled()
+  })
+
   it('al salir borra la cookie en el servidor y no vuelve a firmar sola', async () => {
     mocks.entrarConBilletera.mockResolvedValue({
       ok: true,

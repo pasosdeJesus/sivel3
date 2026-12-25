@@ -95,6 +95,7 @@ export default function MapComponent({
   const filtrosAnterioresRef = useRef<any>({})
   const preRef = useRef<L.LayerGroup | null>(null)
   const coordsCache = useRef<Map<number, [number, number]>>(new Map())
+  const detalleAbiertoEnRef = useRef(0)
   const recargaTimerRef = useRef<number | null>(null)
   const ultimaCargaRef = useRef(0)
   const ultimaClaveRef = useRef('')
@@ -112,6 +113,7 @@ export default function MapComponent({
   )
   const [mostrarInfo, setMostrarInfo] = useState(false)
   const [avisoCuota, setAvisoCuota] = useState<string | null>(null)
+  const [errorDetalle, setErrorDetalle] = useState<string | null>(null)
   const [codigoSeleccionado, setCodigoSeleccionado] = useState<string | null>(null)
   // Casos que devolvió la última consulta (conteos); el aviso de acceso se decide
   // comparándolos con el tope del usuario actual (ver `lib/accesoPublico.ts`).
@@ -125,9 +127,11 @@ export default function MapComponent({
 
   const cargarDetalleCaso = useCallback(async (codigo: string) => {
     const currentWallet = walletRef.current
+    detalleAbiertoEnRef.current = Date.now()
     setMostrarInfo(true)
     setCasoSeleccionado(null)
     setAvisoCuota(null)
+    setErrorDetalle(null)
     setCodigoSeleccionado(codigo)
     try {
       const response = await fetch(`/api/cases/${codigo}`)
@@ -139,7 +143,8 @@ export default function MapComponent({
       }
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
+        const datos = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(datos.error || `HTTP error! status: ${response.status}`)
       }
 
       const text = await response.text();
@@ -179,7 +184,9 @@ export default function MapComponent({
 
     } catch (error) {
       console.error('Error cargando detalle:', error)
-      setMostrarInfo(false) // Cerrar solo en caso de error de red
+      setErrorDetalle(
+        error instanceof Error ? error.message : 'No se pudo cargar el detalle del caso',
+      )
     }
   }, [])
 
@@ -672,22 +679,34 @@ export default function MapComponent({
       )}
 
       {mostrarInfo && (
-        <Card className="absolute top-4 right-4 w-80 max-h-[90vh] z-30 shadow-xl flex flex-col">
+        <Card
+          className="absolute inset-x-4 top-4 sm:inset-x-auto sm:right-4 sm:w-80 max-h-[70vh] sm:max-h-[90vh] z-30 shadow-xl flex flex-col"
+          data-testid="caso-detalle"
+        >
           <CardHeader className="pb-3 relative flex-shrink-0">
             <CardTitle className="text-lg flex items-center gap-2">
               <MapPin className="h-5 w-5" />
               Detalles del Caso
             </CardTitle>
             <button
-              onClick={() => setMostrarInfo(false)}
+              onClick={() => {
+                if (Date.now() - detalleAbiertoEnRef.current < 350) return
+                setMostrarInfo(false)
+                setErrorDetalle(null)
+              }}
               className="absolute right-4 top-4 text-gray-500 hover:text-gray-700 text-2xl"
+              aria-label="Cerrar detalle"
             >
               &times;
             </button>
           </CardHeader>
 
           <ScrollArea className="flex-grow px-4" style={{overflow: 'auto'}}>
-             {avisoCuota ? (
+             {errorDetalle ? (
+                <div className="space-y-3 p-2" role="alert">
+                  <p className="text-sm text-red-700">{errorDetalle}</p>
+                </div>
+             ) : avisoCuota ? (
                 <div className="space-y-3 p-2" role="alert">
                   <p className="text-sm text-gray-700">{avisoCuota}</p>
                 </div>

@@ -50,13 +50,13 @@ export function secretoSesion(): string | null {
   return null
 }
 
-export function cabeceraCookieSesion(valor: string, maxAge: number): string {
+export function cabeceraCookieSesion(valor: string, maxAge: number, secure = true): string {
   return [
     `${COOKIE_SESION}=${valor}`,
     'Path=/',
     `Max-Age=${maxAge}`,
     'HttpOnly',
-    'Secure',
+    ...(secure ? ['Secure'] : []),
     'SameSite=Lax',
   ].join('; ')
 }
