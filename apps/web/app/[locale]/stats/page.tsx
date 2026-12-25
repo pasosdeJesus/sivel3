@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createTranslator } from '@pasosdejesus/m/i18n'
 import {
@@ -279,9 +280,9 @@ export default function StatsPage() {
                     <tr key={row.wallet} className="border-t">
                       <td className="px-4 py-2 text-gray-500">{i + 1}</td>
                       <td className="px-4 py-2 font-mono text-xs">
-                        <a href={`/${locale}/wallet/${row.wallet}`} className="text-blue-600 hover:underline">
+                        <Link href={`/${locale}/wallet/${row.wallet}`} className="text-blue-600 hover:underline">
                           {row.wallet.slice(0, 6)}...{row.wallet.slice(-4)}
-                        </a>
+                        </Link>
                       </td>
                       <td className="px-4 py-2">{Number(row.sbtCount)}</td>
                       <td className="px-4 py-2">{parseFloat(row.totalDonatedUsdt).toFixed(2)}</td>

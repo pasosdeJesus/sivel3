@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
+import Link from 'next/link'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
@@ -649,13 +650,13 @@ export default function MapComponent({
           </button>
         )}
         {isConnected && (
-          <a
+          <Link
             href={window.location.pathname.replace(/\/cases\/osmmap.*/, '/dashboard')}
             className="px-3 py-1 text-sm rounded hover:bg-gray-100 text-gray-700 flex items-center gap-1"
             title="Mis Pre-Alertas"
           >
             📋
-          </a>
+          </Link>
         )}
       </div>
 
