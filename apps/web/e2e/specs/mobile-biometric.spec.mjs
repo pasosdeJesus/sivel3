@@ -154,12 +154,14 @@ async function main() {
     await cerrarWalletDialog(page)
 
     const trasActivar = await gestos(page)
-    if (trasActivar.create >= 1 && trasActivar.get >= 1) {
+    if (trasActivar.create === 1 && trasActivar.get === 1) {
       ok(
-        `activar la huella pidió ${trasActivar.create + trasActivar.get} gesto(s) (crear passkey + evaluar PRF): ${JSON.stringify(trasActivar)}`,
+        `activar la huella pidió 2 gestos (crear passkey + evaluar PRF): ${JSON.stringify(trasActivar)}`,
       )
     } else {
-      fail(`no se simularon los gestos de alta biométrica: ${JSON.stringify(trasActivar)}`)
+      fail(
+        `activar la huella pidió ${trasActivar.create + trasActivar.get} gesto(s), se esperaban 2 (1 create + 1 get): ${JSON.stringify(trasActivar)}`,
+      )
     }
     if (sesionInicial === 1) ok('la sesión SIWE se autenticó una sola vez al importar')
     else fail(`se esperaba 1 POST /api/session al importar, hubo ${sesionInicial}`)

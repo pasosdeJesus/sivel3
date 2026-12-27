@@ -96,7 +96,7 @@ prod-stop:
 # packages (pnpm-workspace.yaml) so `generated-<motor>` imports resolve.
 M_GIT ?= https://gitlab.com/pasosdeJesus/m.git
 MSIP_TAG ?= v0.37.2
-WALLET_TAG ?= wallet-v0.1.3
+WALLET_TAG ?= wallet-v0.1.7
 # Requiere `bin/m` >= 0.41.1: versiones anteriores inyectan `@types/node` en la
 # copia y pnpm crea una segunda instancia de `@pasosdejesus/m` (dos stores de la
 # billetera in-app; REQ/75 H4a). Re-ejecutar `eng-sync` tras subir `m`.

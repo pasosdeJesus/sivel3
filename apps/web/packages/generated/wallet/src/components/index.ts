@@ -15,6 +15,7 @@ export {
   type WalletConnectProps,
   type WalletConnectMessages,
   type WalletConnectBodyContext,
+  type WalletConnectKind,
   type WalletLang,
 } from './WalletConnect.js'
 export {
@@ -22,6 +23,9 @@ export {
   type WalletPanelProps,
   type WalletPanelWallet,
   type WalletPanelMessages,
+  type WalletPanelSendInit,
+  type WalletPanelSendResult,
+  type WalletPanelTab,
   type WalletToken,
   type WalletNft,
   type WalletPanelFeatures,

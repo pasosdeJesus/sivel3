@@ -96,7 +96,7 @@ tests (`make test`) and type checks need no server and stay local.
 | `dashboard-convert.spec.mjs` | Chrome + server + reserved pre-alert owned by the `apps/.env` wallet (`CONVERT_PREALERT_ID`) | From `/[locale]/dashboard`, a `reserved` pre-alert exposes a direct convert button (no map link); converting records the optional notes and leaves the pre-alert `converted`. The reserved fixture is local/test data. |
 | `map-cases-prealerts.spec.mjs` | Chrome mobile + server + in-app wallet (`apps/.env` `PRIVATE_KEY`, verified) | Mobile map regressions: case clusters appear, PreAlertas layer appears, returning to Casos restores the case clusters; the pre-alert card sits above the Casos/PreAlertas menu; with session, a case detail shows victim names and acts of violence; the purchase guard passes claims for a verified wallet (non-mutating `401 sin_firma`). `MAP_BUY_ON_OPEN=1` also buys the opened pending pre-alert from the UI (consumes 50 credits). |
 | `citizen-journey.spec.mjs` | Chrome + server + in-app wallet (`apps/.env` `PRIVATE_KEY`, verified, ≥70 credits) | Full browser journey with one site session: connect in-app wallet, open the PreAlertas map layer, buy a pending pre-alert, convert it into an alert from the same card (with notes), and verify after each operation that the wallet stays connected and the session remains active with no new `POST /api/session`. Consumes one pending pre-alert and 70 credits. |
-| `mobile-biometric.spec.mjs` | Chrome mobile + CDP WebAuthn virtual authenticator with PRF + in-app wallet (`apps/.env` `PRIVATE_KEY`) | Emulates a phone with a platform authenticator (`hasPrf: true`, user verified): imports the wallet, enables fingerprint unlock from the locked dialog, checks the WebAuthn prompt count (currently create + 2 assertions when enabling; no extra prompt on client-side navigation), reloads (wallet locks), unlocks with one simulated fingerprint and reuses the session cookie without a new `POST /api/session`. |
+| `mobile-biometric.spec.mjs` | Chrome mobile + CDP WebAuthn virtual authenticator with PRF + in-app wallet (`apps/.env` `PRIVATE_KEY`) | Emulates a phone with a platform authenticator (`hasPrf: true`, user verified): imports the wallet, enables fingerprint unlock from the locked dialog, checks the WebAuthn prompt count (exactly 1 `create` + 1 `get` when enabling; no extra prompt on client-side navigation), reloads (wallet locks), unlocks with one simulated fingerprint and reuses the session cookie without a new `POST /api/session`. |
 
 The wallet specs run on `/en`: the connect button lives in the shared Header, which
 is the same on every route. The OSM map route (`/en/cases/osmmap`,
@@ -261,6 +261,8 @@ await client.send('WebAuthn.addVirtualAuthenticator', {
 
 Count the "fingerprint gestures" by wrapping `CredentialsContainer.prototype.create/get`
 with `page.evaluateOnNewDocument`; `e2e/specs/mobile-biometric.spec.mjs` does this.
+Enabling the gesture from the locked dialog asks exactly 2 prompts (one passkey `create` and
+one PRF `get`; `@pasosdejesus/m` 0.50.2 removed an extra auto-unlock `get`).
 Remember that the in-app key lives in module memory: a reload locks it (one gesture to
 unlock, session cookie reused), while `personal_sign` operations (SIWE, buying and
 converting pre-alerts) do not ask for the biometric gesture once unlocked. Funds

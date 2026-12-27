@@ -115,6 +115,10 @@ export interface WalletPanelMessages {
   errGeneric: string
   unknownBalance: string
   refresh: string
+  estimatedGas: string
+  gasCost: string
+  gasEstimating: string
+  gasUnavailable: string
 }
 
 const DEFAULT_MESSAGES: Record<WalletLang, WalletPanelMessages> = {
@@ -135,6 +139,8 @@ const DEFAULT_MESSAGES: Record<WalletLang, WalletPanelMessages> = {
     errNoGas: 'Set aside some native token for the network fee.',
     errCancelled: 'The confirmation was cancelled.', errGeneric: 'The transaction could not be sent.',
     unknownBalance: 'Balance not available yet.', refresh: 'Refresh balance',
+    estimatedGas: 'Estimated network fee', gasCost: 'Network fee',
+    gasEstimating: 'Calculating network fee…', gasUnavailable: 'Network fee not available',
   },
   es: {
     title: 'Tu billetera', address: 'Dirección', copy: 'Copiar', copied: 'Copiada',
@@ -153,12 +159,32 @@ const DEFAULT_MESSAGES: Record<WalletLang, WalletPanelMessages> = {
     errNoGas: 'Deja algo de token nativo para la comisión de red.',
     errCancelled: 'Se canceló la confirmación.', errGeneric: 'No se pudo enviar la transacción.',
     unknownBalance: 'El saldo aún no está disponible.', refresh: 'Actualizar saldo',
+    estimatedGas: 'Comisión de red estimada', gasCost: 'Comisión de red',
+    gasEstimating: 'Calculando comisión de red…', gasUnavailable: 'Comisión de red no disponible',
   },
 }
 
 export type WalletPanelTab = 'accounts' | 'balances' | 'receive' | 'send' | 'collectibles'
 
 const DEFAULT_TAB_ORDER: WalletPanelTab[] = ['accounts', 'balances', 'receive', 'send', 'collectibles']
+
+/** Valores iniciales del formulario de la pestaña Enviar. */
+export interface WalletPanelSendInit {
+  token?: string
+  to?: string
+  amount?: string
+}
+
+/** Resultado de un envío confirmado, para avisos del consumidor. */
+export interface WalletPanelSendResult {
+  token: string
+  to: string
+  /** Monto en unidades base (sin decimales), como string decimal. */
+  amount: string
+  hash: string
+  /** Costo final del gas en wei (CELO), o null si la red no lo dio. */
+  gasCostWei: string | null
+}
 
 export interface WalletPanelProps {
   lang?: WalletLang
@@ -191,6 +217,12 @@ export interface WalletPanelProps {
   tabOrder?: WalletPanelTab[]
   /** Contenido extra al final de la pestaña "Cuentas" (vincular, invitar…). */
   accountsActions?: ReactNode
+  /** Pestaña activa al abrir (por defecto, la primera visible). */
+  initialTab?: WalletPanelTab
+  /** Destino, token y monto con los que abre la pestaña Enviar. */
+  initialSend?: WalletPanelSendInit
+  /** Callback tras confirmar el envío (hash, monto y costo final del gas). */
+  onSendSuccess?: (result: WalletPanelSendResult) => void | Promise<void>
   /**
    * Desbloquear la billetera desde la pestaña Enviar. Sin esto, una billetera
    * bloqueada solo explica el motivo y el usuario tiene que buscarlo en Cuentas.
@@ -218,18 +250,28 @@ export function WalletPanel({
   renderWallet,
   tabOrder,
   accountsActions,
+  initialTab,
+  initialSend,
+  onSendSuccess,
   onRequestUnlock,
 }: WalletPanelProps) {
   const text = { ...DEFAULT_MESSAGES[lang], ...messages }
   const [copied, setCopied] = useState(false)
   const [balances, setBalances] = useState<Record<string, bigint | null>>({})
   const [loadingBalances, setLoadingBalances] = useState(false)
-  const [token, setToken] = useState<string>(tokens[0]?.symbol ?? '')
-  const [to, setTo] = useState('')
-  const [amount, setAmount] = useState('')
+  const initialToken = initialSend?.token && tokens.some((item) => item.symbol === initialSend.token)
+    ? initialSend.token
+    : tokens[0]?.symbol ?? ''
+  const [token, setToken] = useState<string>(initialToken)
+  const [to, setTo] = useState(initialSend?.to ?? '')
+  const [amount, setAmount] = useState(initialSend?.amount ?? '')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [txHash, setTxHash] = useState<string | null>(null)
+  const [estimatedGasCost, setEstimatedGasCost] = useState<bigint | null>(null)
+  const [gasEstimating, setGasEstimating] = useState(false)
+  const [txGasCost, setTxGasCost] = useState<bigint | null>(null)
+  const [txGasPending, setTxGasPending] = useState(false)
   const [nfts, setNfts] = useState<WalletNft[] | null>(null)
   const [nftsError, setNftsError] = useState(false)
   const [nfLoading, setNfLoading] = useState(false)
@@ -250,7 +292,8 @@ export function WalletPanel({
   for (const item of DEFAULT_TAB_ORDER) {
     if (visibleTabs.includes(item) && !tabs.includes(item)) tabs.push(item)
   }
-  const [tab, setTab] = useState<string>(tabs[0] ?? '')
+  const initialVisibleTab = initialTab && tabs.includes(initialTab) ? initialTab : tabs[0] ?? ''
+  const [tab, setTab] = useState<string>(initialVisibleTab)
 
   const selected = tokens.find((item) => item.symbol === token) ?? tokens[0]
   const decimals = selected?.decimals ?? 18
@@ -320,11 +363,18 @@ export function WalletPanel({
     if (!open) return
     setBalances({})
     setTxHash(null)
+    setEstimatedGasCost(null)
+    setGasEstimating(false)
+    setTxGasCost(null)
+    setTxGasPending(false)
     setSendError(null)
     setNfts(null)
     setNftsError(false)
-    setTab(tabs[0] ?? '')
-    logger.info(`open: address=${address ? shortAddress(address) : 'none'} tokens=${tokens.map((item) => item.symbol).join(',') || 'none'}`, TAG)
+    setTab(initialVisibleTab)
+    setToken(initialToken)
+    setTo(initialSend?.to ?? '')
+    setAmount(initialSend?.amount ?? '')
+    logger.info(`open: address=${address ? shortAddress(address) : 'none'} tokens=${tokens.map((item) => item.symbol).join(',') || 'none'} tab=${initialVisibleTab}`, TAG)
     void loadBalances()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -353,6 +403,7 @@ export function WalletPanel({
   }, [address])
 
   const locked = !walletClient
+  const hasSendDraft = to.trim() !== '' || amount.trim() !== ''
   const parsedAmount = parseTokenAmount(amount, decimals)
   const validationError = validateSend({
     to, amount: parsedAmount, balance: balances[token] ?? null, isNative, selfAddress: address,
@@ -360,7 +411,9 @@ export function WalletPanel({
   })
   const errorText = useMemo(() => {
     // Bloqueada: el motivo real es `needWallet`, no un campo a medio llenar.
-    if (locked || !validationError) return null
+    // Tras un envío exitoso se limpian los campos: no hay que mostrar
+    // "dirección inválida" por un formulario todavía vacío.
+    if (locked || !validationError || !hasSendDraft) return null
     if (validationError === 'invalid-address') return text.errAddress
     if (validationError === 'invalid-amount') return text.errAmount
     if (validationError === 'insufficient') return text.errInsufficient
@@ -368,7 +421,93 @@ export function WalletPanel({
     if (validationError === 'self') return text.errSelf
     if (validationError === 'no-gas') return text.errNoGas
     return text.errGeneric
-  }, [locked, text, validationError])
+  }, [locked, text, validationError, hasSendDraft])
+
+  const nativeSymbol = tokens.find((item) => !item.address)?.symbol ?? 'CELO'
+
+  // Estimación previa de la comisión de red (siempre en el token nativo).
+  useEffect(() => {
+    if (!open || !showSend || locked || !publicClient || !address || !selected || parsedAmount === null) {
+      setEstimatedGasCost(null)
+      setGasEstimating(false)
+      return
+    }
+    if (validationError === 'invalid-address' || validationError === 'self') {
+      setEstimatedGasCost(null)
+      setGasEstimating(false)
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      void (async () => {
+        setGasEstimating(true)
+        try {
+          const client = publicClient as any
+          const dest = getAddress(to.trim()) as `0x${string}`
+          let gas: bigint | null = null
+          if (isNative) {
+            gas = typeof client.estimateGas === 'function'
+              ? await client.estimateGas({ account: address as `0x${string}`, to: dest, value: parsedAmount })
+              : 21000n
+          } else if (typeof client.estimateContractGas === 'function') {
+            gas = await client.estimateContractGas({
+              account: address as `0x${string}`,
+              address: selected.address!,
+              abi: ERC20_ABI,
+              functionName: 'transfer',
+              args: [dest, parsedAmount],
+            })
+          }
+          const gasPrice = typeof client.getGasPrice === 'function' ? await client.getGasPrice() : null
+          if (!cancelled) {
+            setEstimatedGasCost(gas != null && gasPrice != null ? BigInt(gas) * BigInt(gasPrice) : null)
+          }
+        } catch {
+          if (!cancelled) setEstimatedGasCost(null)
+        } finally {
+          if (!cancelled) setGasEstimating(false)
+        }
+      })()
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [open, showSend, locked, publicClient, address, selected, isNative, to, parsedAmount, validationError])
+
+  const readFinalGasCost = useCallback(async (hash: string): Promise<bigint | null> => {
+    if (!publicClient) return null
+    const client = publicClient as any
+    try {
+      let receipt: any = null
+      if (typeof client.waitForTransactionReceipt === 'function') {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          receipt = await Promise.race([
+            client.waitForTransactionReceipt({ hash }),
+            new Promise((resolve) => { timer = setTimeout(() => resolve(null), 15000) }),
+          ])
+        } finally {
+          if (timer) clearTimeout(timer)
+        }
+      } else if (typeof client.getTransactionReceipt === 'function') {
+        for (let i = 0; i < 5 && !receipt; i++) {
+          receipt = await client.getTransactionReceipt({ hash }).catch(() => null)
+          if (!receipt) await new Promise((resolve) => setTimeout(resolve, 1000))
+        }
+      }
+      if (!receipt) return null
+      const gasUsed = receipt.gasUsed != null ? BigInt(receipt.gasUsed) : null
+      let price = receipt.effectiveGasPrice ?? receipt.gasPrice ?? null
+      if (price == null && typeof client.getGasPrice === 'function') {
+        price = await client.getGasPrice().catch(() => null)
+      }
+      if (gasUsed == null || gasUsed <= 0n || price == null) return null
+      return gasUsed * BigInt(price)
+    } catch {
+      return null
+    }
+  }, [publicClient])
 
   const handleMax = useCallback(() => {
     const balance = balances[token]
@@ -395,20 +534,45 @@ export function WalletPanel({
     logger.info(
       `send start: token=${selected?.symbol ?? '?'} native=${isNative} to=${to.trim()} amount=${parsedAmount.toString()}`, TAG,
     )
+    const sentToken = selected?.symbol ?? ''
+    const sentTo = to.trim()
+    const sentAmount = parsedAmount
+    const estimateAtSend = estimatedGasCost
     setSending(true)
     setSendError(null)
     try {
-      const destination = getAddress(to.trim()) as `0x${string}`
+      const destination = getAddress(sentTo) as `0x${string}`
       const hash = isNative
-        ? await walletClient.sendTransaction({ to: destination, value: parsedAmount, account: address as `0x${string}` } as never)
+        ? await walletClient.sendTransaction({ to: destination, value: sentAmount, account: address as `0x${string}` } as never)
         : await walletClient.writeContract({
             address: selected!.address!, abi: ERC20_ABI, functionName: 'transfer',
-            args: [destination, parsedAmount], account: address as `0x${string}`,
+            args: [destination, sentAmount], account: address as `0x${string}`,
           } as never)
       setTxHash(hash)
+      setTxGasCost(null)
+      setTxGasPending(true)
       setAmount('')
       setTo('')
       await loadBalances()
+      void (async () => {
+        const receiptGas = await readFinalGasCost(hash)
+        const gasCost = receiptGas ?? estimateAtSend
+        setTxGasCost(gasCost)
+        setTxGasPending(false)
+        if (onSendSuccess) {
+          try {
+            await onSendSuccess({
+              token: sentToken,
+              to: destination,
+              amount: sentAmount.toString(),
+              hash,
+              gasCostWei: gasCost != null ? gasCost.toString() : null,
+            })
+          } catch (callbackError) {
+            logger.error(`onSendSuccess failed: ${callbackError instanceof Error ? callbackError.message : String(callbackError)}`, TAG)
+          }
+        }
+      })()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       const code = (error as { code?: number })?.code
@@ -417,7 +581,7 @@ export function WalletPanel({
     } finally {
       setSending(false)
     }
-  }, [address, isNative, loadBalances, parsedAmount, selected, text, to, validationError, walletClient])
+  }, [address, estimatedGasCost, isNative, loadBalances, onSendSuccess, parsedAmount, readFinalGasCost, selected, text, to, validationError, walletClient])
 
   const canSend = !locked && !sending && !validationError && parsedAmount !== null
   const canUnlink = wallets.length > 1
@@ -556,6 +720,14 @@ export function WalletPanel({
                     <Button variant="outline" size="sm" data-testid="wallet-panel-max" onClick={handleMax}>{text.max}</Button>
                   </div>
                 </label>
+                {!locked && gasEstimating && (
+                  <p className="text-xs text-muted-foreground" data-testid="wallet-panel-gas-estimating">{text.gasEstimating}</p>
+                )}
+                {!locked && !gasEstimating && estimatedGasCost != null && (
+                  <p className="text-xs text-muted-foreground" data-testid="wallet-panel-estimated-gas">
+                    {text.estimatedGas}: ~{formatTokenAmount(estimatedGasCost, 18, 6)} {nativeSymbol}
+                  </p>
+                )}
                 {errorText && <p className="text-sm text-amber-700" data-testid="wallet-panel-error">{errorText}</p>}
                 {validationError === 'unknown-balance' && (
                   <Button variant="outline" size="sm" data-testid="wallet-panel-refresh" onClick={() => { void loadBalances() }}>
@@ -564,10 +736,24 @@ export function WalletPanel({
                 )}
                 {sendError && <p className="text-sm text-red-700" data-testid="wallet-panel-send-error">{sendError}</p>}
                 {txHash && (
-                  <p className="text-sm text-green-700" data-testid="wallet-panel-sent">
-                    {text.done}:{' '}
-                    <a className="underline" href={explorerTxUrl(txHash, network, explorerBase)} target="_blank" rel="noopener noreferrer">{text.viewTx}</a>
-                  </p>
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800"
+                    data-testid="wallet-panel-sent"
+                  >
+                    <div>
+                      {text.done}:{' '}
+                      <a className="underline" href={explorerTxUrl(txHash, network, explorerBase)} target="_blank" rel="noopener noreferrer">{text.viewTx}</a>
+                    </div>
+                    <div className="mt-1 text-xs" data-testid="wallet-panel-tx-gas">
+                      {txGasPending && txGasCost == null
+                        ? text.gasEstimating
+                        : txGasCost != null
+                          ? `${text.gasCost}: ${formatTokenAmount(txGasCost, 18, 6)} ${nativeSymbol}`
+                          : text.gasUnavailable}
+                    </div>
+                  </div>
                 )}
                 <Button data-testid="wallet-panel-send" onClick={() => { void handleSend() }} disabled={!canSend}>
                   {sending ? text.sending : text.sendNow}
