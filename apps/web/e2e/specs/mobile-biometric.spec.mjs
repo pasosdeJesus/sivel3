@@ -82,8 +82,15 @@ async function main() {
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
 
   // Cuenta las peticiones al autenticador (cada create/get es un gesto en un móvil).
+  // El contador se conserva en sessionStorage para medir el gesto de la recarga
+  // aunque ocurra durante la carga de la página.
   await page.evaluateOnNewDocument(() => {
-    window.__webauthnPrompts = { create: 0, get: 0 }
+    let previos = { create: 0, get: 0 }
+    try {
+      const guardado = sessionStorage.getItem('sivel3-e2e-webauthn')
+      if (guardado) previos = { ...previos, ...JSON.parse(guardado) }
+    } catch {}
+    window.__webauthnPrompts = previos
     window.__webauthnPatched = false
     const proto = Object.getPrototypeOf(navigator.credentials)
     if (!proto) return
@@ -92,6 +99,9 @@ async function main() {
       if (typeof original !== 'function') continue
       proto[metodo] = function (...args) {
         window.__webauthnPrompts[metodo] += 1
+        try {
+          sessionStorage.setItem('sivel3-e2e-webauthn', JSON.stringify(window.__webauthnPrompts))
+        } catch {}
         return original.apply(this, args)
       }
     }
@@ -195,9 +205,9 @@ async function main() {
     }
 
     // Recargar bloquea la billetera: al abrirla el gesto la desbloquea y reutiliza sesión.
+    const antesRecarga = await gestos(page)
     await page.goto(`${base}${MAPA}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
     await page.waitForSelector('.leaflet-container', { timeout: 60000 })
-    const antesRecarga = await gestos(page)
     await openWalletDialog(page)
     if (!(await waitForConnected(page, { timeout: 90000 }))) {
       fail('la huella simulada no desbloqueó la billetera tras recargar')

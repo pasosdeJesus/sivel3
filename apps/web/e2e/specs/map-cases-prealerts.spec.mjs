@@ -109,8 +109,9 @@ async function cerrarModalCaso(page) {
 }
 
 async function abrirMarcadorDeCaso(page) {
-  const selectorCaso =
-    '.leaflet-marker-icon:not(.sivel3-celda):not(.sivel3-cluster):not(.sivel3-precluster)'
+  // Los casos se dibujan con el icono por omisión de Leaflet (<img>); las
+  // prealertas usan divIcon (<div>), así que no deben confundirse con casos.
+  const selectorCaso = 'img.leaflet-marker-icon'
   for (let intento = 0; intento < 14; intento++) {
     if ((await count(page, selectorCaso)) > 0) {
       await clickPrimeroVisible(page, selectorCaso)
@@ -348,12 +349,32 @@ async function main() {
     }
 
     await page.click('[data-testid="modo-casos"]')
-    await page
-      .waitForFunction(
-        () => document.querySelectorAll('.sivel3-cluster:not(.sivel3-precluster)').length > 0,
-        { timeout: 30000 },
-      )
-      .catch(() => {})
+    // Tras explorar PreAlertas el mapa queda ampliado en una zona sin casos
+    // visibles: aleja hasta que aparezcan clústeres o marcadores de casos.
+    const hayCasosVisibles = () =>
+      page.evaluate(() => {
+        const els = document.querySelectorAll(
+          '.sivel3-cluster:not(.sivel3-precluster), .sivel3-celda, img.leaflet-marker-icon',
+        )
+        return Array.from(els).some((el) => {
+          const r = el.getBoundingClientRect()
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            r.right > 0 &&
+            r.left < window.innerWidth &&
+            r.bottom > 0 &&
+            r.top < window.innerHeight
+          )
+        })
+      })
+    for (let intento = 0; intento < 7; intento++) {
+      if (await hayCasosVisibles().catch(() => false)) break
+      await page.evaluate(() => {
+        document.querySelector('.leaflet-control-zoom-out')?.click()
+      })
+      await sleep(1400)
+    }
 
     // 4. Con sesión, el guardia de reclamos no debe responder claims_stale.
     const guardia = await page.evaluate(async () => {
