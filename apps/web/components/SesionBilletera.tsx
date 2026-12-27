@@ -38,7 +38,7 @@ export default function SesionBilletera({ lang = 'es' }: { lang?: string }) {
 
   return (
     <div
-      className="flex items-center gap-2"
+      className="flex min-w-0 flex-wrap items-center justify-end gap-2"
       data-testid="sesion-billetera"
       data-sesion={activa ? 'activa' : 'anonima'}
     >

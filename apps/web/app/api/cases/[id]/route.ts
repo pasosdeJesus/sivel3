@@ -7,18 +7,22 @@ import { sql } from 'kysely'
 import { newKyselyPostgresql } from '@/.config/kysely.config'
 import { recordEvent } from '@/lib/web-analytics'
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rateLimit'
-import { CREDITO_DETALLE, saldoDe, tienePaseDia } from '@/lib/creditos'
+import { CREDITO_DETALLE, saldoDe } from '@/lib/creditos'
 import { cobrarOperacion } from '@/lib/cobros'
-import { verificarEnLearnTg } from '@/lib/learnTgPartner'
 import { leerSesion } from '@/lib/sesion'
 import { consumirVista, LIMITES, periodoDe, sujetoDe } from '@/lib/quota'
 import { esVictimaDeCaso, personasAnonimizadas } from '@/lib/victimas'
+import { construirPresentacionCaso, type FilaPresentacionCaso } from '@/lib/presentacionCaso'
 import { fueraDeVentana, ventanaPublica } from '@/lib/ventanaPublica'
 
 /**
- * Cuota de detalle (R-#22 P1, números de R-#17). Si la cuota no se puede consultar
- * (migración sin aplicar, base caída) la lectura sigue: el mapa y los casos son bien
- * público y no deben caerse por un contador. Se registra el incidente.
+ * Acceso al detalle del caso y su cobro (R-#22 P1, números de R-#17):
+ * - anónimo: 3 vistas/día por IP (cuota en `view_quota`), sin créditos;
+ * - con sesión de billetera: cada ficha cuesta 10 créditos (salvo víctima acreditada
+ *   de ese caso);
+ * - si la tabla de cuota o el cobro no se pueden consultar (migración sin aplicar, base
+ *   caída), la lectura sigue y se registra el incidente: el mapa y los casos son bien
+ *   público y no deben caerse.
  */
 async function aplicarCuota(
   db: ReturnType<typeof newKyselyPostgresql>,
@@ -31,38 +35,29 @@ async function aplicarCuota(
       code: 'cuota_detalle' | 'creditos_insuficientes'
     }
 > {
-  // La billetera de la sesión manda sobre el pase antiguo (m/REQ/82 §4.2): así la cuota se
-  // cuenta por la identidad con la que se navega y el pase queda como transición.
   const wallet = leerSesion(request)?.wallet ?? null
   try {
-    // La víctima acreditada ve gratis el detalle de todo caso donde figure su person_id (R-#74).
-    if (wallet && (await esVictimaDeCaso(db, wallet, casoId))) {
-      return { permitido: true, restantes: null, creditos: null }
+    if (wallet) {
+      // La víctima acreditada ve gratis el detalle de todo caso donde figure su person_id (R-#74).
+      if (await esVictimaDeCaso(db, wallet, casoId)) {
+        return { permitido: true, restantes: null, creditos: null }
+      }
+      // Con billetera no hay vistas gratuitas: cada ficha se cobra en créditos.
+      const cobro = await cobrarOperacion(db, {
+        wallet,
+        creditos: CREDITO_DETALLE,
+        motivo: 'detalle',
+        referencia: `detalle:${casoId}:${request.headers.get('idempotency-key') || randomUUID()}`,
+        regla: 'ficha:base',
+      })
+      if (!cobro.ok) return { permitido: false, code: 'creditos_insuficientes' }
+      return { permitido: true, restantes: null, creditos: cobro.saldo }
     }
-    // Día de consulta (300 créditos, R-#72): con el pase activo no hay cuota ni cobro.
-    if (wallet && (await tienePaseDia(db, wallet))) {
-      return { permitido: true, restantes: null, creditos: null }
-    }
-    const tipo = wallet
-      ? (await verificarEnLearnTg(wallet))
-        ? 'verificada'
-        : 'billetera'
-      : 'anonimo'
-    const { sujeto } = sujetoDe(clientIp(request), wallet)
-    const cuota = await consumirVista(db, sujeto, periodoDe(tipo), LIMITES[tipo])
+
+    const { sujeto } = sujetoDe(clientIp(request))
+    const cuota = await consumirVista(db, sujeto, periodoDe('anonimo'), LIMITES.anonimo)
     if (cuota.permitido) return { permitido: true, restantes: cuota.restantes, creditos: null }
-
-    if (!wallet) return { permitido: false, code: 'cuota_detalle' }
-
-    const cobro = await cobrarOperacion(db, {
-      wallet,
-      creditos: CREDITO_DETALLE,
-      motivo: 'detalle',
-      referencia: `detalle:${casoId}:${request.headers.get('idempotency-key') || randomUUID()}`,
-      regla: 'ficha:base',
-    })
-    if (!cobro.ok) return { permitido: false, code: 'creditos_insuficientes' }
-    return { permitido: true, restantes: 0, creditos: cobro.saldo }
+    return { permitido: false, code: 'cuota_detalle' }
   } catch (error) {
     console.error('cuota de detalle no disponible:', error)
     return { permitido: true, restantes: null, creditos: null }
@@ -144,7 +139,7 @@ export async function GET(
               ? 'Alcanzaste los detalles gratuitos de hoy. Conecta tu billetera para ver más.'
               : 'No te quedan créditos para más detalles. Vuelve el próximo periodo.',
           code: cuota.code,
-          limite: cuota.code === 'cuota_detalle' ? LIMITES.anonimo : LIMITES.billetera,
+          ...(cuota.code === 'cuota_detalle' ? { limite: LIMITES.anonimo } : {}),
           billetera: wallet ?? undefined,
           saldo: wallet ? await saldoDe(db, wallet) : undefined,
         },
@@ -163,6 +158,7 @@ export async function GET(
       .executeTakeFirst()
 
     const wallet = leerSesion(request)?.wallet ?? null
+    const nombresVictimas = new Map<number, string>()
     let victimas: { nombre: string; categorias: string[] }[] | undefined
     if (wallet) {
       const filas = await db
@@ -188,13 +184,19 @@ export async function GET(
         .map((f) => Number((f as any).persona_id))
         .filter((id) => Number.isInteger(id) && id > 0)
       const anonimizadas = ids.length > 0 ? await personasAnonimizadas(db, ids) : new Set<number>()
-      victimas = filas.map((f) => ({
-        nombre: anonimizadas.has(Number((f as any).persona_id)) ? '' : f.nombre ?? '',
-        categorias: String(f.categorias || '')
-          .split(', ')
-          .map((c) => c.trim())
-          .filter(Boolean),
-      }))
+      victimas = []
+      for (const f of filas) {
+        const personaId = Number((f as any).persona_id)
+        const nombre = anonimizadas.has(personaId) ? '' : f.nombre ?? ''
+        if (Number.isInteger(personaId) && personaId > 0) nombresVictimas.set(personaId, nombre)
+        victimas.push({
+          nombre,
+          categorias: String(f.categorias || '')
+            .split(', ')
+            .map((c) => c.trim())
+            .filter(Boolean),
+        })
+      }
     }
 
     const victimas_count = Number(victimasCountRow?.count ?? 0)
@@ -213,9 +215,18 @@ export async function GET(
     const actosRows = await db
       .selectFrom('sivel2_gen_acto as a')
       .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'a.categoria_id')
+      .leftJoin('sivel2_gen_supracategoria as sup', 'sup.id', 'cat.supracategoria_id')
+      .leftJoin('sivel2_gen_tviolencia as tv', 'tv.id', 'sup.tviolencia_id')
       .leftJoin('sivel2_gen_presponsable as pr', 'pr.id', 'a.presponsable_id')
       .select([
+        'a.persona_id as persona_id',
+        'a.presponsable_id as presponsable_id',
+        'a.categoria_id as categoria_id',
         sql<string>`coalesce(cat.nombre, '')`.as('categoria'),
+        'sup.id as supracategoria_id',
+        sql<string>`coalesce(sup.nombre, '')`.as('supracategoria'),
+        'tv.id as tipo_violencia_id',
+        sql<string>`coalesce(tv.nombre, '')`.as('tipo_violencia'),
         sql<string>`coalesce(pr.nombre, '')`.as('presunto_responsable'),
       ])
       .where('a.caso_id', '=', casoId)
@@ -228,6 +239,101 @@ export async function GET(
         presunto_responsable: String(a.presunto_responsable || '').trim(),
       }))
       .filter((a) => a.categoria.length > 0 || a.presunto_responsable.length > 0)
+
+    const actosColectivosRows = await db
+      .selectFrom('sivel2_gen_actocolectivo as ac')
+      .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'ac.categoria_id')
+      .leftJoin('sivel2_gen_supracategoria as sup', 'sup.id', 'cat.supracategoria_id')
+      .leftJoin('sivel2_gen_tviolencia as tv', 'tv.id', 'sup.tviolencia_id')
+      .leftJoin('sivel2_gen_presponsable as pr', 'pr.id', 'ac.presponsable_id')
+      .leftJoin('msip_grupoper as gp', 'gp.id', 'ac.grupoper_id')
+      .select([
+        'ac.presponsable_id as presponsable_id',
+        'ac.categoria_id as categoria_id',
+        'ac.grupoper_id as grupoper_id',
+        sql<string>`coalesce(cat.nombre, '')`.as('categoria'),
+        'sup.id as supracategoria_id',
+        sql<string>`coalesce(sup.nombre, '')`.as('supracategoria'),
+        'tv.id as tipo_violencia_id',
+        sql<string>`coalesce(tv.nombre, '')`.as('tipo_violencia'),
+        sql<string>`coalesce(pr.nombre, '')`.as('presunto_responsable'),
+        sql<string>`coalesce(gp.nombre, '')`.as('victima_nombre'),
+      ])
+      .where('ac.caso_id', '=', casoId)
+      .orderBy('ac.id')
+      .execute()
+
+    const categoriasPresponsableRows = await db
+      .selectFrom('sivel2_gen_caso_presponsable as cp')
+      .innerJoin('sivel2_gen_presponsable as pr', 'pr.id', 'cp.presponsable_id')
+      .innerJoin(
+        'sivel2_gen_caso_categoria_presponsable as ccp',
+        'ccp.caso_presponsable_id',
+        'cp.id',
+      )
+      .leftJoin('sivel2_gen_categoria as cat', 'cat.id', 'ccp.categoria_id')
+      .leftJoin('sivel2_gen_supracategoria as sup', 'sup.id', 'cat.supracategoria_id')
+      .leftJoin('sivel2_gen_tviolencia as tv', 'tv.id', 'sup.tviolencia_id')
+      .select([
+        'cp.presponsable_id as presponsable_id',
+        'ccp.categoria_id as categoria_id',
+        sql<string>`coalesce(cat.nombre, '')`.as('categoria'),
+        'sup.id as supracategoria_id',
+        sql<string>`coalesce(sup.nombre, '')`.as('supracategoria'),
+        'tv.id as tipo_violencia_id',
+        sql<string>`coalesce(tv.nombre, '')`.as('tipo_violencia'),
+        sql<string>`coalesce(pr.nombre, '')`.as('presunto_responsable'),
+      ])
+      .where('cp.caso_id', '=', casoId)
+      .execute()
+
+    const incluirNombres = Boolean(wallet)
+    const filasPresentacion: FilaPresentacionCaso[] = [
+      ...(Array.isArray(actosRows) ? actosRows : []).map((a: any) => ({
+        tipo_violencia_id: a.tipo_violencia_id ?? null,
+        tipo_violencia: a.tipo_violencia ?? '',
+        supracategoria_id: a.supracategoria_id ?? null,
+        supracategoria: a.supracategoria ?? '',
+        categoria_id: a.categoria_id ?? null,
+        categoria: a.categoria ?? '',
+        presponsable_id: a.presponsable_id ?? null,
+        presponsable: a.presunto_responsable ?? '',
+        victima_tipo: 'individual' as const,
+        victima_id: a.persona_id != null ? String(a.persona_id) : null,
+        victima_nombre: incluirNombres
+          ? nombresVictimas.get(Number(a.persona_id)) ?? ''
+          : null,
+      })),
+      ...(Array.isArray(actosColectivosRows) ? actosColectivosRows : []).map((a: any) => ({
+        tipo_violencia_id: a.tipo_violencia_id ?? null,
+        tipo_violencia: a.tipo_violencia ?? '',
+        supracategoria_id: a.supracategoria_id ?? null,
+        supracategoria: a.supracategoria ?? '',
+        categoria_id: a.categoria_id ?? null,
+        categoria: a.categoria ?? '',
+        presponsable_id: a.presponsable_id ?? null,
+        presponsable: a.presunto_responsable ?? '',
+        victima_tipo: 'colectiva' as const,
+        victima_id: a.grupoper_id != null ? String(a.grupoper_id) : null,
+        victima_nombre: incluirNombres ? a.victima_nombre ?? '' : null,
+      })),
+      ...(Array.isArray(categoriasPresponsableRows) ? categoriasPresponsableRows : []).map(
+        (a: any) => ({
+          tipo_violencia_id: a.tipo_violencia_id ?? null,
+          tipo_violencia: a.tipo_violencia ?? '',
+          supracategoria_id: a.supracategoria_id ?? null,
+          supracategoria: a.supracategoria ?? '',
+          categoria_id: a.categoria_id ?? null,
+          categoria: a.categoria ?? '',
+          presponsable_id: a.presponsable_id ?? null,
+          presponsable: a.presunto_responsable ?? '',
+          victima_tipo: null,
+          victima_id: null,
+          victima_nombre: null,
+        }),
+      ),
+    ]
+    const presentacion = construirPresentacionCaso(filasPresentacion, { incluirNombres })
 
     return NextResponse.json(
       {
@@ -247,6 +353,7 @@ export async function GET(
           ...(victimas ? { victimas } : {}),
           actos,
           presponsables,
+          presentacion,
         },
       },
       {

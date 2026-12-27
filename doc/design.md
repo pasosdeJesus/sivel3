@@ -17,8 +17,8 @@ Related documents:
 | Tier | Access | Current parameters | Audience |
 |---|---|---|---|
 | **General public (no wallet)** | Free map (zoom and pan never limited) | Up to 5 filter changes/day and 3 case details/day while anonymous; then asks for a wallet; no credits | Occasional visitors |
-| **General public (unverified wallet)** | Whole map, case details and free monthly allowance; cannot buy credits | 16 free case details/month with a session, then 10 credits each; filter changes 2 credits each; max. 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
-| **General public (verified wallet)** | Same as an unverified wallet plus credit purchases at the income-band price and a welcome bonus of 400 credits | 24 free case details/month with a session; welcome bonus of 400 credits; max. 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
+| **General public (unverified wallet)** | Whole map, case details with credits and free monthly allowance; cannot buy credits | 10 credits per case detail with a session; filter changes 2 credits each; max. 100 free credits reloaded to 100 on reconnection after a month since the last reload (not accumulable, balance never above 100 without purchases) | Wallet users without learn.tg verification |
+| **General public (verified wallet)** | Same as an unverified wallet plus credit purchases at the income-band price and a welcome bonus of 400 credits | 10 credits per case detail with a session; welcome bonus of 400 credits; max. 100 free credits reloaded monthly as above | Wallet users verified in learn.tg |
 | **Citizens (report)** | Any wallet, verified or not: propose pre-alerts | Proposal costs 50 credits for automatic analysis (refunded if the agent fails or the case is duplicated) | Any wallet user (verified or not) |
 | **Citizens (review)** | Buy pre-alerts, review them and receive USDT rewards | Requires learn.tg verification; reward of 2–5 USDT from the regional fund (equal to the score), or credits if there is no USDT, when a documenter verifies the alert (score 2–5) | Wallet users verified in learn.tg |
 | **Accredited victim** | Detail of every case where their person record is a victim, no quota, no credits; other operations charged normally | Requires learn.tg verification first; keyed by the victim's `person_id` (`msip_persona.id`) in `sivel2_gen_victima` | Victims and verified relatives |
@@ -48,8 +48,8 @@ Access rules:
   rate-capped. Anonymous daily limits count filter changes and case details once each,
   not per tile or per request.
 - **When the anonymous limits are spent** the site asks for a wallet; from there wallets
-  have their monthly free case-sheet quota and the 100 free monthly credits, and operations
-  beyond those spend purchased credits.
+  use their 100 free monthly credits and then purchased credits for case details and other
+  operations.
 
 ### Implementation status
 
@@ -58,7 +58,7 @@ those are authoritative.
 
 | Area | Status | Notes |
 | :---- | :---- | :---- |
-| Public map and case detail | Implemented | `/api/cases/datos-osm`, `/api/cases/counts`, `/api/cases/:id`, `/api/cases/ventana`; public window, 3 details/day anonymous, 16/24 per month with session, row caps and access notice |
+| Public map and case detail | Implemented | `/api/cases/datos-osm`, `/api/cases/counts`, `/api/cases/:id`, `/api/cases/ventana`; public window, 3 details/day anonymous, wallet details charged 10 credits, row caps and access notice |
 | Pre-alert market and citizen proposals | Implemented | Off-chain states (`draft`/`pending`/`reserved`/`converted`/`paid`/`rejected`/`published`); signed proposals, buys, conversions and scores; 24 h author priority; documenter take after 30 days; public `/api/alerts` |
 | Credits, quotas and paid operations | Implemented | `credit_ledger` via `lib/cobros.ts`; gas schedule; 100-credit monthly allowance;  structured case, JSON/XRLAT export, filter changes |
 | SBT credentials | Implemented | `PasosDeJesusCredentials` ERC-1155; metadata, breakdown, leaderboard and wallet profile (`apps/web/doc/sbts.md`) |
@@ -165,14 +165,14 @@ Inspired by EVM gas: each operation has a cost measured by the resource it consu
 |---|---|---|
 | Map with filters and aggregates | **0** (rate capped) | Public shop window; zoom and pan free |
 | Filter change | **2** with wallet; **5/day free** without wallet | Anonymous: 5 applied changes/day per IP; with wallet: 2 credits per applied change; only when the filter changes, not on pan or zoom |
-| Case sheet | **10** | Date, location, facts, alleged perpetrators, number of victims, acts with category and sources; charged after the monthly free case-sheet quota is spent (16/month unverified, 24/month verified) |
+| Case sheet | **10** | Date, location, facts, alleged perpetrators, number of victims, acts with category and sources; anonymous visitors have 3 details/day free; with a wallet session every detail costs 10 credits |
 | Structured case | **10** | The case sheet plus victim records (affiliation, social sector, profession, age range, sex, sexual orientation, ethnicity, church, organization, armed organization, state link, children, notes), collective victims, acts with alleged perpetrator, context and observations. Names only if the victim did not ask for anonymity; the document is not published |
 | Export (JSON or XRLAT) | **50** | The structured case, serialized |
 
 ### 3.1 Gas rules
 
 - Every wallet receives **100 free credits per month** (not accumulable): when the wallet reconnects and at least one month has passed since the last reload, the balance is topped up to 100, so without purchases it never exceeds 100. **Per-IP limit**: at most 3 wallets with an active free allowance per IP, or at most 300 free credits consumed per IP per day, to prevent abuse through multiple wallets.
-- Wallets with a session also have a monthly free case-sheet quota: **16 case details/month** for an unverified wallet and **24 case details/month** for a wallet verified in learn.tg; beyond that the case sheet costs 10 credits.
+- Wallets with a session have no free case-sheet views: every case detail costs 10 credits (accredited victims of that case are exempt).
 - A **verified wallet** (learn.tg) also receives a welcome bonus of **400 credits** (amount and conditions subject to change).
 - Accredited victims must be verified in learn.tg before accreditation and are exempt only from the detail of cases where their `person_id` is a victim; they pay normally for purchases and other credit operations.
 - The debit happens when the operation completes, with an idempotent reference scoped to the wallet; every debit stores the rule applied and the **version of the table** (like an EVM gas schedule).

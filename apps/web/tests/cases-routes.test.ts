@@ -11,10 +11,17 @@ vi.mock('@/lib/sesion', async (real) => ({
   leerSesion: () => (sesionControl.wallet ? { wallet: sesionControl.wallet } : null),
 }))
 vi.mock('@/lib/learnTgPartner', () => ({ verificarEnLearnTg: async () => false }))
-vi.mock('@/lib/victimas', () => ({ esVictimaDeCaso: async () => false }))
-vi.mock('@/lib/creditos', async (real) => ({
-  ...(await real<typeof import('@/lib/creditos')>()),
-  tienePaseDia: async () => false,
+vi.mock('@/lib/victimas', () => ({
+  esVictimaDeCaso: async () => false,
+  personasAnonimizadas: async () => new Set<number>(),
+}))
+vi.mock('@/lib/cobros', () => ({
+  cobrarOperacion: async () => ({
+    ok: true,
+    saldo: 90,
+    regla: 'ficha:base',
+    duplicada: false,
+  }),
 }))
 
 // A5: the Kysely mock comes from `@pasosdejesus/m/test-utils` (the global
@@ -225,8 +232,20 @@ describe('GET /api/cases/[id]', () => {
     apiDbMocks.mockExecute
       .mockResolvedValueOnce([{ nombre: 'Ejército Nacional' }])
       .mockResolvedValueOnce([
-        { categoria: 'Amenaza', presunto_responsable: 'Ejército Nacional' },
+        {
+          persona_id: 1,
+          presponsable_id: 3,
+          categoria_id: 10,
+          categoria: 'Amenaza',
+          supracategoria_id: 1,
+          supracategoria: 'Amenazas',
+          tipo_violencia_id: 'C',
+          tipo_violencia: 'Violencia sociopolítica',
+          presunto_responsable: 'Ejército Nacional',
+        },
       ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
 
     const req = new Request('http://localhost/api/cases/42')
     const res = await casoGET(req, ctx('42'))
@@ -245,6 +264,29 @@ describe('GET /api/cases/[id]', () => {
       victimas_count: 2,
       actos: [{ categoria: 'Amenaza', presunto_responsable: 'Ejército Nacional' }],
       presponsables: ['Ejército Nacional'],
+      presentacion: {
+        tipos: [
+          {
+            id: 'C',
+            nombre: 'Violencia sociopolítica',
+            categorias: [
+              {
+                id: 10,
+                nombre: 'Amenaza',
+                supracategoria: { id: 1, nombre: 'Amenazas' },
+                presuntos: [
+                  {
+                    id: 3,
+                    nombre: 'Ejército Nacional',
+                    victimas_count: 1,
+                    victimas: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
     })
     expect(body.caso.victimas).toBeUndefined()
   })
@@ -342,14 +384,36 @@ describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', 
       .mockResolvedValueOnce({ count: '2' })
     apiDbMocks.mockExecute
       .mockResolvedValueOnce([
-        { nombre: 'Pérez Ana', categorias: 'Amenaza, Homicidio' },
-        { nombre: 'Ruiz Luis', categorias: '' },
+        { persona_id: 1, nombre: 'Pérez Ana', categorias: 'Amenaza, Homicidio' },
+        { persona_id: 2, nombre: 'Ruiz Luis', categorias: '' },
       ])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
-        { categoria: 'Amenaza', presunto_responsable: '' },
-        { categoria: 'Homicidio', presunto_responsable: 'Ejército Nacional' },
+        {
+          persona_id: 1,
+          presponsable_id: 0,
+          categoria_id: 10,
+          categoria: 'Amenaza',
+          supracategoria_id: 1,
+          supracategoria: 'Amenazas',
+          tipo_violencia_id: 'C',
+          tipo_violencia: 'Violencia sociopolítica',
+          presunto_responsable: '',
+        },
+        {
+          persona_id: 1,
+          presponsable_id: 3,
+          categoria_id: 20,
+          categoria: 'Homicidio',
+          supracategoria_id: 2,
+          supracategoria: 'Vida',
+          tipo_violencia_id: 'A',
+          tipo_violencia: 'Violencia sociopolítica',
+          presunto_responsable: 'Ejército Nacional',
+        },
       ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
 
     const req = new Request('http://localhost/api/cases/42')
     const res = await casoGET(req, { params: Promise.resolve({ id: '42' }) })
@@ -364,6 +428,46 @@ describe('GET /api/cases/:id — víctimas con sesión (decisión 2026-12-14)', 
     expect(body.caso.actos).toEqual([
       { categoria: 'Amenaza', presunto_responsable: '' },
       { categoria: 'Homicidio', presunto_responsable: 'Ejército Nacional' },
+    ])
+    expect(body.caso.presentacion.tipos).toEqual([
+      {
+        id: 'A',
+        nombre: 'Violencia sociopolítica',
+        categorias: [
+          {
+            id: 20,
+            nombre: 'Homicidio',
+            supracategoria: { id: 2, nombre: 'Vida' },
+            presuntos: [
+              {
+                id: 3,
+                nombre: 'Ejército Nacional',
+                victimas_count: 1,
+                victimas: [{ tipo: 'individual', nombre: 'Pérez Ana' }],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'C',
+        nombre: 'Violencia sociopolítica',
+        categorias: [
+          {
+            id: 10,
+            nombre: 'Amenaza',
+            supracategoria: { id: 1, nombre: 'Amenazas' },
+            presuntos: [
+              {
+                id: 0,
+                nombre: '',
+                victimas_count: 1,
+                victimas: [{ tipo: 'individual', nombre: 'Pérez Ana' }],
+              },
+            ],
+          },
+        ],
+      },
     ])
   })
 

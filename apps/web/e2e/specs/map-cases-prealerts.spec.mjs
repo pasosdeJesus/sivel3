@@ -440,6 +440,24 @@ async function main() {
         else fail('el detalle no mostró nombres de víctimas')
         if (datos.seccionActos && datos.actos > 0) ok(`el detalle muestra ${datos.actos} acto(s) de violencia`)
         else fail('el detalle no mostró actos de violencia')
+        const jerarquia = await page.evaluate(() => ({
+          tipos: Array.from(
+            document.querySelectorAll('[data-testid="caso-tipo-violencia"]'),
+          ).filter((el) => (el.textContent || '').trim().length > 0).length,
+          categorias: Array.from(
+            document.querySelectorAll('[data-testid="caso-categoria"]'),
+          ).filter((el) => (el.textContent || '').trim().length > 0).length,
+          presuntos: Array.from(
+            document.querySelectorAll('[data-testid="caso-presponsable"]'),
+          ).filter((el) => (el.textContent || '').trim().length > 0).length,
+        }))
+        if (jerarquia.tipos > 0 && jerarquia.categorias > 0 && jerarquia.presuntos > 0) {
+          ok(
+            `el detalle factoriza por tipo de violencia, categoría y presunto responsable: ${JSON.stringify(jerarquia)}`,
+          )
+        } else {
+          fail(`el detalle no presenta la factorización NyN: ${JSON.stringify(jerarquia)}`)
+        }
       }
       const cerrado = await cerrarModalCaso(page)
       if (!cerrado) fail('el detalle del caso no se pudo cerrar')

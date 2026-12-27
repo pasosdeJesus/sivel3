@@ -39,14 +39,12 @@ const control = {
     contextos: [],
     fuentes: [],
   },
-  pase: null as Date | null,
   apiKey: { api_key: 'sivel3_abc', wallet: WALLET, calls_remaining: 1000 },
   consumo: { ok: true, remaining: 999 } as { ok: boolean; remaining: number },
   llamadas: 1000,
   casos: [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }],
   cuota: { ok: true, duplicada: false, saldo: 100, periodo: '2026-12', monto: 100 },
   cuotas: 0,
-  pases: 0,
   apiKeys: 0,
 }
 
@@ -89,11 +87,6 @@ vi.mock('@/lib/creditos', async () => {
     },
     saldoDe: async () => control.saldo,
     historialDe: async () => control.movimientos,
-    otorgarPaseDia: async () => {
-      control.pases += 1
-      return { wallet: WALLET, expires_at: new Date('2026-12-16T12:00:00Z') }
-    },
-    expiraPaseDia: async () => control.pase,
     crearApiKey: async () => {
       control.apiKeys += 1
       return control.apiKey
@@ -119,8 +112,6 @@ async function moduloDe(path: string): Promise<{ GET?: any }> {
       return import('@/app/api/cases/[id]/structured/route')
     case 'app/api/cases/[id]/export/route':
       return import('@/app/api/cases/[id]/export/route')
-    case 'app/api/credits/day-pass/route':
-      return import('@/app/api/credits/day-pass/route')
     case 'app/api/credits/api-pack/route':
       return import('@/app/api/credits/api-pack/route')
     case 'app/api/v1/cases/route':
@@ -151,9 +142,7 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     control.gasto = { ok: true, motivo: 'ok', saldo: 90 }
     control.ultimaGasto = null
     control.cuotas = 0
-    control.pases = 0
     control.apiKeys = 0
-    control.pase = null
     control.consumo = { ok: true, remaining: 999 }
     control.casos = [{ id: 1, titulo: 'Caso 1', fecha: new Date('2024-01-01'), departamento: 'Cauca', municipio: 'Popayán' }]
   })
@@ -240,28 +229,6 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     expect(formato.body.code).toBe('formato_invalido')
   })
 
-  it('vende el día de consulta (300) y reporta su estado', async () => {
-    const { POST } = await import('@/app/api/credits/day-pass/route')
-    const res = await (POST as any)(
-      new Request('http://localhost/api/credits/day-pass', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET }),
-      }),
-    )
-    const body = await res.json()
-    expect(res.status).toBe(200)
-    expect(body).toMatchObject({ active: true, creditos: 300 })
-    expect(control.ultimaGasto).toMatchObject({ creditos: 300, motivo: 'dia_consulta' })
-
-    control.pase = new Date(Date.now() + 3600_000)
-    const estado = await getRoute(
-      'app/api/credits/day-pass/route',
-      `http://localhost/api/credits/day-pass?wallet=${WALLET}`,
-    )
-    expect(estado.body.active).toBe(true)
-  })
-
   it('vende el paquete de API (500 créditos por 1.000 llamadas) y cobra cada llamada', async () => {
     const { POST } = await import('@/app/api/credits/api-pack/route')
     const res = await (POST as any)(
@@ -313,14 +280,6 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
       'app/api/cases/[id]/export/route',
       `http://localhost/api/cases/42/export?wallet=${WALLET}`,
     )
-    const { POST: comprarPase } = await import('@/app/api/credits/day-pass/route')
-    await (comprarPase as any)(
-      new Request('http://localhost/api/credits/day-pass', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET }),
-      }),
-    )
     const { POST: comprarApi } = await import('@/app/api/credits/api-pack/route')
     await (comprarApi as any)(
       new Request('http://localhost/api/credits/api-pack', {
@@ -329,7 +288,7 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
         body: JSON.stringify({ wallet: WALLET }),
       }),
     )
-    expect(control.cuotas).toBe(4)
+    expect(control.cuotas).toBe(3)
   })
 
   it('no repite efectos laterales cuando la referencia es duplicada', async () => {
@@ -345,19 +304,6 @@ describe('cobertura de créditos (R-#17, R-#72)', () => {
     expect(api.status).toBe(409)
     expect((await api.json()).code).toBe('referencia_repetida')
     expect(control.apiKeys).toBe(0)
-
-    control.pase = new Date(Date.now() + 3600_000)
-    const { POST: comprarPase } = await import('@/app/api/credits/day-pass/route')
-    const pase = await (comprarPase as any)(
-      new Request('http://localhost/api/credits/day-pass', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: WALLET, reference: 'repetida' }),
-      }),
-    )
-    expect(pase.status).toBe(200)
-    expect((await pase.json()).duplicada).toBe(true)
-    expect(control.pases).toBe(0)
   })
 
   it('el saldo entrega la cuota mensual de la billetera', async () => {

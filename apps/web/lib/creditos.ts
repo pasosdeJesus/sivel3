@@ -11,8 +11,9 @@ import { CUOTA_MENSUAL, GAS, GAS_VERSION } from '@/lib/precios'
 //
 // - Los créditos por USDT dependen de la banda de ingreso de quien compra (ver
 //   `lib/precios.ts` y `creditosPorUsdt`).
-// - Ficha de caso fuera de la cuota: 10 créditos. Comprar una prealerta: 50 en el
-//   mercado o 0 para el autor dentro de sus primeras 24 h (convertir: 20 o 10).
+// - Ficha de caso con sesión de billetera: 10 créditos (el anónimo tiene 3/día gratis).
+//   Comprar una prealerta: 50 en el mercado o 0 para el autor dentro de sus primeras 24 h
+//   (convertir: 20 o 10).
 // - 100 créditos gratis por billetera, recargados hasta 100 al reconectar tras un mes
 //   desde la última recarga (no acumulables, `cuotaMensual`).
 // - Estipendio del documentador: 4.000 créditos/mes (`DOCUMENTER_WALLETS`).
@@ -23,7 +24,6 @@ export const CREDITOS_POR_USDT = 100
 export const CREDITO_DETALLE = GAS.detalle
 export const CREDITO_CASO = GAS.caso
 export const CREDITO_EXPORTACION = GAS.exportacion
-export const CREDITO_DIA_CONSULTA = GAS.dia_consulta
 export const CREDITOS_API_PACK = GAS.api_por_mil_llamadas
 export const LLAMADAS_API_PACK = 1000
 export const CREDITO_PROPUESTA_ANALISIS = GAS.propuesta_analisis
@@ -402,61 +402,6 @@ export async function historialDe(
     .limit(tope)
     .execute()
   return filas as AsientoHistorial[]
-}
-
-/*** Fecha de expiración del día de consulta de una billetera, o null. */
-export async function expiraPaseDia(
-  db: Kysely<any>,
-  wallet: string,
-): Promise<Date | null> {
-  const fila = await db
-    .selectFrom('credit_day_pass')
-    .select('expires_at')
-    .where('wallet', '=', wallet.toLowerCase())
-    .executeTakeFirst()
-  return fila?.expires_at ? new Date(fila.expires_at) : null
-}
-
-/*** ¿La billetera tiene un día de consulta activo (24 h sin contar por caso)? */
-export async function tienePaseDia(
-  db: Kysely<any>,
-  wallet: string,
-  ahora = new Date(),
-): Promise<boolean> {
-  const fila = await db
-    .selectFrom('credit_day_pass')
-    .select('expires_at')
-    .where('wallet', '=', wallet.toLowerCase())
-    .executeTakeFirst()
-  if (!fila?.expires_at) return false
-  return new Date(fila.expires_at).getTime() > ahora.getTime()
-}
-
-/*** Otorga o renueva un día de consulta por 24 horas desde ahora. */
-export async function otorgarPaseDia(
-  db: Kysely<any>,
-  wallet: string,
-  ahora = new Date(),
-): Promise<{ wallet: string; expires_at: Date }> {
-  const direccion = wallet.toLowerCase()
-  const expira = new Date(ahora.getTime() + 24 * 60 * 60 * 1000)
-  const fila = await db
-    .insertInto('credit_day_pass')
-    .values({
-      wallet: direccion,
-      expires_at: expira,
-      created_at: ahora,
-      updated_at: ahora,
-    })
-    .onConflict((oc) =>
-      oc.column('wallet').doUpdateSet({
-        expires_at: expira,
-        updated_at: ahora,
-      }),
-    )
-    .returning('expires_at')
-    .executeTakeFirst()
-  return { wallet: direccion, expires_at: fila?.expires_at ? new Date(fila.expires_at) : expira }
 }
 
 function hashApiKey(apiKey: string): string {

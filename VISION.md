@@ -11,11 +11,11 @@ below, and adds a fifth operator principle.
 
 - **Maximum accessibility**: information about human rights violations belongs
   to the victims and to society. Basic access must be free and open: the map 
-  and its counts are always free; the general public has free case-sheet 
-  quotas, and accredited victims have access to their cases without quotas. 
-  Structured, bulk or automated access is financed with credits. The 
-  source code of SIVeL is licensed under ISC and the data under 
-  CC BY or public domain.
+  and its counts are always free; the anonymous public has daily case-sheet
+  quotas, with a wallet case sheets are paid in credits, and accredited victims
+  have access to their cases without quotas. Structured, bulk or automated
+  access is financed with credits. The source code of SIVeL is licensed under
+  ISC and the data under CC BY or public domain.
 - **Confidentiality of sources**: The reservation of sources applies to direct
   sources (testimonies, victims, organizations and citizen notes). The press source of a case is
   not subject to this reservation, except when it involves a local or community

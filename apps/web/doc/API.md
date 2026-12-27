@@ -83,7 +83,7 @@ Aggregated case counts matching filters. Used by the map for marker counts.
 
 Single case detail.
 
-**Response:** Case object with `victimas_count`, `actos` (`[{ categoria, presunto_responsable }]`, includes the violence categories of the case) and `presponsables`. Victim names are personal data: anonymous callers only get `victimas_count` (confidentiality, `PRINCIPLES.md` §2); with a site session the response also carries `victimas` (`[{ nombre, categorias }]`), hiding the name of victims marked as anonymized. The endpoint is limited to 120 requests/min per IP; wallets' free quota and credits are tracked in https://gitlab.com/pasosdeJesus/sivel3/-/issues/17.
+**Response:** Case object with `victimas_count`, `actos` (`[{ categoria, presunto_responsable }]`, includes the violence categories of the case), `presponsables` and `presentacion`, the NyN general-report factorisation by type of violence, category (with `supracategoria`) and alleged perpetrator (`tipos[].categorias[].presuntos[]`), built from individual and collective acts plus categories assigned to a perpetrator without victims; each group carries `victimas_count` and, with a session, its victims. Victim names are personal data: anonymous callers only get counts (confidentiality, `PRINCIPLES.md` §2); with a site session the response also carries `victimas` (`[{ nombre, categorias }]`) and victim names inside `presentacion`, hiding the name of victims marked as anonymized. `cuota` returns `{ restantes, creditos }`: anonymous visitors have a daily quota and no credits; with a site session each detail is charged 10 credits, so `creditos` reports the new balance (accredited victims of the case are exempt). The endpoint is limited to 120 requests/min per IP; wallets' credits are tracked in https://gitlab.com/pasosdeJesus/sivel3/-/issues/17.
 
 ---
 
@@ -279,7 +279,6 @@ These are called by the frontend/backend and are **not intended for direct publi
 | `/api/credits/tier` | GET/POST | Current professional tier of a wallet; operator `POST` (site session of a wallet in `OPERATOR_WALLETS`) assigns `basic_researcher`, `professional` or `institutional` (or `revoke`) |
 | `/api/credits/cap/process` | POST | Computes and executes the monthly income cap and surplus redistribution idempotently (`x-credits-secret`; optional `{period}`) (R-#75) |
 | `/api/credits/grant` | POST | Operator-granted credits without crypto (site session of a wallet in `OPERATOR_WALLETS`), idempotent by `reference` |
-| `/api/credits/day-pass` | GET/POST | Status or purchase of the 300-credit day pass (24 h without per-case quota or detail charge). Uses `credit_day_pass`; charge and pass run in one transaction; a repeated reference returns the current state without renewing (`duplicada: true`); see `doc/design.md` §8 |
 | `/api/credits/api-pack` | GET/POST | Status or purchase of the API pack (500 credits = 1,000 calls + one API key per wallet); charge and key creation run in one transaction; a repeated reference answers `409 referencia_repetida` |
 | `/api/victims/accreditation` | GET/POST/DELETE | Minimal victim accreditation status, accreditation by operator (site session of a wallet in `OPERATOR_WALLETS`) or signed documenter with required `person_id` (R-#74), and revocation. POST triggers the Restoration Fund welcome payout (`fondo_victima`: `pagado` or `pendiente`/`en_cola`, USDT amount from `VICTIM_FUND_PAYOUT_USDT`, capped at 5 USDT); GET also reports it when present |
 | `/api/victims/fund/process` | POST | Operator retry of the Restoration Fund payout queue (`x-credits-secret`); returns `{ pagados, pendientes }` |
@@ -388,21 +387,20 @@ del documentador (hay prueba que falla si aparecen). Publicar y despublicar exig
 firma del documentador (`publicar:{id}:{ts}:{nonce}` / `despublicar:…`) y dejan
 `published_by`/`published_at` para auditar.
 
-`GET /api/cases/:id` aplica la cuota de detalle de R-#17: 3/día anónimo por IP (decisión
-2026-12-13), 16/mes con la sesión de billetera y 24/mes si learn.tg la considera
-verificada. Al agotarse responde `402` con `code: cuota_detalle` (o
-`creditos_insuficientes`) y el mapa pide conectar la billetera. La cuota se cuenta por la
-billetera de la **sesión** (`sivel3_sesion`, ver `/api/session`); el antiguo pase de cuota
-(`/api/wallet-pass`, cookie `sivel3_pase`) se retiró el 2026-12-14; si la tabla de cuota no
-está disponible, la lectura sigue (falla abierto y se registra el incidente). Con sesión, la
-respuesta incluye `victimas: [{nombre, categorias}]` (categorías de violencia de los actos
-de esa persona en el caso, decisión 2026-12-14); el anónimo sigue recibiendo sólo
-`victimas_count` (R-#69).
+`GET /api/cases/:id` cobra la ficha de caso a la billetera de la sesión (`sivel3_sesion`, ver
+`/api/session`): **10 créditos por detalle**, sin vistas gratuitas (salvo víctima acreditada del
+caso). El anónimo tiene 3 vistas/día por IP (decisión 2026-12-13); al agotarlas
+responde `402` con `code: cuota_detalle` y `limite: 3`. Si la billetera no tiene saldo
+responde `402` con `code: creditos_insuficientes` y su `saldo`. El antiguo pase de cuota
+(`/api/wallet-pass`, cookie `sivel3_pase`) se retiró el 2026-12-14; si la tabla de cuota o el
+cobro no están disponibles, la lectura sigue (falla abierto y se registra el incidente). Con
+sesión, la respuesta incluye `victimas: [{nombre, categorias}]` y nombres en `presentacion`
+(categorías de violencia de los actos de esa persona en el caso, decisión 2026-12-14); el
+anónimo sigue recibiendo sólo `victimas_count` (R-#69).
 
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
-ficha de caso fuera de cuota 10, caso estructurado 10 (`/api/cases/:id/structured`),
-exportación 50 (`/api/cases/:id/export`, JSON or XRLAT), día de consulta 300
-(`/api/credits/day-pass`, idea histórica I-#82), API 500 por 1.000 llamadas
+ficha de caso con billetera 10 (anónimo 3/día gratis), caso estructurado 10 (`/api/cases/:id/structured`),
+exportación 50 (`/api/cases/:id/export`, JSON or XRLAT), API 500 por 1.000 llamadas
 (`/api/credits/api-pack` y `/api/v1/cases`, idea histórica I-#82), análisis de
 propuesta 50, adquirir el borrador del autor en 24 h 0 (convertir +10), prealerta en
 mercado 50 (convertir +20), recompensa 2–5 USDT del fondo regional o `score × 100`

@@ -117,17 +117,10 @@ async function main() {
     if (!Array.isArray(j?.asientos)) return 'falta el arreglo "asientos"'
     return null
   })
-  await espera('/api/credits/day-pass?wallet=nope', 400)
-  await espera(`/api/credits/day-pass?wallet=${WALLET}`, 200, (j) => {
-    if (typeof j?.wallet !== 'string') return 'falta "wallet"'
-    if (typeof j?.active !== 'boolean') return 'falta "active" booleano'
-    return null
-  })
   await espera('/api/credits/api-pack?wallet=nope', 400)
   await espera(`/api/credits/api-pack?wallet=${WALLET}`, 200, (j) =>
     typeof j?.calls_remaining === 'number' ? null : 'falta "calls_remaining" numérico',
   )
-  await rechazaPost('/api/credits/day-pass', [400], { wallet: 'nope' })
   await rechazaPost('/api/credits/api-pack', [400], { wallet: 'nope' })
 
   // ── Structured/export: validación antes de cobrar ──

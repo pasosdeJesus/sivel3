@@ -112,12 +112,11 @@ connection state and the language into the engine's `WalletConnect`, so
 and picks the in-app path; the dialog testids (`wallet-*`) are driven by the shared
 driver. `wallet-styling.spec.mjs` asserts the dialog is `position: fixed`, centered,
 themed with the site's primary and that Tailwind scanned the package.
-**Cuota de detalle (R-#22 P1):** `GET /api/cases/:id` cuenta 1/día por IP en anónimo, 16/mes
-con el pase de billetera y 24/mes si learn.tg la considera verificada. El runner de humo
-comparte la IP del equipo, así que `api-validation.spec.mjs` acepta `402` para el detalle y
-el smoke nuevo comprueba `X-Cuota-Restante` cuando hay `200`. Para no gastar la cuota
-anónima, el pase se verifica con la billetera de prueba o con «Activar cuota con mi
-billetera» en el mapa.
+**Cuota de detalle (R-#22 P1):** `GET /api/cases/:id` da 3/día por IP al anónimo; con
+sesión de billetera cada detalle cobra 10 créditos (sin vistas gratuitas; exenta la víctima
+acreditada del caso). El runner de humo comparte la IP del equipo, así que
+`api-validation.spec.mjs` acepta `402` para el detalle anónimo y comprueba
+`X-Cuota-Restante` cuando hay `200`.
 
 Optional positive paths are gated by env (below) and otherwise print `[SKIP]`.
 

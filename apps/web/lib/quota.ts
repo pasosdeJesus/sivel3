@@ -1,18 +1,17 @@
 import { sql, type Kysely } from 'kysely'
 
-// Cuota de detalle de caso (R-#22 P1) con los números de R-#17.
+// Cuota anónima de detalle de caso (R-#22 P1, R-#17).
 //
-// Anónimo: 3 por día y por IP (decisión del operador, 2026-12-13; antes 1). Billetera: 16
-// por mes. Billetera verificada en learn.tg: 24 por mes. Lo que se cuenta es el detalle
-// (`/api/cases/:id`), que es lo que R-#17 declara facturable más allá de la cuota.
+// Anónimo: 3 por día y por IP (decisión del operador, 2026-12-13; antes 1). Con
+// sesión de billetera no hay vistas gratuitas: cada detalle se cobra en créditos
+// (`CREDITO_DETALLE`, 10) en `/api/cases/:id`; sólo las víctimas acreditadas del caso
+// están exentas.
 //
 // El filtro del mapa tiene su propia cuota anónima diaria (`LIMITES_FILTRO`): pasada, el
 // sitio pide billetera y la billetera paga `GAS.filtro` por cambio (VISION.md §5). El zoom
 // y el desplazamiento no se limitan.
 export const LIMITES = {
   anonimo: 3,
-  billetera: 16,
-  verificada: 24,
 } as const
 
 export const LIMITES_FILTRO = {
@@ -21,16 +20,14 @@ export const LIMITES_FILTRO = {
 
 export type TipoCuota = keyof typeof LIMITES
 
-/** `YYYY-MM-DD` para anónimo (diario) y `YYYY-MM` para billetera (mensual). */
-export function periodoDe(tipo: TipoCuota, fecha = new Date()): string {
+/** `YYYY-MM-DD` del periodo de la cuota anónima (diaria). */
+export function periodoDe(_tipo: TipoCuota, fecha = new Date()): string {
   const anio = fecha.getUTCFullYear()
   const mes = String(fecha.getUTCMonth() + 1).padStart(2, '0')
-  if (tipo === 'anonimo') return `${anio}-${mes}-${String(fecha.getUTCDate()).padStart(2, '0')}`
-  return `${anio}-${mes}`
+  return `${anio}-${mes}-${String(fecha.getUTCDate()).padStart(2, '0')}`
 }
 
-export function sujetoDe(ip: string, wallet: string | null): { sujeto: string; tipo: TipoCuota } {
-  if (wallet) return { sujeto: `wallet:${wallet.toLowerCase()}`, tipo: 'billetera' }
+export function sujetoDe(ip: string): { sujeto: string; tipo: TipoCuota } {
   return { sujeto: `ip:${ip}`, tipo: 'anonimo' }
 }
 

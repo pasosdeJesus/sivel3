@@ -121,6 +121,33 @@ async function main() {
     }
     ok('billetera in-app y sesión activas en móvil')
     await cerrarWalletDialog(page)
+    await page.waitForSelector('[data-testid="wallet-credits"]', { timeout: 30000 })
+    const encabezado = await page.evaluate(() => {
+      const vw = window.innerWidth
+      const rect = (sel) => {
+        const el = document.querySelector(sel)
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { left: r.left, right: r.right, width: r.width, height: r.height }
+      }
+      return {
+        vw,
+        scrollWidth: document.documentElement.scrollWidth,
+        pill: rect('[data-testid="connected-wallet"]'),
+        credits: rect('[data-testid="wallet-credits"]'),
+      }
+    })
+    const dentro = (r) =>
+      Boolean(r && r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= encabezado.vw + 1)
+    if (
+      encabezado.scrollWidth <= encabezado.vw + 1 &&
+      dentro(encabezado.pill) &&
+      dentro(encabezado.credits)
+    ) {
+      ok('la píldora de la billetera y los créditos caben en el encabezado móvil')
+    } else {
+      fail(`encabezado móvil desbordado: ${JSON.stringify(encabezado)}`)
+    }
 
     const selectorCaso =
       '.leaflet-marker-icon:not(.sivel3-celda):not(.sivel3-cluster):not(.sivel3-precluster)'

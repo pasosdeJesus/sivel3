@@ -3,7 +3,7 @@
 // Único punto de cobro para las rutas: recarga la cuota si toca y debita con el
 // libro mayor (`gastar`) usando la regla, la versión de la tabla y una referencia
 // idempotente por billetera. Indica si el débito fue duplicado para que las rutas
-// con efectos laterales (clave de API, pase de día) no los repitan.
+// con efectos laterales (clave de API) no los repitan.
 import { type Kysely } from 'kysely'
 
 import {
@@ -69,7 +69,7 @@ export async function cobrarOperacion(
 
 /**
  * Variante para operaciones con efecto lateral que deben confirmarse en la misma
- * transacción que el débito (p. ej. crear clave de API u otorgar pase de día).
+ * transacción que el débito (p. ej. crear clave de API).
  */
 export async function cobrarOperacionEnTransaccion(
   trx: Kysely<any>,

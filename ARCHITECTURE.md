@@ -73,7 +73,7 @@ graph TD
 - **Key features:**
   - Interactive map with case visualization (Leaflet), public corpus window, server-side cells/markers and anonymous/wallet quotas
   - Pre-alert marketplace (🔎 markers, mode toggle Casos/PreAlertas), citizen proposals, priority window, documenter queue and signed scoring
-  - Credits ledger with gas schedule, 100-credit monthly allowance, day pass, API pack, structured case and JSON/XRLAT export
+  - Credits ledger with gas schedule, 100-credit monthly allowance, API pack, structured case and JSON/XRLAT export
   - Donation flow (USDT via the in-app or an external wallet, 90/10 split) and SLEARN cashback (10% of donation)
   - Victim accreditation and Restoration Fund payout queue
   - Public tithe transparency (`/api/transparency/tithe`)
@@ -127,9 +127,9 @@ States: `draft` → `pending`/`reserved` → `converted` → `paid` / `rejected`
 - **Allowance:** each wallet receives 100 free credits, reloaded up to 100 on reconnection
   after a month since the last reload (not accumulable).
 - **Quotas:** anonymous visitors get 3 case details/day and 5 applied filter changes/day;
-  wallets with a session get 16 case details/month (24 if learn.tg-verified) and pay 2
-  credits per applied filter change. The map, counts, zoom and pan are never limited.
-- **Operations:** case sheet 4 credits after quota, structured case 10, export 50, day
+  wallets with a session pay 10 credits per case detail and 2 credits per applied filter
+  change. The map, counts, zoom and pan are never limited.
+- **Operations:** case sheet 10 credits with wallet (anonymous 3/day free), structured case 10, export 50, day
   pass 300 (24 h), API pack 500 (1,000 calls), proposal analysis 20, author pre-alert 20,
   market pre-alert 60, verified-alert reward `score × 100` (200–500).
 - **Unified tithe:** each verified credit purchase records two idempotent obligations in

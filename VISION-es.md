@@ -11,11 +11,11 @@ abajo y añade un quinto principio del operador.
 
 - **Máxima accesibilidad**: la información sobre violaciones de derechos humanos
   pertenece a las víctimas y a la sociedad. El acceso básico debe ser gratuito y
-  abierto: el mapa y sus conteos son siempre gratuitos; el público general tiene
-  cuotas gratuitas de fichas de caso, y las víctimas acreditadas acceden a sus
-  casos sin cuotas. El acceso estructurado, masivo o automatizado se financia con
-  créditos. El código fuente de SIVeL está licenciado bajo ISC y los datos bajo
-  CC BY o dominio público.
+  abierto: el mapa y sus conteos son siempre gratuitos; el público anónimo tiene
+  cuotas diarias gratuitas de fichas de caso, con billetera las fichas de caso se
+  pagan con créditos, y las víctimas acreditadas acceden a sus casos sin cuotas.
+  El acceso estructurado, masivo o automatizado se financia con créditos. El código
+  fuente de SIVeL está licenciado bajo ISC y los datos bajo CC BY o dominio público.
 - **Confidencialidad de las fuentes**: la reserva de fuentes aplica a las fuentes
   directas (testimonios, víctimas, organizaciones y notas ciudadanas). La fuente periodística de un
   caso no está sujeta a esta reserva, salvo cuando involucra a un periodista

@@ -6,7 +6,7 @@ import { resetRateLimits } from '@/lib/rateLimit'
 // La ventana pública (R-#22) impide abrir por detalle un caso que el mapa no muestra.
 // La cuota se permite aquí para aislar el efecto de la ventana.
 vi.mock('@/lib/quota', () => ({
-  LIMITES: { anonimo: 3, billetera: 16, verificada: 24 },
+  LIMITES: { anonimo: 3 },
   periodoDe: () => '2026-11-26',
   sujetoDe: () => ({ sujeto: 'ip:203.0.113.9', tipo: 'anonimo' }),
   consumirVista: async () => ({ permitido: true, restantes: 5 }),

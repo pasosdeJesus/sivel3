@@ -19,6 +19,7 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { requiereAvisoAcceso, topeDeFilas } from '@/lib/accesoPublico'
 import { casosDeCluster } from '@/lib/mapData'
 import { avisarCreditos } from '@/lib/creditosEventos'
+import type { PresentacionCaso } from '@/lib/presentacionCaso'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
 import { Separator } from '@pasosdejesus/m/shadcn-components/ui/separator'
 import { ScrollArea } from '@pasosdejesus/m/shadcn-components/ui/scroll-area'
@@ -72,6 +73,7 @@ interface CasoDetalle {
   victimas?: { nombre: string; categorias: string[] }[]
   actos?: { categoria: string; presunto_responsable?: string }[]
   presponsables: string[]
+  presentacion?: PresentacionCaso
 }
 
 const sbtToastT = {
@@ -115,6 +117,10 @@ export default function MapComponent({
   )
   const [mostrarInfo, setMostrarInfo] = useState(false)
   const [avisoCuota, setAvisoCuota] = useState<string | null>(null)
+  const [cuotaDetalle, setCuotaDetalle] = useState<{
+    restantes: number | null
+    creditos: number | null
+  } | null>(null)
   const [errorDetalle, setErrorDetalle] = useState<string | null>(null)
   const [codigoSeleccionado, setCodigoSeleccionado] = useState<string | null>(null)
   // Casos que devolvió la última consulta (conteos); el aviso de acceso se decide
@@ -133,6 +139,7 @@ export default function MapComponent({
     setMostrarInfo(true)
     setCasoSeleccionado(null)
     setAvisoCuota(null)
+    setCuotaDetalle(null)
     setErrorDetalle(null)
     setCodigoSeleccionado(codigo)
     try {
@@ -156,6 +163,7 @@ export default function MapComponent({
       try {
         const datos = JSON.parse(text);
         setCasoSeleccionado(datos.caso);
+        setCuotaDetalle(datos.cuota ?? null);
         // El detalle pudo cobrar 10 créditos (o consumir cuota): el encabezado se refresca.
         avisarCreditos();
         // Track case view and wait for it to be recorded
@@ -673,8 +681,8 @@ export default function MapComponent({
           </p>
           <p className="mt-1 text-xs">
             {wallet
-              ? 'Amplía tu cuota con los 16 detalles al mes de la billetera.'
-              : 'Conecta tu billetera (arriba) para ampliar tu cuota.'}
+              ? t('accessMoreWithCredits')
+              : t('accessConnectWithCredits')}
           </p>
         </div>
       )}
@@ -702,7 +710,7 @@ export default function MapComponent({
           <CardHeader className="pb-3 relative flex-shrink-0">
             <CardTitle className="text-lg flex items-center gap-2">
               <MapPin className="h-5 w-5" />
-              Detalles del Caso
+              {t('caseDetails')}
             </CardTitle>
             <button
               onClick={() => {
@@ -763,64 +771,143 @@ export default function MapComponent({
                     )}
                   </div>
 
-                  {typeof casoSeleccionado.victimas_count === 'number' && casoSeleccionado.victimas_count > 0 && (
+                  {casoSeleccionado.presentacion && casoSeleccionado.presentacion.tipos.length > 0 ? (
                     <>
                       <Separator />
-                      <div data-testid="caso-victimas">
-                        <h4 className="font-medium mb-2 flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          Víctimas
-                        </h4>
-                        {casoSeleccionado.victimas && casoSeleccionado.victimas.length > 0 ? (
-                          <ul className="text-sm space-y-1 list-disc pl-5">
-                            {casoSeleccionado.victimas.map((v, i) => (
-                              <li key={i} data-testid="caso-victima">
-                                {v.nombre}
-                                {v.categorias.length > 0 && (
-                                  <span className="text-xs text-gray-500">
-                                    {' '}
-                                    ({v.categorias.join(', ')})
-                                  </span>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-sm text-gray-700">{casoSeleccionado.victimas_count}</p>
-                        )}
-                      </div>
-                    </>
-                  )}
-
-                  {casoSeleccionado.actos && casoSeleccionado.actos.length > 0 && (
-                    <>
-                      <Separator />
-                      <div data-testid="caso-actos">
-                        <h4 className="font-medium mb-2 flex items-center gap-2">
+                      <div data-testid="caso-actos" className="space-y-3">
+                        <h4 className="font-medium flex items-center gap-2">
                           <FileText className="h-4 w-4" />
-                          Actos de violencia
+                          {t('violence')}
                         </h4>
-                        <ul className="text-sm space-y-1 list-disc pl-5">
-                          {casoSeleccionado.actos.map((acto, i) => (
-                            <li key={i} data-testid="caso-acto">
-                              {acto.categoria}
-                              {acto.presunto_responsable ? ` — ${acto.presunto_responsable}` : ''}
-                            </li>
-                          ))}
-                        </ul>
+                        {casoSeleccionado.presentacion.tipos.map((tipo) => (
+                          <div
+                            key={tipo.id || tipo.nombre}
+                            data-testid="caso-tipo-violencia"
+                            className="space-y-2"
+                          >
+                            <h5 className="text-sm font-semibold text-gray-800">
+                              {tipo.nombre || t('violenceType')}
+                            </h5>
+                            {tipo.categorias.map((categoria) => (
+                              <div
+                                key={categoria.id}
+                                data-testid="caso-categoria"
+                                className="space-y-1 border-l-2 border-gray-200 pl-2"
+                              >
+                                <p className="text-sm font-medium text-gray-800">
+                                  {categoria.nombre}
+                                  {categoria.supracategoria && (
+                                    <span className="text-xs font-normal text-gray-500">
+                                      {' '}— {categoria.supracategoria.nombre}
+                                    </span>
+                                  )}
+                                </p>
+                                <ul className="space-y-2">
+                                  {categoria.presuntos.map((presunto) => (
+                                    <li
+                                      key={`${categoria.id}-${presunto.id}`}
+                                      data-testid="caso-presponsable"
+                                      className="space-y-1"
+                                    >
+                                      <p data-testid="caso-acto" className="text-sm">
+                                        {t('allegedPerpetrator')}: {presunto.nombre || '—'}
+                                      </p>
+                                      {presunto.victimas.length > 0 ? (
+                                        <ul className="list-disc space-y-1 pl-5 text-sm">
+                                          {presunto.victimas.map((victima, i) => (
+                                            <li
+                                              key={`${victima.tipo}-${i}`}
+                                              data-testid="caso-victima"
+                                            >
+                                              {victima.nombre || t('unidentifiedVictim')}
+                                              {victima.tipo === 'colectiva' && (
+                                                <span className="text-xs text-gray-500">
+                                                  {' '}({t('collectiveVictim')})
+                                                </span>
+                                              )}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      ) : presunto.victimas_count > 0 ? (
+                                        <p className="pl-2 text-xs text-gray-500">
+                                          {t('victimsCount', String(presunto.victimas_count))}
+                                        </p>
+                                      ) : (
+                                        <p className="pl-2 text-xs text-gray-500">
+                                          {t('noVictimsRecorded')}
+                                        </p>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
                       </div>
                     </>
-                  )}
+                  ) : (
+                    <>
+                      {typeof casoSeleccionado.victimas_count === 'number' && casoSeleccionado.victimas_count > 0 && (
+                        <>
+                          <Separator />
+                          <div data-testid="caso-victimas">
+                            <h4 className="font-medium mb-2 flex items-center gap-2">
+                              <Users className="h-4 w-4" />
+                              {t('victims')}
+                            </h4>
+                            {casoSeleccionado.victimas && casoSeleccionado.victimas.length > 0 ? (
+                              <ul className="text-sm space-y-1 list-disc pl-5">
+                                {casoSeleccionado.victimas.map((v, i) => (
+                                  <li key={i} data-testid="caso-victima">
+                                    {v.nombre}
+                                    {v.categorias.length > 0 && (
+                                      <span className="text-xs text-gray-500">
+                                        {' '}
+                                        ({v.categorias.join(', ')})
+                                      </span>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-gray-700">{casoSeleccionado.victimas_count}</p>
+                            )}
+                          </div>
+                        </>
+                      )}
 
-                  {casoSeleccionado.presponsables && casoSeleccionado.presponsables.length > 0 && (
-                     <>
-                      <Separator />
-                      <div>
-                        <h4 className="font-medium mb-2">Presuntos Responsables</h4>
-                        <ul className="text-sm space-y-1 list-disc pl-5">
-                          {casoSeleccionado.presponsables.map((pr, i) => <li key={i}>{pr}</li>)}
-                        </ul>
-                      </div>
+                      {casoSeleccionado.actos && casoSeleccionado.actos.length > 0 && (
+                        <>
+                          <Separator />
+                          <div data-testid="caso-actos">
+                            <h4 className="font-medium mb-2 flex items-center gap-2">
+                              <FileText className="h-4 w-4" />
+                              {t('violence')}
+                            </h4>
+                            <ul className="text-sm space-y-1 list-disc pl-5">
+                              {casoSeleccionado.actos.map((acto, i) => (
+                                <li key={i} data-testid="caso-acto">
+                                  {acto.categoria}
+                                  {acto.presunto_responsable ? ` — ${acto.presunto_responsable}` : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </>
+                      )}
+
+                      {casoSeleccionado.presponsables && casoSeleccionado.presponsables.length > 0 && (
+                        <>
+                          <Separator />
+                          <div>
+                            <h4 className="font-medium mb-2">{t('allegedPerpetrators')}</h4>
+                            <ul className="text-sm space-y-1 list-disc pl-5">
+                              {casoSeleccionado.presponsables.map((pr, i) => <li key={i}>{pr}</li>)}
+                            </ul>
+                          </div>
+                        </>
+                      )}
                     </>
                   )}
                   
@@ -832,7 +919,7 @@ export default function MapComponent({
                         onClick={() => window.open(`https://base.nocheyniebla.org/casos/${casoSeleccionado.id}`, '_blank')}
                       >
                         <FileText className="h-4 w-4 mr-2" />
-                        Ver Ficha Completa
+                        {t('viewComplete')}
                     </Button>
                    </div>
                 </div>
@@ -840,9 +927,23 @@ export default function MapComponent({
           </ScrollArea>
            {casoSeleccionado && (
              <CardContent className="pt-4 border-t flex-shrink-0">
-                <span className="text-xs text-gray-500">
-                  Código: {casoSeleccionado.id}
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-gray-500">
+                    {t('code')}: {casoSeleccionado.id}
+                  </span>
+                  {cuotaDetalle && cuotaDetalle.creditos !== null && (
+                    <span className="text-xs text-gray-500" data-testid="caso-cuota">
+                      {t('detailChargedCredits', String(cuotaDetalle.creditos))}
+                    </span>
+                  )}
+                  {cuotaDetalle &&
+                    cuotaDetalle.creditos === null &&
+                    cuotaDetalle.restantes !== null && (
+                      <span className="text-xs text-gray-500" data-testid="caso-cuota">
+                        {t('detailQuotaRemaining', String(cuotaDetalle.restantes))}
+                      </span>
+                    )}
+                </div>
              </CardContent>
            )}
         </Card>

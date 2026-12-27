@@ -36,7 +36,7 @@ The entire system operates from **[https://sivel.xyz](https://sivel.xyz)**.
 | Component | Description |
 |-----------|-------------|
 | **Interactive Map & Public Data** | Geospatial map on Kysely, public corpus window, counts and filters, anonymous daily limits (3 case details/day, 5 filter changes/day), row caps and access notice |
-| **Case Access & Export** | Case detail, structured case (10 credits), JSON/XRLAT relato export (50 credits), day pass (300 credits), API pack (500 credits = 1,000 calls) and `/api/v1/cases` |
+| **Case Access & Export** | Case detail, structured case (10 credits), JSON/XRLAT relato export (50 credits), API pack (500 credits = 1,000 calls) and `/api/v1/cases` |
 | **Credits & Quotas** | PostgreSQL credit ledger, per-operation gas schedule, 100 free credits/month per wallet (non-accumulable), signed operations and monthly documenter stipend |
 | **Pre-alert Market & Proposals** | AI-agent pre-alerts, citizen proposals from URL or notes, 24 h priority window, credit purchases, documenter scoring/rewards and public alerts |
 | **Victim Support** | Victim accreditation by documenter/operator, free detail of cases where the victim appears, USDT Restoration Fund payout and queue |
