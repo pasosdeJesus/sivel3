@@ -26,6 +26,9 @@ const tS = {
     assistant: 'Open the assistant',
     back: '← Documenter panel',
     facts: 'Facts',
+    editPrecase: 'Edit pre-case',
+    editCase: 'Edit case',
+    precase: 'Pre-case',
   },
   es: {
     title: 'Alertas en revisión',
@@ -43,12 +46,16 @@ const tS = {
     assistant: 'Abrir el asistente',
     back: '← Panel de documentación',
     facts: 'Hechos',
+    editPrecase: 'Editar pre-caso',
+    editCase: 'Editar caso',
+    precase: 'Pre-caso',
   },
 }
 
 interface AlertaRevision {
   id: number
   status: string
+  caso_id?: number | null
   json_data?: Record<string, unknown>
   published_at?: string | null
   created_at?: string | null
@@ -191,7 +198,11 @@ export default function ReviewAlertsPage() {
               <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 #{alerta.id} — {texto(datos.titulo) || t('review')}
                 <Badge variant={publicada ? 'default' : 'secondary'}>
-                  {publicada ? t('published') : t('review')}
+                  {publicada
+                    ? t('published')
+                    : alerta.status === 'paid'
+                      ? t('precase')
+                      : t('review')}
                 </Badge>
               </CardTitle>
               <p className="text-xs text-muted-foreground">
@@ -223,6 +234,19 @@ export default function ReviewAlertsPage() {
                   >
                     {t('publish')}
                   </Button>
+                )}
+                {!publicada && (
+                  <a
+                    className="self-center text-sm text-primary underline-offset-4 hover:underline"
+                    href={
+                      alerta.caso_id
+                        ? `/${locale}/casos/${alerta.caso_id}/editar`
+                        : `/${locale}/casos/nuevo?prealerta=${alerta.id}`
+                    }
+                    data-testid={`alerta-editar-${alerta.id}`}
+                  >
+                    {alerta.caso_id ? t('editCase') : t('editPrecase')} →
+                  </a>
                 )}
                 {publicada && (
                   <a

@@ -61,6 +61,7 @@ The Next.js application acts as a bridge between the PostgreSQL database and the
 *   **API Routes (`app/api/`):**
     *   `donations/assign`: Critical endpoint that verifies a USDT transaction on-chain (using `viem`) and then calls the `RegionalDonation` contract to assign the donation to a specific region from the server (using a secure private key).
     *   `cases/*`: Endpoints for querying geo-referenced socio-political violence data.
+    *   `casos/*`: Case editor (R-#93) used by buyers converting a pre-alert and by documenters building a pre-case. `POST /api/casos` creates the `sivel2_gen_caso` with `generated-sivel3_engine`, links `pre_alert.caso_id`, charges the buyer conversion once and transitions `converted`/`paid` in a single transaction; `GET`/`PUT /api/casos/[id]` edit under session authorization; `GET /api/casos/catalogos` feeds the localized editor at `/[locale]/casos/nuevo` and `/[locale]/casos/[id]/editar`. All routes require the SIWE session (`sivel3_sesion`).
 *   **Database Access:** API routes use Kysely directly via `newKyselyPostgresql()` (configured in `.config/kysely.config.ts`), which shares one process-wide `pg.Pool`. They query the same PostgreSQL database the Rails backoffice uses, but **Rails is not required at runtime** (dev and production do not run it; `sivel2/` is an optional backoffice and the owner of the Rails-side migrations). Database types in `db/db.d.ts` are auto-generated with `kysely-codegen`.
 
 ---

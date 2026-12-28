@@ -32,9 +32,10 @@ export async function GET(req: NextRequest) {
         'converted_at',
         'published_at',
         'created_at',
+        'caso_id',
       ])
       .where('origin', '=', 'documenter')
-      .where('status', 'in', ['converted', 'published'])
+      .where('status', 'in', ['converted', 'paid', 'published'])
       .orderBy('created_at', 'desc')
       .limit(100)
       .execute()

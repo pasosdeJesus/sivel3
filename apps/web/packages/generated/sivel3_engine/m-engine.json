@@ -1,0 +1,35 @@
+{
+  "role": "motor",
+  "host": "next",
+  "mount": {
+    "api": "/api/sivel2",
+    "route": "/sivel2"
+  },
+  "provides": [
+    "casos"
+  ],
+  "types": true,
+  "engines": {
+    "msip": {
+      "package": "generated-msip",
+      "tables": [
+        "usuario",
+        "msip_anexo",
+        "msip_departamento",
+        "msip_etiqueta",
+        "msip_fuenteprensa",
+        "msip_grupoper",
+        "msip_municipio",
+        "msip_oficina",
+        "msip_orgsocial",
+        "msip_pais",
+        "msip_persona",
+        "msip_solicitud",
+        "msip_tcentropoblado",
+        "msip_tdocumento",
+        "msip_ubicacion",
+        "msip_ubicacionpre"
+      ]
+    }
+  }
+}

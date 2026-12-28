@@ -3,15 +3,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyMessage } from 'viem'
 
 import { newKyselyPostgresql } from '@/.config/kysely.config'
-import { cobrarOperacion } from '@/lib/cobros'
 import { VENTANA_FIRMA_S, nonceNuevo } from '@/lib/documenter'
-import { precioConvertirPrealerta } from '@/lib/precios'
-import { PRECIO_AUTOR_REGLA } from '@/lib/prealerts'
 
-// `POST /api/pre-alerts/convert` cierra la compra: el comprador firma
-// `convertir:{id}:{sha256(cuerpo)}:{timestamp}:{nonce}` y la prealerta pasa de
-// `reserved` a `converted`. La firma evita que quien conozca la billetera del
-// comprador pueda mover su prealerta.
+// `POST /api/pre-alerts/convert` valida la compra y prepara la conversión, pero
+// ya no crea la alerta sin caso (R-#93): exige pasar por el editor de casos.
+// El comprador firma `convertir:{id}:{sha256(cuerpo)}:{timestamp}:{nonce}`; el
+// caso, el cobro de la conversión y el cambio a `converted` ocurren al guardar
+// en `POST /api/casos`, dentro de una sola transacción.
 export async function POST(req: NextRequest) {
   try {
     const cuerpo = await req.text()
@@ -113,49 +111,34 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const origen = preAlert.price_rule === PRECIO_AUTOR_REGLA ? 'borrador' : 'mercado'
-    const precio = precioConvertirPrealerta(origen)
-    if (precio.creditos > 0) {
-      const cobro = await cobrarOperacion(db, {
-        wallet,
-        creditos: precio.creditos,
-        motivo: 'prealerta',
-        referencia: `prealerta:convertir:${body.pre_alert_id}`,
-        regla: precio.regla,
-      })
-      if (!cobro.ok) {
-        return NextResponse.json(
-          {
-            error: `Necesitas ${precio.creditos} créditos para convertir esta prealerta en alerta`,
-            code: 'creditos_insuficientes',
-            creditos: precio.creditos,
-            saldo: cobro.saldo,
-          },
-          { status: 402 },
-        )
-      }
+    // Guarda las notas ciudadanas y devuelve la ruta del editor; el estado sigue
+    // `reserved` hasta que el caso se guarde con `POST /api/casos`.
+    const notas =
+      typeof body.citizen_notes === 'string'
+        ? body.citizen_notes.slice(0, 5000)
+        : undefined
+    if (notas !== undefined) {
+      await db
+        .updateTable('pre_alert')
+        .set({
+          citizen_notes: notas,
+          updated_at: new Date() as unknown as string,
+        })
+        .where('id', '=', body.pre_alert_id)
+        .where('status', '=', 'reserved')
+        .execute()
     }
 
-    // TODO: Store enriched_json in alert/case system when available
-    // For now, update status to converted
-    await db
-      .updateTable('pre_alert')
-      .set({
-        status: 'converted',
-        citizen_notes: body.citizen_notes?.slice(0, 5000) || null,
-        converted_at: new Date() as unknown as string,
-        updated_at: new Date() as unknown as string,
-      })
-      .where('id', '=', body.pre_alert_id)
-      .execute()
-
-    return NextResponse.json({
-      success: true,
-      alert_id: body.pre_alert_id,
-      status: 'converted',
-      conversion_cost: precio.creditos,
-      conversion_rule: precio.regla,
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        requires_editor: true,
+        pre_alert_id: body.pre_alert_id,
+        status: preAlert.status,
+        editor_url: `/casos/nuevo?prealerta=${body.pre_alert_id}`,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (error) {
     console.error('POST /api/pre-alerts/convert error:', error)
     return NextResponse.json(

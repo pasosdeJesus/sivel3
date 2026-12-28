@@ -108,14 +108,19 @@ graph TD
 ## Pre-Alert State Machine
 
 ```
-draft ──author buys 20 credits──→ reserved ──buyer converts──→ converted ──score 0──→ rejected
+draft ──author buys 20 credits──→ reserved ──convert request + case editor save──→ converted ──score 0──→ rejected
   │                                                              ├──score 2–5──→ paid (score × 100 credits)
   │                                                              └──documenter publishes──→ published
   └──24 h or author releases──→ pending ──anyone buys 60──→ reserved
                                   └──documenter takes after 30 days──→ converted (origin='documenter', no reward)
+                                                     │  editor pre-case (POST /api/casos) ──→ paid (pre-case, no auto-publish)
 ```
 
 States: `draft` → `pending`/`reserved` → `converted` → `paid` / `rejected` / `published`.
+The case editor (`/[locale]/casos/nuevo?prealerta=<id>` and `/[locale]/casos/[id]/editar`,
+with `POST /api/casos`, `GET`/`PUT /api/casos/[id]` and `GET /api/casos/catalogos`) creates
+the `sivel2_gen_caso`, links `pre_alert.caso_id` and validates/persists with
+`generated-sivel3_engine` inside one transaction.
 
 ---
 
@@ -172,7 +177,8 @@ pending  (visible to any connected wallet, R-#46)
   │    POST /api/pre-alerts/:id/buy → buyer-signed purchase, debits credits (no tx_hash needed)
   │    ▼
   │  reserved  (buyer_wallet = payer, 7-day conversion deadline)
-  │    │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
+  │    │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce} → keeps reserved, returns editor_url
+  │    │  POST /api/casos (SIWE session + case editor): creates the linked case, charges conversion once
   │    ▼
   │  converted  → documenter scores 2-5 (0 = rejected) → paid to buyer_wallet in credits
   │
@@ -180,6 +186,9 @@ pending  (visible to any connected wallet, R-#46)
        POST /api/pre-alerts/:id/take → documenter-signed tomar:{id}:{ts}
        ▼
      converted  (origin='documenter', publisher = the documenter, no citizen reward)
+       │  editor pre-case: POST /api/casos (SIWE session of the documenter)
+       ▼
+     paid  (pre-case linked, not auto-published; review publishes it)
 ```
 
 Citizen proposal (`POST /api/propuestas`, citizen-signed; also agent-signed
@@ -193,7 +202,8 @@ author has 24 h to acquire the found pre-alert for 20 more credits
   │  POST /api/pre-alerts/:id/buy (buyer-signed, ledger reference prealerta:<id>)
   ▼
 reserved  (buyer_wallet = payer, 7-day conversion deadline)
-  │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce}
+  │  buyer-signed convertir:{id}:{sha256(cuerpo)}:{ts}:{nonce} → editor_url
+  │  POST /api/casos (SIWE session + case editor): linked case, conversion charged once
   ▼
 converted  → documenter scores 2-5 (0 = rejected) → paid to buyer_wallet in credits
 ```
@@ -205,7 +215,8 @@ persisted in the agent. `/[locale]/proponer` is the UI and the map links to it.
 
 A documenter's own alert (`POST /api/pre-alerts`, documenter-signed) is different: it is
 born `converted` with `origin='documenter'`, never enters the market and pays no citizen
-reward (the documenters' support is the monthly stipend).
+reward (the documenters' support is the monthly stipend); the documenter opens the same
+case editor to build and link the pre-case, which then moves the alert to `paid`.
 
 ---
 

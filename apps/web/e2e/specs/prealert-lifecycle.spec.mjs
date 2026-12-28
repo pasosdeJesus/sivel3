@@ -3,9 +3,12 @@
 //
 // It is self-contained: it picks a `pending` pre-alert (env `PENDING_PREALERT_ID`
 // or the newest from `/api/pre-alerts`), reserves it with the signed credit
-// purchase (`comprar:{id}:{sha256(cuerpo)}:{ts}:{nonce}`), converts it (buyer
-// must match), and scores it 0 as the documenter (the wallet must be listed in
-// the server's `DOCUMENTER_WALLETS`; score 0 does not move funds).
+// purchase (`comprar:{id}:{sha256(cuerpo)}:{ts}:{nonce}`), calls the signed
+// conversion (which only reserves and points to the editor), creates the case
+// through `POST /api/casos` with a SIWE session (that charges the conversion and
+// moves the pre-alert to `converted`), and scores it 0 as the documenter (the
+// wallet must be listed in the server's `DOCUMENTER_WALLETS`; score 0 does not
+// move funds).
 //
 // It CONSUMES one pending pre-alert and 50 credits (plus conversion) per
 // run (ends `rejected`); re-run it with a fresh pre-alert, or seed one with
@@ -14,7 +17,12 @@
 //   SITE_URL=http://localhost:4000 bin/m test:e2e prealert-lifecycle
 import { fail, initTestEnv, ok, resetFailures, summary } from '@pasosdejesus/m/e2e'
 import { siteBase } from '../helpers/site.mjs'
-import { comprarFirmado, convertirFirmado } from '../helpers/prealerta.mjs'
+import {
+  comprarFirmado,
+  convertirFirmado,
+  crearCasoConSesion,
+  iniciarSesionSiwe,
+} from '../helpers/prealerta.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
@@ -102,10 +110,44 @@ async function main() {
     process.exit(summary(t0) > 0 ? 1 : 0)
   }
 
-  // 4. Convert signed by the buyer.
+  // 4. Conversion request signed by the buyer: reserves and points to the editor.
   const conv = await convertirFirmado(base, id, env.account, 'e2e lifecycle')
-  if (conv.status === 200 && conv.json?.status === 'converted') ok(`#${id} converted`)
-  else fail(`convert: expected 200 {status:"converted"}, got ${conv.status} ${JSON.stringify(conv.json)}`)
+  if (
+    conv.status === 200 &&
+    conv.json?.status === 'reserved' &&
+    conv.json?.requires_editor === true &&
+    conv.json?.editor_url === `/casos/nuevo?prealerta=${id}`
+  ) {
+    ok(`#${id} ready for the editor (status reserved)`)
+  } else {
+    fail(
+      `convert: expected 200 {status:"reserved", requires_editor:true}, got ${conv.status} ${JSON.stringify(conv.json)}`,
+    )
+  }
+
+  // 4b. Create the case with a SIWE session: charges the conversion and turns
+  // the pre-alert into a `converted` alert.
+  let sesion
+  try {
+    sesion = await iniciarSesionSiwe(base, env.account)
+  } catch (error) {
+    fail(`sesión SIWE: ${error?.message || error}`)
+    process.exit(summary(t0) > 0 ? 1 : 0)
+  }
+  const caso = await crearCasoConSesion(base, id, sesion.cookie)
+  if (
+    caso.status === 201 &&
+    caso.json?.ok === true &&
+    Number.isInteger(caso.json?.casoId) &&
+    caso.json?.prealerta?.status === 'converted'
+  ) {
+    ok(`#${id} converted into case #${caso.json.casoId}`)
+  } else {
+    fail(
+      `POST /api/casos: expected 201 {prealerta.status:"converted"}, got ${caso.status} ${JSON.stringify(caso.json)}`,
+    )
+    process.exit(summary(t0) > 0 ? 1 : 0)
+  }
 
   // 5. Score 0 (rejection) as documenter (needs DOCUMENTER_WALLETS on the server).
   const ts = Math.floor(Date.now() / 1000)

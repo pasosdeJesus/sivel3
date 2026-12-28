@@ -9,10 +9,12 @@ const PROVIDER = { request: vi.fn() }
 const mocks = vi.hoisted(() => ({
   convertPreAlert: vi.fn(),
   toast: vi.fn(),
+  push: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ locale: 'es' }),
+  useRouter: () => ({ push: mocks.push }),
 }))
 
 vi.mock('@/contexts/WalletContext', () => ({
@@ -38,8 +40,9 @@ const fetchOriginal = global.fetch
 describe('DashboardPage', () => {
   beforeEach(() => {
     mocks.convertPreAlert.mockReset()
-    mocks.convertPreAlert.mockResolvedValue({ success: true })
+    mocks.convertPreAlert.mockResolvedValue({ success: true, requires_editor: true })
     mocks.toast.mockReset()
+    mocks.push.mockReset()
     global.fetch = vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -81,11 +84,11 @@ describe('DashboardPage', () => {
         'Dato adicional',
       ),
     )
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith('/es/casos/nuevo?prealerta=42'),
+    )
     expect(global.fetch).toHaveBeenCalledWith(
       `/api/pre-alerts?wallet=${WALLET}&limit=100`,
-    )
-    expect(mocks.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Prealerta convertida en alerta' }),
     )
   })
 })

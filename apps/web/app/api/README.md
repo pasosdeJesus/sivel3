@@ -25,6 +25,10 @@ These endpoints are consumed by the frontend and in turn query the shared Postgr
 | `/api/pre-alerts` | POST | Documenter alert from the assistant (`converted`, `origin='documenter'`, dedup by `event_hash`; never in the market) | Kysely → PostgreSQL |
 | `/api/pre-alerts/[id]/release` | POST | Author-signed release of a draft to the market (50 credits) before the 24 h priority expires | Kysely → PostgreSQL |
 | `/api/pre-alerts/funnel` | GET | Pre-alert funnel counts by status (site session of a wallet in `OPERATOR_WALLETS` only) | Kysely → PostgreSQL |
+| `/api/pre-alerts/convert` | POST | Buyer-signed conversion request (R-#93): saves notes, keeps the pre-alert `reserved` and returns `{requires_editor, editor_url}`; the case is created and charged by `POST /api/casos` | Kysely → PostgreSQL |
+| `/api/casos` | POST | Creates a `sivel2_gen` case from a pre-alert with the SIWE session (`sivel3_engine` in one transaction with `pre_alert.caso_id`, conversion charge, state transition and `msip_bitacora`); buyer → `converted`, documenter → `paid` | Kysely → PostgreSQL + `generated-sivel3_engine` |
+| `/api/casos/[id]` | GET/PUT | Reads or edits a case with its acts and linked pre-alert; buyer / assigned documenter / operator only; validates through the engine and audits the change | Kysely → PostgreSQL + `generated-sivel3_engine` |
+| `/api/casos/catalogos` | GET | Catalogs for the case editor (departments, municipalities, perpetrators, categories, contexts, sources, tags, persons); SIWE session required | Kysely → PostgreSQL |
 | `/api/propuestas/apelacion` | POST | Signed appeal after `sin_caso`; creates an operator notification via `@pasosdejesus/m/notifications` | Kysely → PostgreSQL |
 | `/api/notifications` | GET | Operator notifications (site session of a wallet in `OPERATOR_WALLETS` only) | Kysely → PostgreSQL |
 | `/api/notifications/me` | GET | Wallet notifications of the session (`credit_ledger` repair + shared `m` module) | Kysely → PostgreSQL |

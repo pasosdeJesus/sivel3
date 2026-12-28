@@ -851,6 +851,7 @@ export interface Notifications {
 export interface PreAlert {
   bought_at: Timestamp | null;
   buyer_wallet: string | null;
+  caso_id: number | null;
   citizen_notes: string | null;
   contract_pre_alert_id: number | null;
   conversion_deadline: Timestamp | null;

@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { Skeleton } from '@pasosdejesus/m/shadcn-components/ui/skeleton';
@@ -73,6 +73,7 @@ const MapComponent = dynamic(() => import('@/components/mapa/MapComponent'), {
 
 export default function OSMMapPage() {
   const params = useParams();
+  const router = useRouter();
   const currentLocale = Array.isArray(params.locale) ? params.locale[0] : params.locale || 'en';
   const { t } = useTranslation(localT);
 
@@ -171,9 +172,7 @@ export default function OSMMapPage() {
   const handleConvert = async (id: number, citizenNotes?: string) => {
     if (!effectiveAddress || !provider) return
     await convertPreAlert(id, effectiveAddress, provider, citizenNotes)
-    const detail = await fetchDetail(id, effectiveAddress)
-    setSelectedPreAlert(detail)
-    fetchPreAlerts({ buyer: effectiveAddress || undefined })
+    router.push(`/${currentLocale}/casos/nuevo?prealerta=${id}`)
   }
   
   // Cargar balance inicial cuando hay región seleccionada

@@ -142,6 +142,7 @@ export async function POST(
         status: tomada.status,
         origin: 'documenter',
         taken_by: wallet,
+        editor_url: `/casos/nuevo?prealerta=${tomada.id}`,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } },
     )

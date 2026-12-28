@@ -1,0 +1,35 @@
+{
+  "name": "generated-sivel3_engine",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Copia vendorizada de @pasosdejesus/sivel3_engine v0.1.1, generada por `bin/m eng:sync --vendor`; no editar a mano.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./model": "./dist/model.js",
+    "./basicas": "./dist/basicas.js",
+    "./server/register": "./dist/server/register.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "npx tsc -b --force",
+    "typecheck": "npx tsc -b --pretty false",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "prepare": "npx tsc -b --force"
+  },
+  "peerDependencies": {
+    "kysely": ">=0.28.0"
+  },
+  "peerDependenciesMeta": {
+    "kysely": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "kysely": ">=0.28.0",
+    "typescript": "^5.9.3",
+    "@types/node": "20.19.30"
+  }
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
@@ -58,6 +58,7 @@ const tS = {
 
 export default function DashboardPage() {
   const params = useParams()
+  const router = useRouter()
   const locale = Array.isArray(params.locale) ? params.locale[0] : params.locale || 'en'
   const t = (k: keyof typeof tS.en) => (tS[locale as keyof typeof tS]?.[k] || tS.en[k]) as string
   const { isConnected, effectiveAddress, provider } = useWallet()
@@ -87,8 +88,7 @@ export default function DashboardPage() {
     setConvirtiendo(p.id)
     try {
       await convertPreAlert(p.id, effectiveAddress, provider, notas[p.id] || undefined)
-      toast({ title: t('convertSuccess'), duration: 3000 })
-      await cargarPrealerts(effectiveAddress)
+      router.push(`/${locale}/casos/nuevo?prealerta=${p.id}`)
     } catch (error: any) {
       toast({
         title: t('convertError'),

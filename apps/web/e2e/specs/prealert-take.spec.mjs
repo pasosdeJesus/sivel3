@@ -7,12 +7,14 @@
 //   TEST_PRIVATE_KEY="$(cat ~/.config/sivel3-e2e/documenter.key)" \
 //     bin/m test:e2e prealert-take
 //
-// CONSUME una prealerta del mercado por corrida (queda `converted`): usa
-// `TAKEABLE_PREALERT_ID` para elegir otra, o vuelve a correrlo cuando haya más.
+// CONSUME una prealerta del mercado por corrida (queda `paid` tras crear el
+// pre-caso en el editor): usa `TAKEABLE_PREALERT_ID` para elegir otra, o vuelve
+// a correrlo cuando haya más.
 // El plazo se ajusta en el servidor con `PREALERT_TAKE_AFTER_DAYS` (30 por omisión).
 import { privateKeyToAccount } from 'viem/accounts'
 import { initTestEnv } from '@pasosdejesus/m/e2e'
 import { siteBase, ok, fail, summary } from '../helpers/site.mjs'
+import { crearCasoConSesion, iniciarSesionSiwe } from '../helpers/prealerta.mjs'
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
@@ -163,6 +165,27 @@ async function main() {
   if (cola?.status === 200 && !(colaJson?.pending || []).some((p) => p.id === elegida))
     ok(`#${elegida} no queda en la cola de su propio autor (la revisa otro documentador)`)
   else fail(`la cola de autorrevisión incluye #${elegida} o no respondió (${cola?.status})`)
+
+  // 7. El documentador crea el pre-caso desde el editor: queda `paid` (sin publicar).
+  let sesion
+  try {
+    sesion = await iniciarSesionSiwe(BASE, CUENTA)
+  } catch (error) {
+    fail(`sesión SIWE del documentador: ${error?.message || error}`)
+    process.exit(summary(t0) > 0 ? 1 : 0)
+  }
+  const preCaso = await crearCasoConSesion(BASE, elegida, sesion.cookie)
+  if (
+    preCaso.status === 201 &&
+    Number.isInteger(preCaso.json?.casoId) &&
+    preCaso.json?.prealerta?.status === 'paid'
+  ) {
+    ok(`#${elegida} tiene pre-caso #${preCaso.json.casoId} (status paid, sin publicar)`)
+  } else {
+    fail(
+      `POST /api/casos (documentador): esperaba 201 {prealerta.status:"paid"}, recibí ${preCaso.status} ${JSON.stringify(preCaso.json)}`,
+    )
+  }
 
   process.exit(summary(t0) > 0 ? 1 : 0)
 }

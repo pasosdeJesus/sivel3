@@ -1,0 +1,8 @@
+{
+  "motor": "@pasosdejesus/sivel3_engine",
+  "version": "0.1.1",
+  "source": "/var/www/adJ-ia/sivel3_engine",
+  "sha256": "e8702caf35b28df8cab8aacdccb64c9a8df04948b63966ec61e6f57605f52d26",
+  "hash": "payload",
+  "schemaSha256": "b7d3af898be67a153dc6c6b55576c3212606c1b393f9f41872d08e160753f3b3"
+}

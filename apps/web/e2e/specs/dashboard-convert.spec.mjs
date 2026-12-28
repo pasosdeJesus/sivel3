@@ -1,5 +1,7 @@
 // Browser spec: convertir una prealerta reservada desde Mis Pre-Alertas, sin
-// pasar por el mapa.
+// pasar por el mapa. El botón pide la conversión (reserva y abre el editor de
+// casos) y el caso se guarda en el editor, que cobra la conversión y deja la
+// prealerta `converted`.
 //
 // Requiere una prealerta local en estado `reserved` cuyo `buyer_wallet` sea la
 // billetera de `apps/.env` (`PRIVATE_KEY`):
@@ -68,6 +70,16 @@ async function main() {
         })
         .catch(() => {})
     }
+    await page
+      .waitForSelector('[data-testid="sesion-billetera"][data-sesion="activa"]', {
+        timeout: 60000,
+      })
+      .catch(() => {})
+    if (!(await page.$('[data-testid="sesion-billetera"][data-sesion="activa"]'))) {
+      fail('la sesión de sitio no quedó activa; el editor no podrá guardar')
+      await diag.dump('session not active')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
 
     const boton = `[data-testid="prealerta-convertir-${id}"]`
     await page.waitForSelector(boton, { timeout: 45000 })
@@ -90,8 +102,67 @@ async function main() {
       },
       NOTAS,
     )
+    const esperaConvertir = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/api/pre-alerts/convert'),
+      { timeout: 45000 },
+    )
     await page.click(boton)
+    const convertida = await esperaConvertir.catch(() => null)
+    if (!convertida || convertida.status() !== 200) {
+      const cuerpo = convertida ? await convertida.json().catch(() => ({})) : {}
+      fail(
+        `pedir la conversión de #${id} falló: ${convertida ? convertida.status() : 'sin respuesta'} ${cuerpo?.code || cuerpo?.error || ''}`,
+      )
+      await diag.dump('convert failed')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    const convertidaJson = await convertida.json().catch(() => ({}))
+    if (
+      convertidaJson?.status === 'reserved' &&
+      convertidaJson?.requires_editor === true &&
+      convertidaJson?.editor_url === `/casos/nuevo?prealerta=${id}`
+    ) {
+      ok('el botón abre el editor de casos con la prealerta reservada')
+    } else {
+      fail(`respuesta inesperada de /convert: ${JSON.stringify(convertidaJson)}`)
+    }
 
+    await page.waitForSelector('[data-testid="editor-caso"]', { timeout: 45000 })
+    await page.$eval(
+      '[data-testid="caso-memo"]',
+      (el, valor) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+        setter?.call(el, valor)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      },
+      NOTAS,
+    )
+    const esperaCaso = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().includes('/api/casos'),
+      { timeout: 45000 },
+    )
+    await page.click('[data-testid="caso-guardar"]')
+    const casoRes = await esperaCaso.catch(() => null)
+    if (!casoRes || casoRes.status() !== 201) {
+      const cuerpo = casoRes ? await casoRes.json().catch(() => ({})) : {}
+      fail(
+        `guardar el caso de #${id} falló: ${casoRes ? casoRes.status() : 'sin respuesta'} ${cuerpo?.error || cuerpo?.code || ''}`,
+      )
+      await diag.dump('save case failed')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    const casoJson = await casoRes.json().catch(() => ({}))
+    if (casoJson?.prealerta?.status === 'converted') {
+      ok(`prealerta #${id} convertida en caso #${casoJson.casoId}`)
+    } else {
+      fail(`estado inesperado del caso guardado: ${JSON.stringify(casoJson)}`)
+    }
+
+    await page
+      .waitForFunction(() => location.pathname.endsWith('/dashboard'), { timeout: 45000 })
+      .catch(() => {})
     await page.waitForFunction(
       (preId) => !document.querySelector(`[data-testid="prealerta-convertir-${preId}"]`),
       { timeout: 45000 },

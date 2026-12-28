@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@pasosdejesus/m/shadcn-components/ui/card'
 import { Button } from '@pasosdejesus/m/shadcn-components/ui/button'
 import { Badge } from '@pasosdejesus/m/shadcn-components/ui/badge'
@@ -64,6 +64,7 @@ const tS = {
 
 export default function DocumenterPage() {
   const params = useParams()
+  const router = useRouter()
   const locale = Array.isArray(params.locale) ? params.locale[0] : params.locale || 'en'
   const pt = (k: keyof typeof tS.en) => (tS[locale as keyof typeof tS]?.[k] || tS.en[k]) as string
   const { isConnected, effectiveAddress, provider } = useWallet()
@@ -128,6 +129,7 @@ export default function DocumenterPage() {
       }
       toast({ title: pt('takeSuccess'), duration: 3000 })
       setTakeables(t => t.filter(p => p.id !== preAlertId))
+      router.push(`/${locale}/casos/nuevo?prealerta=${preAlertId}`)
     } catch (e: any) {
       toast({ title: pt('takeError'), description: e.message, variant: 'destructive' })
     } finally {

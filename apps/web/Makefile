@@ -97,10 +97,13 @@ prod-stop:
 M_GIT ?= https://gitlab.com/pasosdeJesus/m.git
 MSIP_TAG ?= v0.37.2
 WALLET_TAG ?= wallet-v0.1.7
+SIVEL3_ENGINE_GIT ?= https://gitlab.com/pasosdeJesus/sivel3_engine.git
+SIVEL3_ENGINE_TAG ?= sivel3_engine-v0.1.1
 # Requiere `bin/m` >= 0.41.1: versiones anteriores inyectan `@types/node` en la
 # copia y pnpm crea una segunda instancia de `@pasosdejesus/m` (dos stores de la
 # billetera in-app; REQ/75 H4a). Re-ejecutar `eng-sync` tras subir `m`.
-ENGINES = msip wallet
+ENGINES = msip wallet sivel3_engine
+# `sivel3_engine` vive en la raíz de su repositorio; el resto bajo packages/<motor>.
 # Opcional: checkout local de `m` para medir drift contra las fuentes.
 M_FROM ?=
 FROM_ARG = $(if $(M_FROM),--from $(M_FROM),)
@@ -108,12 +111,13 @@ FROM_ARG = $(if $(M_FROM),--from $(M_FROM),)
 eng-sync:
 	@for e in $(ENGINES); do \
 	  case $$e in \
-	    msip) ref=$(MSIP_TAG) ;; \
-	    wallet) ref=$(WALLET_TAG) ;; \
-	    *) ref=$(MSIP_TAG) ;; \
+	    msip) ref=$(MSIP_TAG); repo=$(M_GIT); sub="--path packages/$$e" ;; \
+	    wallet) ref=$(WALLET_TAG); repo=$(M_GIT); sub="--path packages/$$e" ;; \
+	    sivel3_engine) ref=$(SIVEL3_ENGINE_TAG); repo=$(SIVEL3_ENGINE_GIT); sub="" ;; \
+	    *) ref=$(MSIP_TAG); repo=$(M_GIT); sub="--path packages/$$e" ;; \
 	  esac; \
 	  ./bin/m eng:sync --vendor --prepare \
-	    --from-git $(M_GIT)#$$ref --path packages/$$e \
+	    --from-git $$repo#$$ref $$sub \
 	    --out packages/generated/$$e || exit 1; \
 	done
 

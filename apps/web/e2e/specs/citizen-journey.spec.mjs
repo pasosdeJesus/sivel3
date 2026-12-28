@@ -1,9 +1,10 @@
 // Browser spec: recorrido ciudadano completo desde el navegador con una sola sesión.
 //
 // Autentica la billetera in-app (SIWE una vez), entra a PreAlertas en el mapa, compra
-// una prealerta pendiente con créditos, la convierte en alerta desde la misma card y
-// comprueba en cada paso que la sesión sigue activa, que la billetera sigue conectada
-// y que no se envió otro `POST /api/session` (no pide autenticarse de nuevo).
+// una prealerta pendiente con créditos, pide la conversión desde la misma card (que
+// reserva y abre el editor), guarda el caso desde el editor (cobro de la conversión y
+// paso a alerta) y comprueba en cada paso que la sesión sigue activa, que la billetera
+// sigue conectada y que no se envió otro `POST /api/session` (no pide autenticarse de nuevo).
 //
 // Consume una prealerta pendiente del mercado y 70 créditos (50 compra + 20 conversión).
 //
@@ -272,8 +273,67 @@ async function main() {
       process.exit(summary(t0) > 0 ? 1 : 0)
     }
     const convertidaJson = await convertida.json().catch(() => ({}))
-    if (convertidaJson?.status === 'converted') ok(`prealerta #${preId} convertida en alerta`)
-    else fail(`estado inesperado tras convertir #${preId}: ${convertidaJson?.status}`)
+    if (
+      convertidaJson?.status === 'reserved' &&
+      convertidaJson?.requires_editor === true &&
+      convertidaJson?.editor_url === `/casos/nuevo?prealerta=${preId}`
+    ) {
+      ok(`prealerta #${preId} lista para el editor (reservada)`)
+    } else {
+      fail(
+        `estado inesperado tras pedir la conversión de #${preId}: ${JSON.stringify(convertidaJson)}`,
+      )
+    }
+
+    if (!(await visible(page, '[data-testid="editor-caso"]', 30000))) {
+      fail('no se abrió el editor de casos tras convertir la prealerta')
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    const memoPrecargado = await page
+      .$eval('[data-testid="caso-memo"]', (el) => el.value)
+      .catch(() => '')
+    if (memoPrecargado.includes(NOTAS)) ok('el editor precarga las notas ciudadanas')
+    else fail('el editor no precargó las notas ciudadanas en el memo')
+    await page.$eval(
+      '[data-testid="caso-memo"]',
+      (el, valor) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+        setter?.call(el, valor)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      },
+      NOTAS,
+    )
+    const esperaCaso = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().includes('/api/casos'),
+      { timeout: 45000 },
+    )
+    await page.click('[data-testid="caso-guardar"]')
+    const casoRes = await esperaCaso.catch(() => null)
+    if (!casoRes || casoRes.status() !== 201) {
+      const cuerpo = casoRes ? await casoRes.json().catch(() => ({})) : {}
+      fail(
+        `guardar el caso de #${preId} falló: ${casoRes ? casoRes.status() : 'sin respuesta'} ${cuerpo?.error || cuerpo?.code || ''}`,
+      )
+      process.exit(summary(t0) > 0 ? 1 : 0)
+    }
+    const casoJson = await casoRes.json().catch(() => ({}))
+    if (
+      casoJson?.ok === true &&
+      Number.isInteger(casoJson?.casoId) &&
+      casoJson?.prealerta?.status === 'converted'
+    ) {
+      ok(`prealerta #${preId} convertida en caso #${casoJson.casoId}`)
+    } else {
+      fail(`respuesta inesperada al guardar el caso: ${JSON.stringify(casoJson)}`)
+    }
+    await page
+      .waitForFunction(() => location.pathname.endsWith('/dashboard'), { timeout: 45000 })
+      .catch(() => {})
+    await page
+      .waitForSelector('[data-testid="sesion-billetera"][data-sesion="activa"]', {
+        timeout: 30000,
+      })
+      .catch(() => {})
 
     const final = await page.evaluate(
       async ({ id, wallet }) => {

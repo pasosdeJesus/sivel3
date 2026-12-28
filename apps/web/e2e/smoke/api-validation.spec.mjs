@@ -31,6 +31,10 @@ async function main() {
   await expectPost('/api/donations/assign', {}, 400)
   await expectPost('/api/donations/assign', { regionId: 1 }, 400)
   await expectPost('/api/pre-alerts/convert', {}, 400)
+  // Editor de casos (R-#93): todas las rutas exigen sesión SIWE.
+  await expectPost('/api/casos', {}, 401)
+  await expectGet('/api/casos/1', 401)
+  await expectGet('/api/casos/catalogos', 401)
 
   await expectGet('/api/pre-alerts/queue', 400)
   await expectGet(

@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         updated_at: new Date() as unknown as string,
       })
       .where('id', '=', numero)
-      .where('status', '=', 'converted')
+      .where('status', 'in', ['converted', 'paid'])
       .returning(['id', 'status', 'published_at'])
       .executeTakeFirst()
 

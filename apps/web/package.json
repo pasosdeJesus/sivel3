@@ -52,6 +52,7 @@
     "clsx": "^2.1.1",
     "dotenv": "catalog:",
     "generated-msip": "workspace:*",
+    "generated-sivel3_engine": "workspace:*",
     "generated-wallet": "workspace:*",
     "kysely": "^0.28.17",
     "kysely-postgres-js": "^2.0.0",
