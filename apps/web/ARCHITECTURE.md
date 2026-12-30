@@ -26,7 +26,7 @@ The application uses a hierarchy of providers (`providers/AppProvider.tsx`) to m
     *   Exposes `{ isConnected, effectiveAddress, chainId, provider, isInApp, externalAvailable, disconnect, donate, isTransacting, isProcessing }`.
     *   `donate` orchestrates the on-chain USDT transfer and the backend notification via `lib/donate.ts`.
 
-The in-app storage namespaces are fixed in `configureInAppWallet({ dbName, destinationsPrefix, rpName })` — changing them makes existing wallets unreadable.
+The in-app storage namespaces are fixed in `configureInAppWallet({ dbName, destinationsPrefix, rpName })` — changing them makes existing wallets unreadable. sivel3 is **EOA-only**: it pins `mnemonicWords: 12` (secp256k1) and does not enable the experimental leanSPHINCS/PQ scheme (`signSchemes`) added in `m` 0.52.0.
 
 ---
 

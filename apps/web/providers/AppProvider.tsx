@@ -12,6 +12,7 @@ configureInAppWallet({
   dbName: 'sivel3-wallet',
   destinationsPrefix: 'sivel3-wallet',
   rpName: 'sivel.xyz',
+  mnemonicWords: 12,
 })
 
 interface AppProviderProps {
