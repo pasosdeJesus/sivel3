@@ -1531,7 +1531,7 @@ CREATE VIEW public.cben1 AS
            FROM public.sivel2_gen_victima
           GROUP BY sivel2_gen_victima.persona_id) subv,
     public.msip_persona persona
-  WHERE ((subv.victima_id = victima.id) AND (caso.id = victima.caso_id) AND (persona.id = victima.persona_id));
+  WHERE ((caso.fecha >= '2021-01-01'::date) AND (caso.fecha <= '2021-06-30'::date) AND (subv.victima_id = victima.id) AND (caso.id = victima.caso_id) AND ((persona.anionac IS NULL) OR (persona.anionac = ANY (ARRAY[1906, 1907, 1910, 1911, 1912, 1914, 1915, 1916, 1917, 1918, 1919, 1920, 1921, 1922, 1923, 1924, 1925, 1926, 1927, 1928, 1929, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1938, 1939, 1940, 1941, 1942, 1943, 1944, 1945, 1946, 1947, 1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1956, 1957, 1958, 1959, 1960, 1961, 1962, 1963, 1964, 1965, 1966, 1967, 1968, 1969, 1970, 1971, 1972, 1973, 1974, 1975, 1976, 1977, 1978, 1979, 1980, 1981, 1982, 1983, 1984, 1985, 1986, 1987, 1988, 1989, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020]))) AND (persona.etnia_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117])) AND (victima.filiacion_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 101, 102, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117])) AND ((((EXTRACT(year FROM caso.fecha))::text || '-'::text) || lpad((EXTRACT(month FROM caso.fecha))::text, 2, '0'::text)) = ANY (ARRAY['1999-12'::text, '2000-01'::text, '2000-02'::text, '2000-03'::text, '2000-04'::text, '2000-05'::text, '2000-06'::text, '2000-07'::text, '2000-08'::text, '2000-09'::text, '2000-10'::text, '2000-11'::text, '2000-12'::text, '2001-01'::text, '2001-02'::text, '2001-03'::text, '2001-04'::text, '2001-05'::text, '2001-06'::text, '2001-07'::text, '2001-08'::text, '2001-09'::text, '2001-10'::text, '2001-11'::text, '2001-12'::text, '2002-01'::text, '2002-02'::text, '2002-03'::text, '2002-04'::text, '2002-05'::text, '2002-06'::text, '2002-07'::text, '2002-08'::text, '2002-09'::text, '2002-10'::text, '2002-11'::text, '2002-12'::text, '2003-01'::text, '2003-02'::text, '2003-03'::text, '2003-04'::text, '2003-05'::text, '2003-06'::text, '2003-07'::text, '2003-08'::text, '2003-09'::text, '2003-10'::text, '2003-11'::text, '2003-12'::text, '2004-01'::text, '2004-02'::text, '2004-03'::text, '2004-04'::text, '2004-05'::text, '2004-06'::text, '2004-07'::text, '2004-08'::text, '2004-09'::text, '2004-10'::text, '2004-11'::text, '2004-12'::text, '2005-01'::text, '2005-02'::text, '2005-03'::text, '2005-04'::text, '2005-05'::text, '2005-06'::text, '2005-07'::text, '2005-08'::text, '2005-09'::text, '2005-10'::text, '2005-11'::text, '2005-12'::text, '2006-01'::text, '2006-02'::text, '2006-03'::text, '2006-04'::text, '2006-05'::text, '2006-06'::text, '2006-07'::text, '2006-08'::text, '2006-09'::text, '2006-10'::text, '2006-11'::text, '2006-12'::text, '2007-01'::text, '2007-02'::text, '2007-03'::text, '2007-04'::text, '2007-05'::text, '2007-06'::text, '2007-07'::text, '2007-08'::text, '2007-09'::text, '2007-10'::text, '2007-11'::text, '2007-12'::text, '2008-01'::text, '2008-02'::text, '2008-03'::text, '2008-04'::text, '2008-05'::text, '2008-06'::text, '2008-07'::text, '2008-08'::text, '2008-09'::text, '2008-10'::text, '2008-11'::text, '2008-12'::text, '2009-01'::text, '2009-02'::text, '2009-03'::text, '2009-04'::text, '2009-05'::text, '2009-06'::text, '2009-07'::text, '2009-08'::text, '2009-09'::text, '2009-10'::text, '2009-11'::text, '2009-12'::text, '2010-01'::text, '2010-02'::text, '2010-03'::text, '2010-04'::text, '2010-05'::text, '2010-06'::text, '2010-07'::text, '2010-08'::text, '2010-09'::text, '2010-10'::text, '2010-11'::text, '2010-12'::text, '2011-01'::text, '2011-02'::text, '2011-03'::text, '2011-04'::text, '2011-05'::text, '2011-06'::text, '2011-07'::text, '2011-08'::text, '2011-09'::text, '2011-10'::text, '2011-11'::text, '2011-12'::text, '2012-01'::text, '2012-02'::text, '2012-03'::text, '2012-04'::text, '2012-05'::text, '2012-06'::text, '2012-07'::text, '2012-08'::text, '2012-09'::text, '2012-10'::text, '2012-11'::text, '2012-12'::text, '2013-01'::text, '2013-02'::text, '2013-03'::text, '2013-04'::text, '2013-05'::text, '2013-06'::text, '2013-07'::text, '2013-08'::text, '2013-09'::text, '2013-10'::text, '2013-11'::text, '2013-12'::text, '2014-01'::text, '2014-02'::text, '2014-03'::text, '2014-04'::text, '2014-05'::text, '2014-06'::text, '2014-07'::text, '2014-08'::text, '2014-09'::text, '2014-10'::text, '2014-11'::text, '2014-12'::text, '2015-01'::text, '2015-02'::text, '2015-03'::text, '2015-04'::text, '2015-05'::text, '2015-06'::text, '2015-07'::text, '2015-08'::text, '2015-09'::text, '2015-10'::text, '2015-11'::text, '2015-12'::text, '2016-01'::text, '2016-02'::text, '2016-03'::text, '2016-04'::text, '2016-05'::text, '2016-06'::text, '2016-07'::text, '2016-08'::text, '2016-09'::text, '2016-10'::text, '2016-11'::text, '2016-12'::text, '2017-01'::text, '2017-02'::text, '2017-03'::text, '2017-04'::text, '2017-05'::text, '2017-06'::text, '2017-07'::text, '2017-08'::text, '2017-09'::text, '2017-10'::text, '2017-11'::text, '2017-12'::text, '2018-01'::text, '2018-02'::text, '2018-03'::text, '2018-04'::text, '2018-05'::text, '2018-06'::text, '2018-07'::text, '2018-08'::text, '2018-09'::text, '2018-10'::text, '2018-11'::text, '2018-12'::text, '2019-01'::text, '2019-02'::text, '2019-03'::text, '2019-04'::text, '2019-05'::text, '2019-06'::text, '2019-07'::text, '2019-08'::text, '2019-09'::text, '2019-10'::text, '2019-11'::text, '2019-12'::text, '2020-01'::text, '2020-02'::text, '2020-03'::text, '2020-04'::text, '2020-05'::text, '2020-06'::text, '2020-07'::text, '2020-08'::text, '2020-09'::text, '2020-10'::text, '2020-11'::text, '2020-12'::text, '2021-01'::text, '2021-02'::text, '2021-03'::text, '2021-04'::text, '2021-05'::text, '2021-06'::text, '2021-07'::text, '2021-08'::text, '2021-09'::text, '2021-10'::text, '2021-11'::text, '2021-12'::text, '2022-01'::text, '2022-02'::text, '2022-03'::text, '2022-04'::text, '2022-05'::text, '2022-06'::text, '2022-07'::text, '2022-08'::text, '2022-09'::text, '2022-10'::text, '2022-11'::text, '2022-12'::text, '2023-01'::text, '2023-02'::text, '2023-03'::text, '2023-04'::text, '2023-05'::text, '2023-06'::text, '2023-07'::text, '2023-08'::text, '2023-09'::text, '2023-10'::text, '2023-11'::text, '2023-12'::text, '2024-01'::text, '2024-02'::text, '2024-03'::text, '2024-04'::text, '2024-05'::text, '2024-06'::text, '2024-07'::text, '2024-08'::text, '2024-09'::text, '2024-10'::text, '2024-11'::text, '2024-12'::text, '2025-01'::text, '2025-02'::text, '2025-03'::text, '2025-04'::text, '2025-05'::text, '2025-06'::text])) AND (victima.organizacion_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])) AND (victima.profesion_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115, 116])) AND (victima.rangoedad_id = ANY (ARRAY[1, 2, 3, 4, 5, 6])) AND (victima.sectorsocial_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 101, 102, 103, 104, 105, 106, 107, 108, 109])) AND (persona.sexo = ANY (ARRAY['F'::bpchar, 'M'::bpchar, 'S'::bpchar])) AND (victima.vinculoestado_id = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45])) AND (persona.id = victima.persona_id));
 
 
 --
@@ -1782,7 +1782,7 @@ CREATE TABLE public.credit_api_key (
     key_hash character varying(64) NOT NULL,
     wallet character varying(42) NOT NULL,
     calls_remaining integer DEFAULT 0 NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:01.458658'::timestamp without time zone NOT NULL,
     revoked_at timestamp without time zone
 );
 
@@ -1814,7 +1814,7 @@ ALTER SEQUENCE public.credit_api_key_id_seq OWNED BY public.credit_api_key.id;
 CREATE TABLE public.credit_balance (
     wallet character varying(42) NOT NULL,
     credits integer DEFAULT 0 NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-11-25 14:46:51.799996'::timestamp without time zone
+    updated_at timestamp without time zone DEFAULT '2026-12-10 14:45:36.801004'::timestamp without time zone
 );
 
 
@@ -1825,8 +1825,8 @@ CREATE TABLE public.credit_balance (
 CREATE TABLE public.credit_day_pass (
     wallet character varying(42) NOT NULL,
     expires_at timestamp without time zone NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:05.948383'::timestamp without time zone NOT NULL
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:01.458658'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:01.458658'::timestamp without time zone NOT NULL
 );
 
 
@@ -1840,7 +1840,7 @@ CREATE TABLE public.credit_ledger (
     delta integer NOT NULL,
     reason character varying(40) NOT NULL,
     reference character varying(120) NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-11-25 14:46:51.799996'::timestamp without time zone,
+    created_at timestamp without time zone DEFAULT '2026-12-10 14:45:36.801004'::timestamp without time zone,
     gas_version integer,
     rule character varying(80),
     usdt_micro bigint
@@ -1967,7 +1967,7 @@ CREATE VIEW public.cvt1 AS
      JOIN public.msip_persona persona ON ((persona.id = acto.persona_id)))
      JOIN public.msip_ubicacion ubicacion ON ((ubicacion.id = caso.ubicacion_id)))
      LEFT JOIN public.msip_departamento departamento ON ((departamento.id = ubicacion.departamento_id)))
-  WHERE ((caso.fecha >= '1999-07-01'::date) AND (caso.fecha <= '2026-06-30'::date) AND (categoria.id = ANY (ARRAY[527, 397, 777, 297, 427, 197, 296, 396, 526, 776, 426, 196, 15, 55, 35, 73, 25, 45, 65, 92, 50, 40, 67, 801, 90, 16, 46, 57, 26, 37, 80, 85, 66, 64, 703, 59, 706, 49, 38, 18, 28, 501, 401, 125, 135, 115, 904, 231, 17, 331, 402, 502, 705, 62, 503, 403, 906, 104, 713, 101, 21, 76, 11, 302, 903, 34, 27, 902, 102, 24, 301, 14, 20, 10, 30, 392, 522, 292, 772, 422, 192, 63, 93, 910, 525, 295, 395, 425, 775, 195, 714, 78, 524, 394, 294, 774, 424, 194, 89, 905, 86, 701, 68, 341, 241, 141, 715, 704, 702, 33, 13, 53, 43, 23, 88, 98, 84, 709, 711, 707, 708, 710, 87, 97, 717, 917, 716, 916, 91, 95, 718, 523, 393, 293, 193, 423, 773, 48, 58, 75, 69, 41, 74, 56, 47, 72, 12, 36, 22, 191, 421, 771, 291, 521, 391, 29, 520, 420, 77, 19, 39, 712])));
+  WHERE ((caso.fecha >= '1968-12-15'::date) AND (caso.fecha <= '2025-09-18'::date) AND (categoria.id = ANY (ARRAY[527, 397, 777, 297, 427, 197, 296, 396, 526, 776, 426, 196, 15, 55, 35, 73, 25, 45, 65, 92, 50, 40, 67, 801, 90, 16, 46, 57, 26, 37, 80, 85, 66, 64, 703, 59, 706, 49, 38, 18, 28, 501, 401, 125, 135, 115, 904, 231, 17, 331, 402, 502, 705, 62, 503, 403, 906, 104, 713, 101, 21, 76, 11, 302, 903, 34, 27, 902, 102, 24, 301, 14, 20, 10, 30, 392, 522, 292, 772, 422, 192, 63, 93, 910, 525, 295, 395, 425, 775, 195, 714, 78, 524, 394, 294, 774, 424, 194, 89, 905, 86, 701, 68, 341, 241, 141, 715, 704, 702, 33, 13, 53, 43, 23, 88, 98, 84, 709, 711, 707, 708, 710, 87, 97, 717, 917, 716, 916, 91, 95, 718, 523, 393, 293, 193, 423, 773, 48, 58, 75, 69, 41, 74, 56, 47, 72, 12, 36, 22, 191, 421, 771, 291, 521, 391, 29, 520, 420, 77, 19, 39, 712])));
 
 
 --
@@ -2286,6 +2286,83 @@ CREATE SEQUENCE public.heb412_gen_plantillahcr_id_seq
 --
 
 ALTER SEQUENCE public.heb412_gen_plantillahcr_id_seq OWNED BY public.heb412_gen_plantillahcr.id;
+
+
+--
+-- Name: income_cap_period; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.income_cap_period (
+    id integer NOT NULL,
+    period character varying(7) NOT NULL,
+    base_income_micro bigint NOT NULL,
+    pdj_share_micro bigint NOT NULL,
+    cap_micro bigint NOT NULL,
+    surplus_micro bigint NOT NULL,
+    status character varying(20) DEFAULT 'calculado'::character varying NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:50.892533'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:50.892533'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: income_cap_period_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.income_cap_period_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: income_cap_period_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.income_cap_period_id_seq OWNED BY public.income_cap_period.id;
+
+
+--
+-- Name: income_cap_transfer; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.income_cap_transfer (
+    id integer NOT NULL,
+    period character varying(7) NOT NULL,
+    reference character varying(80) NOT NULL,
+    destination_kind character varying(20) NOT NULL,
+    region_id integer,
+    amount_micro bigint NOT NULL,
+    destination character varying(42),
+    status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
+    tx_hash character varying(66),
+    error text,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:50.892533'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:50.892533'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: income_cap_transfer_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.income_cap_transfer_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: income_cap_transfer_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.income_cap_transfer_id_seq OWNED BY public.income_cap_transfer.id;
 
 
 --
@@ -3834,15 +3911,16 @@ UNION
 
 CREATE TABLE public.notifications (
     id integer NOT NULL,
-    kind character varying(40) NOT NULL,
-    recipient character varying(40) DEFAULT 'operator'::character varying NOT NULL,
-    wallet character varying(42),
+    type character varying(40) CONSTRAINT notifications_kind_not_null NOT NULL,
+    recipient character varying(120) DEFAULT 'operator'::character varying NOT NULL,
     title text NOT NULL,
     body text,
     payload jsonb,
-    reference character varying(150),
+    ref_key character varying(150),
     read_at timestamp without time zone,
-    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:08.264396'::timestamp without time zone NOT NULL
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:07.607986'::timestamp without time zone NOT NULL,
+    link character varying(500),
+    is_read boolean DEFAULT false NOT NULL
 );
 
 
@@ -3909,7 +3987,8 @@ CREATE TABLE public.pre_alert (
     price_credits integer,
     price_rule character varying(80),
     exclusive_until timestamp without time zone,
-    priority_until timestamp without time zone
+    priority_until timestamp without time zone,
+    caso_id integer
 );
 
 
@@ -3945,8 +4024,8 @@ CREATE TABLE public.pre_alert_note (
     iv character varying(32) NOT NULL,
     auth_tag character varying(32) NOT NULL,
     key_version integer DEFAULT 1 NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-12-18 11:34:16.65211'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-12-18 11:34:16.65211'::timestamp without time zone NOT NULL
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:38.309014'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:38.309014'::timestamp without time zone NOT NULL
 );
 
 
@@ -3968,6 +4047,19 @@ CREATE SEQUENCE public.pre_alert_note_id_seq
 --
 
 ALTER SEQUENCE public.pre_alert_note_id_seq OWNED BY public.pre_alert_note.id;
+
+
+--
+-- Name: professional_tier; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.professional_tier (
+    wallet character varying(42) NOT NULL,
+    tier character varying(30) DEFAULT 'standard'::character varying NOT NULL,
+    approved_by character varying(64) NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:50:03.447097'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:50:03.447097'::timestamp without time zone NOT NULL
+);
 
 
 --
@@ -4001,6 +4093,87 @@ CREATE SEQUENCE public.region_id_seq
 --
 
 ALTER SEQUENCE public.region_id_seq OWNED BY public.region.id;
+
+
+--
+-- Name: regional_payout; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.regional_payout (
+    id integer NOT NULL,
+    kind character varying(32) NOT NULL,
+    reference character varying(120) NOT NULL,
+    region_id integer NOT NULL,
+    wallet character varying(42) NOT NULL,
+    pre_alert_id integer,
+    score integer,
+    amount_micro bigint DEFAULT '0'::bigint NOT NULL,
+    credits integer,
+    rule character varying(80) NOT NULL,
+    status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
+    tx_hash character varying(66),
+    error text,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:44.518156'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:44.518156'::timestamp without time zone NOT NULL,
+    paid_at timestamp without time zone
+);
+
+
+--
+-- Name: regional_payout_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.regional_payout_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: regional_payout_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.regional_payout_id_seq OWNED BY public.regional_payout.id;
+
+
+--
+-- Name: regional_share_transfer; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.regional_share_transfer (
+    id integer NOT NULL,
+    source_tx_hash character varying(66) NOT NULL,
+    region_id integer NOT NULL,
+    amount_micro bigint NOT NULL,
+    status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
+    tx_hash character varying(66),
+    error text,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:50:09.533837'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:50:09.533837'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: regional_share_transfer_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.regional_share_transfer_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: regional_share_transfer_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.regional_share_transfer_id_seq OWNED BY public.regional_share_transfer.id;
 
 
 --
@@ -4450,16 +4623,6 @@ CREATE MATERIALIZED VIEW public.sivel2_gen_conscaso AS
 
 
 --
--- Name: sivel2_gen_sectorsocialsec_victima; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.sivel2_gen_sectorsocialsec_victima (
-    sectorsocial_id integer,
-    victima_id integer
-);
-
-
---
 -- Name: sivel2_gen_consexpcaso; Type: MATERIALIZED VIEW; Schema: public; Owner: -
 --
 
@@ -4491,21 +4654,14 @@ CREATE MATERIALIZED VIEW public.sivel2_gen_consexpcaso AS
           WHERE ((sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_caso.id
                    FROM public.sivel2_gen_caso)) AND (sivel2_gen_conscaso.caso_id IN ( SELECT msip_ubicacion.caso_id
                    FROM public.msip_ubicacion
-                  WHERE (msip_ubicacion.pais_id = 170))) AND (sivel2_gen_conscaso.fecha >= '2026-06-01'::date) AND (sivel2_gen_conscaso.fecha <= '2026-06-30'::date) AND ((sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_acto.caso_id
+                  WHERE (msip_ubicacion.pais_id = 170))) AND (sivel2_gen_conscaso.fecha >= '2025-01-01'::date) AND (sivel2_gen_conscaso.fecha <= '2025-06-30'::date) AND ((sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_acto.caso_id
                    FROM public.sivel2_gen_acto
-                  WHERE (sivel2_gen_acto.categoria_id = ANY (ARRAY[10, 20, 30, 40, 50, 701])))) OR (sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_actocolectivo.caso_id
+                  WHERE (sivel2_gen_acto.categoria_id = ANY (ARRAY[62, 63, 64, 65, 66, 67, 68, 69, 910])))) OR (sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_actocolectivo.caso_id
                    FROM public.sivel2_gen_actocolectivo
-                  WHERE (sivel2_gen_actocolectivo.categoria_id = ANY (ARRAY[10, 20, 30, 40, 50, 701])))) OR (sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_caso_presponsable.caso_id
+                  WHERE (sivel2_gen_actocolectivo.categoria_id = ANY (ARRAY[62, 63, 64, 65, 66, 67, 68, 69, 910])))) OR (sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_caso_presponsable.caso_id
                    FROM (public.sivel2_gen_caso_presponsable
                      JOIN public.sivel2_gen_caso_categoria_presponsable ON ((sivel2_gen_caso_presponsable.id = sivel2_gen_caso_categoria_presponsable.caso_presponsable_id)))
-                  WHERE (sivel2_gen_caso_categoria_presponsable.categoria_id = ANY (ARRAY[10, 20, 30, 40, 50, 701]))))) AND (sivel2_gen_conscaso.caso_id IN ( SELECT sivel2_gen_victima.caso_id
-                   FROM public.sivel2_gen_victima
-                  WHERE (sivel2_gen_victima.sectorsocial_id = 107)
-                UNION
-                 SELECT sivel2_gen_victima.caso_id
-                   FROM (public.sivel2_gen_victima
-                     JOIN public.sivel2_gen_sectorsocialsec_victima ON ((sivel2_gen_victima.id = sivel2_gen_sectorsocialsec_victima.victima_id)))
-                  WHERE (sivel2_gen_sectorsocialsec_victima.sectorsocial_id = 107))))
+                  WHERE (sivel2_gen_caso_categoria_presponsable.categoria_id = ANY (ARRAY[62, 63, 64, 65, 66, 67, 68, 69, 910]))))) AND (public.unaccent(sivel2_gen_conscaso.memo) ~~* (('%'::text || public.unaccent(' drones '::text)) || '%'::text)))
           ORDER BY sivel2_gen_conscaso.fecha, sivel2_gen_conscaso.caso_id))
   ORDER BY conscaso.fecha, conscaso.caso_id
   WITH NO DATA;
@@ -5248,6 +5404,16 @@ CREATE TABLE public.sivel2_gen_sectorsocial_victimacolectiva (
 
 
 --
+-- Name: sivel2_gen_sectorsocialsec_victima; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sivel2_gen_sectorsocialsec_victima (
+    sectorsocial_id integer,
+    victima_id integer
+);
+
+
+--
 -- Name: sivel2_gen_tviolencia; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5342,8 +5508,8 @@ CREATE TABLE public.tithe_transfer (
     status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
     tx_hash character varying(66),
     error text,
-    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:13.915917'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:13.915917'::timestamp without time zone NOT NULL
 );
 
 
@@ -5421,10 +5587,26 @@ CREATE TABLE public.victim_accreditation (
     person_id integer NOT NULL,
     accredited_by character varying(64) NOT NULL,
     accredited_via character varying(20) NOT NULL,
-    accredited_at timestamp without time zone DEFAULT '2026-12-16 20:15:02.942528'::timestamp without time zone NOT NULL,
+    accredited_at timestamp without time zone DEFAULT '2026-12-30 21:48:54.484034'::timestamp without time zone NOT NULL,
     revoked_at timestamp without time zone,
     revoked_by character varying(64),
-    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:02.942528'::timestamp without time zone NOT NULL
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:48:54.484034'::timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: victim_anonymization; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.victim_anonymization (
+    person_id integer NOT NULL,
+    permanente boolean DEFAULT false NOT NULL,
+    hasta timestamp without time zone,
+    requested_by_wallet character varying(42) NOT NULL,
+    requested_by_role character varying(20) DEFAULT 'victim'::character varying NOT NULL,
+    revoked_at timestamp without time zone,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:57.11319'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:57.11319'::timestamp without time zone NOT NULL
 );
 
 
@@ -5439,8 +5621,8 @@ CREATE TABLE public.victim_fund_payout (
     status character varying(20) DEFAULT 'pendiente'::character varying NOT NULL,
     tx_hash character varying(66),
     error text,
-    created_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-12-16 20:15:10.597248'::timestamp without time zone NOT NULL,
+    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:13.915917'::timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:13.915917'::timestamp without time zone NOT NULL,
     paid_at timestamp without time zone
 );
 
@@ -5474,7 +5656,7 @@ CREATE TABLE public.view_quota (
     subject character varying(120) NOT NULL,
     period character varying(10) NOT NULL,
     count integer DEFAULT 0 NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-11-25 14:46:49.168492'::timestamp without time zone
+    updated_at timestamp without time zone DEFAULT '2026-12-10 14:45:27.099948'::timestamp without time zone
 );
 
 
@@ -5619,6 +5801,20 @@ ALTER TABLE ONLY public.heb412_gen_plantillahcm ALTER COLUMN id SET DEFAULT next
 --
 
 ALTER TABLE ONLY public.heb412_gen_plantillahcr ALTER COLUMN id SET DEFAULT nextval('public.heb412_gen_plantillahcr_id_seq'::regclass);
+
+
+--
+-- Name: income_cap_period id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_period ALTER COLUMN id SET DEFAULT nextval('public.income_cap_period_id_seq'::regclass);
+
+
+--
+-- Name: income_cap_transfer id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_transfer ALTER COLUMN id SET DEFAULT nextval('public.income_cap_transfer_id_seq'::regclass);
 
 
 --
@@ -5864,6 +6060,20 @@ ALTER TABLE ONLY public.pre_alert_note ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.region ALTER COLUMN id SET DEFAULT nextval('public.region_id_seq'::regclass);
+
+
+--
+-- Name: regional_payout id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regional_payout ALTER COLUMN id SET DEFAULT nextval('public.regional_payout_id_seq'::regclass);
+
+
+--
+-- Name: regional_share_transfer id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regional_share_transfer ALTER COLUMN id SET DEFAULT nextval('public.regional_share_transfer_id_seq'::regclass);
 
 
 --
@@ -6162,6 +6372,38 @@ ALTER TABLE ONLY public.heb412_gen_plantillahcm
 
 ALTER TABLE ONLY public.heb412_gen_plantillahcr
     ADD CONSTRAINT heb412_gen_plantillahcr_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: income_cap_period income_cap_period_period_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_period
+    ADD CONSTRAINT income_cap_period_period_key UNIQUE (period);
+
+
+--
+-- Name: income_cap_period income_cap_period_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_period
+    ADD CONSTRAINT income_cap_period_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: income_cap_transfer income_cap_transfer_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_transfer
+    ADD CONSTRAINT income_cap_transfer_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: income_cap_transfer income_cap_transfer_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.income_cap_transfer
+    ADD CONSTRAINT income_cap_transfer_reference_key UNIQUE (reference);
 
 
 --
@@ -6629,14 +6871,6 @@ ALTER TABLE ONLY public.notifications
 
 
 --
--- Name: notifications notifications_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.notifications
-    ADD CONSTRAINT notifications_reference_key UNIQUE (reference);
-
-
---
 -- Name: sivel2_gen_pconsolidado pconsolidado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6669,6 +6903,14 @@ ALTER TABLE ONLY public.pre_alert
 
 
 --
+-- Name: professional_tier professional_tier_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professional_tier
+    ADD CONSTRAINT professional_tier_pkey PRIMARY KEY (wallet);
+
+
+--
 -- Name: region region_name_es_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6690,6 +6932,22 @@ ALTER TABLE ONLY public.region
 
 ALTER TABLE ONLY public.region
     ADD CONSTRAINT region_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: regional_payout regional_payout_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regional_payout
+    ADD CONSTRAINT regional_payout_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: regional_share_transfer regional_share_transfer_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.regional_share_transfer
+    ADD CONSTRAINT regional_share_transfer_pkey PRIMARY KEY (id);
 
 
 --
@@ -7229,6 +7487,14 @@ ALTER TABLE ONLY public.victim_accreditation
 
 
 --
+-- Name: victim_anonymization victim_anonymization_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.victim_anonymization
+    ADD CONSTRAINT victim_anonymization_pkey PRIMARY KEY (person_id);
+
+
+--
 -- Name: victim_fund_payout victim_fund_payout_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7333,10 +7599,38 @@ CREATE INDEX idx_credit_ledger_wallet ON public.credit_ledger USING btree (walle
 
 
 --
+-- Name: idx_income_cap_transfer_period; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_income_cap_transfer_period ON public.income_cap_transfer USING btree (period);
+
+
+--
+-- Name: idx_income_cap_transfer_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_income_cap_transfer_status ON public.income_cap_transfer USING btree (status);
+
+
+--
 -- Name: idx_notifications_recipient_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_notifications_recipient_created ON public.notifications USING btree (recipient, created_at);
+
+
+--
+-- Name: idx_notifications_recipient_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notifications_recipient_unread ON public.notifications USING btree (recipient, is_read);
+
+
+--
+-- Name: idx_pre_alert_caso_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pre_alert_caso_id ON public.pre_alert USING btree (caso_id);
 
 
 --
@@ -7372,6 +7666,27 @@ CREATE INDEX idx_pre_alert_published_at ON public.pre_alert USING btree (publish
 --
 
 CREATE INDEX idx_pre_alert_status ON public.pre_alert USING btree (status);
+
+
+--
+-- Name: idx_regional_payout_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_regional_payout_status ON public.regional_payout USING btree (status);
+
+
+--
+-- Name: idx_regional_payout_wallet_month; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_regional_payout_wallet_month ON public.regional_payout USING btree (wallet, kind, created_at);
+
+
+--
+-- Name: idx_regional_share_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_regional_share_status ON public.regional_share_transfer USING btree (status);
 
 
 --
@@ -7823,6 +8138,20 @@ CREATE INDEX msip_ubicacionpre_vereda_id_idx ON public.msip_ubicacionpre USING b
 
 
 --
+-- Name: notifications_recipient_type_ref_key_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_recipient_type_ref_key_unique ON public.notifications USING btree (recipient, type, ref_key);
+
+
+--
+-- Name: pre_alert_caso_id_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX pre_alert_caso_id_unique ON public.pre_alert USING btree (caso_id) WHERE (caso_id IS NOT NULL);
+
+
+--
 -- Name: sivel2_gen_caso_anio_mes; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7932,6 +8261,20 @@ CREATE UNIQUE INDEX uq_credit_ledger_wallet_reference ON public.credit_ledger US
 --
 
 CREATE UNIQUE INDEX uq_pre_alert_note_alert_kind ON public.pre_alert_note USING btree (pre_alert_id, kind);
+
+
+--
+-- Name: uq_regional_payout_kind_reference; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_regional_payout_kind_reference ON public.regional_payout USING btree (kind, reference);
+
+
+--
+-- Name: uq_regional_share_source_region; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_regional_share_source_region ON public.regional_share_transfer USING btree (source_tx_hash, region_id);
 
 
 --
@@ -9293,6 +9636,14 @@ ALTER TABLE ONLY public.msip_persona
 
 ALTER TABLE ONLY public.msip_persona
     ADD CONSTRAINT persona_tdocumento_id_fkey FOREIGN KEY (tdocumento_id) REFERENCES public.msip_tdocumento(id);
+
+
+--
+-- Name: pre_alert pre_alert_caso_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pre_alert
+    ADD CONSTRAINT pre_alert_caso_id_fkey FOREIGN KEY (caso_id) REFERENCES public.sivel2_gen_caso(id) ON DELETE SET NULL;
 
 
 --
