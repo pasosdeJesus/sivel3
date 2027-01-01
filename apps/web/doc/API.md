@@ -410,7 +410,7 @@ anónimo sigue recibiendo sólo `victimas_count` (R-#69).
 Los créditos siguen la tabla de gas de `VISION.md` §5 (`lib/precios.ts`, `GAS_VERSION`):
 ficha de caso con billetera 10 (anónimo 3/día gratis), caso estructurado 10 (`/api/cases/:id/structured`),
 exportación 50 (`/api/cases/:id/export`, JSON or XRLAT), API 500 por 1.000 llamadas
-(`/api/credits/api-pack` y `/api/v1/cases`, idea histórica I-#82), análisis de
+(`/api/credits/api-pack` y `/api/v1/cases`, activos; ver I-#82), análisis de
 propuesta 50, adquirir el borrador del autor en 24 h 0 (convertir +10), prealerta en
 mercado 50 (convertir +20), recompensa 2–5 USDT del fondo regional o `score × 100`
 créditos como respaldo.

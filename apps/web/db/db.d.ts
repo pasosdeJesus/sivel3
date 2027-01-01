@@ -94,13 +94,6 @@ export interface CreditBalance {
   wallet: string;
 }
 
-export interface CreditDayPass {
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  updated_at: Generated<Timestamp>;
-  wallet: string;
-}
-
 export interface CreditLedger {
   created_at: Generated<Timestamp | null>;
   delta: number;
@@ -1631,7 +1624,6 @@ export interface DB {
   credential_metadata: CredentialMetadata;
   credit_api_key: CreditApiKey;
   credit_balance: CreditBalance;
-  credit_day_pass: CreditDayPass;
   credit_ledger: CreditLedger;
   cvt1: Cvt1;
   heb412_gen_campohc: Heb412GenCampohc;

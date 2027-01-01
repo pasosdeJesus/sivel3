@@ -40,12 +40,9 @@ export type MotivoCredito =
   | 'prealerta'
   | 'recompensa'
   | 'exportacion'
-  | 'consulta'
   | 'filtro'
-  | 'dia_consulta'
   | 'api'
   | 'propuesta_analisis'
-  | 'revision_humana'
   | 'devolucion'
   | 'bienvenida'
 

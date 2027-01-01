@@ -53,7 +53,7 @@ describe('DashboardPage', () => {
             status: 'reserved',
             departamento: 'Putumayo',
             municipio: 'Mocoa',
-            conversion_deadline: '2027-01-01T00:00:00Z',
+            conversion_deadline: '2099-12-31T00:00:00Z',
           },
         ],
       }),

@@ -29,11 +29,7 @@ export const GAS = {
   precaso_vista: 60,
   precaso_compra: 0,
   publicado_vista: 10,
-  // Operaciones históricas movidas a I-#82 (Idea); se conservan por compatibilidad
-  // de asientos y endpoints antiguos hasta su retiro.
-  dia_consulta: 300,
   api_por_mil_llamadas: 500,
-  revision_humana: 100,
 } as const
 
 /** Créditos gratis por billetera; se recargan hasta 100 tras un mes desde la última recarga. */

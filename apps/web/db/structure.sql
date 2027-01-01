@@ -1819,18 +1819,6 @@ CREATE TABLE public.credit_balance (
 
 
 --
--- Name: credit_day_pass; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.credit_day_pass (
-    wallet character varying(42) NOT NULL,
-    expires_at timestamp without time zone NOT NULL,
-    created_at timestamp without time zone DEFAULT '2026-12-30 21:49:01.458658'::timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone DEFAULT '2026-12-30 21:49:01.458658'::timestamp without time zone NOT NULL
-);
-
-
---
 -- Name: credit_ledger; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6268,14 +6256,6 @@ ALTER TABLE ONLY public.credit_api_key
 
 ALTER TABLE ONLY public.credit_balance
     ADD CONSTRAINT credit_balance_pkey PRIMARY KEY (wallet);
-
-
---
--- Name: credit_day_pass credit_day_pass_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.credit_day_pass
-    ADD CONSTRAINT credit_day_pass_pkey PRIMARY KEY (wallet);
 
 
 --

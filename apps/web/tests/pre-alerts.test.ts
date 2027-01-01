@@ -748,7 +748,7 @@ describe('Pre-Alerts API', () => {
     it('returns 409 when not reserved', async () => {
       mockExecuteTakeFirst.mockResolvedValue({
         id: 1, status: 'pending', buyer_wallet: BUYER_WALLET,
-        conversion_deadline: '2026-12-31T00:00:00Z',
+        conversion_deadline: '2099-12-31T00:00:00Z',
       })
       const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
@@ -758,7 +758,7 @@ describe('Pre-Alerts API', () => {
     it('returns 403 when buyer_wallet does not match', async () => {
       mockExecuteTakeFirst.mockResolvedValue({
         id: 1, status: 'reserved', buyer_wallet: '0xOTHER',
-        conversion_deadline: '2026-12-31T00:00:00Z',
+        conversion_deadline: '2099-12-31T00:00:00Z',
       })
       const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
       const res = await convertPOST(req)
@@ -778,7 +778,7 @@ describe('Pre-Alerts API', () => {
     it('returns 200 on successful conversion', async () => {
       mockExecuteTakeFirst.mockResolvedValue({
         id: 1, status: 'reserved', buyer_wallet: BUYER_WALLET,
-        conversion_deadline: '2026-12-31T00:00:00Z',
+        conversion_deadline: '2099-12-31T00:00:00Z',
       })
       mockExecute.mockResolvedValue(undefined)
       const req = convertirReq({ pre_alert_id: 1, buyer_wallet: BUYER_WALLET })
@@ -809,7 +809,7 @@ describe('Pre-Alerts API', () => {
     it('rechaza el reenvío de la misma firma (nonce repetido)', async () => {
       mockExecuteTakeFirst.mockResolvedValue({
         id: 1, status: 'reserved', buyer_wallet: BUYER_WALLET,
-        conversion_deadline: '2026-12-31T00:00:00Z',
+        conversion_deadline: '2099-12-31T00:00:00Z',
       })
       mockExecute.mockResolvedValue(undefined)
       const nonce = 'nonce-repetido-1'
