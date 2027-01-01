@@ -100,7 +100,7 @@ describe('anonimización de nombres de víctimas (R-#74)', () => {
     const estado = await solicitarAnonimizacionVictima(db, {
       person_id: 7,
       permanente: false,
-      hasta: '2027-01-01T00:00:00Z',
+      hasta: '2099-01-01T00:00:00Z',
       requested_by_wallet: WALLET,
       requested_by_role: 'victim',
     })
@@ -109,7 +109,7 @@ describe('anonimización de nombres de víctimas (R-#74)', () => {
     const activas = await personasAnonimizadas(db, [7, 8], new Date('2026-12-16T00:00:00Z'))
     expect([...activas]).toEqual([7])
 
-    const vencidas = await personasAnonimizadas(db, [7], new Date('2027-01-02T00:00:00Z'))
+    const vencidas = await personasAnonimizadas(db, [7], new Date('2099-01-02T00:00:00Z'))
     expect(vencidas.size).toBe(0)
 
     expect(await revocarAnonimizacionVictima(db, 7, WALLET)).toBe(true)
