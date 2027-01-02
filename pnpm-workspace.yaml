@@ -41,6 +41,8 @@ allowBuilds:
 # `link:` de los motores vendorizados en apps/web.
 linkWorkspacePackages: true
 
+storeDir: ../.pnpm-store
+
 # Migrado del campo `pnpm.overrides` de apps/web/package.json.
 overrides:
   '@parcel/watcher': npm:@parcel/watcher-wasm
